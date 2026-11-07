@@ -1,0 +1,10 @@
+.env
+data/
+demo-data/
+__pycache__/
+.pytest_cache/
+.pytest-tmp/
+.venv/
+.packages/
+*.pyc
+tests/.smoke-*

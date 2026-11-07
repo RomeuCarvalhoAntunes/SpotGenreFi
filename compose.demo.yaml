@@ -1,0 +1,15 @@
+services:
+  web:
+    build: .
+    environment:
+      DATA_DIR: /data
+      DEMO_MODE: "1"
+    ports:
+      - "127.0.0.1:8001:8000"
+    volumes:
+      - ./demo-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 20s
+      timeout: 5s
+      retries: 3

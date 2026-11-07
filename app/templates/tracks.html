@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block title %}Faixas · Vértice Music{% endblock %}
+{% block content %}<div class="heading"><div><p class="eyebrow">Biblioteca</p><h1>Faixas</h1><p>Procure, revise as sugestões e confirme seus próprios rótulos.</p></div></div>
+<form class="filters" method="get" action="/tracks" hx-get="/tracks" hx-target="#track-results" hx-push-url="true"><input type="search" name="q" value="{{ q }}" placeholder="Título ou artista"><select name="status"><option value="" {% if not status %}selected{% endif %}>Todas</option><option value="pending" {% if status == 'pending' %}selected{% endif %}>Pendentes</option><option value="confirmed" {% if status == 'confirmed' %}selected{% endif %}>Classificadas</option></select><button>Filtrar</button></form>
+<div id="track-results">{% include "_track_table.html" %}</div>{% endblock %}

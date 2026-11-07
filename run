@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+set -eu
+if [ ! -f .env ]; then
+  cp .env.example .env
+  echo 'Arquivo .env criado. Configure SPOTIFY_CLIENT_ID e MUSICBRAINZ_CONTACT para conectar serviços externos.'
+fi
+docker compose up --build -d
+echo 'Abra http://127.0.0.1:8000'

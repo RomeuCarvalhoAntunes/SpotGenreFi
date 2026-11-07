@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Vértice Music{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"></script>
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+<header class="topbar"><div class="wrap nav"><a class="brand" href="/">Vértice <strong>Music</strong></a><nav><a href="/">Visão geral</a><a href="/tracks">Faixas</a><a href="/genres">Gêneros</a><a href="/smart">Playlists</a></nav></div></header>
+<main class="wrap">
+  {% if demo_mode %}<div class="notice success" role="status">Demonstração com faixas fictícias. A conexão e as alterações no Spotify estão desativadas.</div>{% endif %}
+  {% if request.query_params.get('message') %}<div class="notice success" role="status">{{ request.query_params.get('message') }}</div>{% endif %}
+  {% if request.query_params.get('error') %}<div class="notice error" role="alert">{{ request.query_params.get('error') }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="wrap"><p>Projeto pessoal de catalogação musical. Dados do Spotify são exibidos com ligação para a faixa original.</p></footer>
+</body>
+</html>

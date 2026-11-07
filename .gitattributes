@@ -1,0 +1,4 @@
+* text=auto
+run text eol=lf
+stop text eol=lf
+*.py text eol=lf
