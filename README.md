@@ -1,6 +1,6 @@
 # Vértice Music
 
-Classificador pessoal de músicas e gerador de playlists inteligentes para Spotify. O projeto separa **sugestão automática**, **decisão do usuário** e **alterações na conta Spotify**. O guia de leitura e o mapa visual estão no repositório irmão `vertice-ai-lab`.
+Classificador pessoal de músicas e gerador de playlists inteligentes para Spotify. O projeto separa **sugestão automática**, **decisão do usuário** e **alterações na conta Spotify**. O [mapa visual de execução](docs/roadmap.html) está neste repositório.
 
 ## Começar
 
