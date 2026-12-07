@@ -1,7 +1,16 @@
+param([switch]$Local)
 $ErrorActionPreference = 'Stop'
-if (-not (Test-Path '.env')) {
-    Copy-Item '.env.example' '.env'
-    Write-Host 'Arquivo .env criado. Configure SPOTIFY_CLIENT_ID e MUSICBRAINZ_CONTACT para conectar serviços externos.'
+Set-Location $PSScriptRoot
+if ($Local) {
+    $pythonCommand = Get-Command python3 -ErrorAction SilentlyContinue
+    if (-not $pythonCommand) { $pythonCommand = Get-Command python -ErrorAction Stop }
+    & $pythonCommand.Source -m venv .venv
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $localPython = if (Test-Path '.venv/Scripts/python.exe') { '.venv/Scripts/python.exe' } else { '.venv/bin/python' }
+    & $localPython -m pip install --disable-pip-version-check -r requirements.txt
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    & $localPython -m app --background
+} else {
+    docker compose up --build -d app
 }
-docker compose up --build -d
-Write-Host 'Abra http://127.0.0.1:8000'
+exit $LASTEXITCODE

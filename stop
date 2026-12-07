@@ -1,3 +1,7 @@
 #!/usr/bin/env sh
 set -eu
-docker compose down
+cd "$(dirname "$0")"
+if [ "${1:-}" = "--local" ]; then
+  exec .venv/bin/python -m app --stop
+fi
+exec docker compose stop
