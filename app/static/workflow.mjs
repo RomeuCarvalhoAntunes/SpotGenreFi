@@ -1,0 +1,72 @@
+const names = { musicbrainz: 'MusicBrainz', lastfm: 'Last.fm', lrclib: 'LRCLIB' };
+const states = { cached: 'Cache', start: 'Iniciando', request: 'Consultando', response: 'Resposta recebida', waiting: 'Aguardando limite', retry: 'Nova tentativa', done: 'Concluída', error: 'Falha', paused: 'Pausada' };
+const selectionForm = document.querySelector('#source-selection-form');
+function sourceCount() {
+  if (!selectionForm) return;
+  const count = selectionForm.querySelectorAll('input[name="sources"]:checked:not(:disabled)').length;
+  document.querySelector('[data-source-selection-count]').textContent = `${count} origens selecionadas. A seleção inclui as origens ocultas pela busca.`;
+}
+document.querySelectorAll('[data-select-sources]').forEach((button) => button.addEventListener('click', () => {
+  selectionForm?.querySelectorAll('input[name="sources"]:not(:disabled)').forEach((input) => {
+    if (button.dataset.selectSources === 'playlists') { if (input.value !== 'liked') input.checked = true; }
+    else input.checked = button.dataset.selectSources === 'all';
+  });
+  sourceCount();
+}));
+selectionForm?.addEventListener('change', sourceCount);
+sourceCount();
+document.querySelector('[data-source-search]')?.addEventListener('input', (event) => {
+  const clean = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  document.querySelectorAll('[data-source-card]').forEach((card) => { card.hidden = !clean(card.dataset.sourceName).includes(clean(event.target.value)); });
+});
+const allFiltered = document.querySelector('[data-select-filtered]');
+allFiltered?.addEventListener('change', () => {
+  document.querySelectorAll('input[name="uris"]:not(:disabled)').forEach((input) => { input.checked = allFiltered.checked; });
+  const page = document.querySelector('#select-all'); if (page) page.checked = allFiltered.checked;
+});
+document.querySelector('#select-all')?.addEventListener('change', () => { if (allFiltered) allFiltered.checked = false; });
+document.querySelectorAll('input[name="uris"]').forEach((input) => input.addEventListener('change', () => { if (allFiltered && !input.checked) allFiltered.checked = false; }));
+function node(tag, value = '') { const item = document.createElement(tag); if (value) item.textContent = value; return item; }
+function elapsed() {
+  document.querySelectorAll('[data-consultation-started]').forEach((element) => {
+    const seconds = Math.max(0, Math.round((Date.now() - Date.parse(element.dataset.consultationStarted)) / 1000));
+    element.textContent = `${seconds}s`;
+  });
+}
+setInterval(elapsed, 1000);
+document.addEventListener('spotgenrefi:progress', (event) => {
+  const { job, execution = {}, busy } = event.detail;
+  const stop = document.querySelector('#stop-job-form');
+  if (stop && job) {
+    stop.action = `/jobs/${encodeURIComponent(job.id)}/stop`;
+    const button = stop.querySelector('button');
+    button.disabled = !busy || job.state !== 'running' || execution.stop_requested;
+    button.textContent = execution.stop_requested && busy ? 'Parando…' : 'Parar sessão';
+  }
+  const table = document.querySelector('#live-consultations');
+  if (table) {
+    const rows = Object.values(execution.active || {}).map((task) => {
+      const row = node('tr'); const title = node('td'); const link = node('a', task.title);
+      link.href = `/music-details?uri=${encodeURIComponent(task.uri)}`; link.dataset.modalUrl = link.href;
+      title.append(link); row.append(title, node('td', task.artists), node('td', names[task.provider] || task.provider));
+      const state = node('td', `${states[task.state] || 'Em andamento'} · `);
+      const timer = node('span'); timer.dataset.consultationStarted = task.started_at; state.append(timer); row.append(state); return row;
+    });
+    if (!rows.length) { const row = node('tr'); const cell = node('td', 'Sem consultas em andamento.'); cell.colSpan = 4; cell.className = 'empty'; row.append(cell); rows.push(row); }
+    table.replaceChildren(...rows); elapsed();
+  }
+  for (const provider of Object.keys(names)) {
+    const counter = execution.providers?.[provider];
+    const label = document.querySelector(`[data-provider-state="${provider}"]`);
+    if (label) label.textContent = counter?.state === 'paused' ? 'Pausada' : busy && counter ? 'Ativa' : counter ? 'Concluída' : 'Não selecionada';
+    for (const key of ['done', 'errors']) { const element = document.querySelector(`[data-provider-${key}="${provider}"]`); if (element) element.textContent = counter?.[key] || 0; }
+    const form = document.querySelector(`[data-stop-provider="${provider}"]`);
+    if (form && job) { form.action = `/jobs/${encodeURIComponent(job.id)}/sources/${provider}/stop`; form.querySelector('button').disabled = !busy || !counter || counter.state === 'paused'; }
+  }
+  const log = document.querySelector('#query-log');
+  if (log) {
+    const nearBottom = log.scrollHeight - log.clientHeight - log.scrollTop < 60;
+    const lines = (execution.events || []).map((item) => `${item.at.slice(11, 19)} [${names[item.provider] || item.provider}] ${item.title} · ${states[item.state] || item.state} · ${item.message}`).join('\n');
+    if (log.textContent !== lines) { log.textContent = lines; if (nearBottom) log.scrollTop = log.scrollHeight; }
+  }
+});
