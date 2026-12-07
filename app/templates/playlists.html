@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% from "_signal.html" import signal %}
+{% block title %}Playlists{% endblock %}
+{% block content %}
+  <div data-playlist-browser>
+    <div class="dashboard-topline">
+      <p class="eyebrow">Suas seleções / Playlists inteligentes</p>
+      <button class="motion-toggle secondary"
+              type="button"
+              data-motion-toggle
+              aria-pressed="false">Pausar animações</button>
+    </div>
+    <div class="page-heading playlist-page-heading reveal">
+      <div>
+        <h1>
+          Seu repertório.
+          <br>
+          <span class="muted">Novas combinações.</span>
+        </h1>
+        <p class="lead">Você escolhe os critérios. Suas playlists acompanham.</p>
+      </div>
+      <a class="button" href="/playlists/new">Criar playlist</a>
+    </div>
+    <section class="playlist-overview reveal" aria-label="Resumo das playlists">
+      <div>
+        <strong data-playlist-stat="total">{{ playlists|length }}</strong>
+        <span>Playlists criadas</span>
+      </div>
+      <div>
+        <strong data-playlist-stat="enabled">{{ playlists|selectattr("enabled")|list|length }}</strong>
+        <span>Regras ativas</span>
+      </div>
+      <div>
+        <strong data-playlist-stat="synced">{{ playlists|selectattr("enabled")|selectattr('state','equalto','synced')|list|length }}</strong>
+        <span>Sincronizadas</span>
+      </div>
+    </section>
+    <div class="dashboard-toolbar">
+      <div class="filter-pills" role="group" aria-label="Filtrar playlists">
+        <button class="filter-pill"
+                type="button"
+                data-playlist-filter="all"
+                aria-pressed="true">Todas</button>
+        <button class="filter-pill"
+                type="button"
+                data-playlist-filter="active"
+                aria-pressed="false">Ativas</button>
+        <button class="filter-pill"
+                type="button"
+                data-playlist-filter="pending"
+                aria-pressed="false">Pendentes</button>
+        <button class="filter-pill"
+                type="button"
+                data-playlist-filter="paused"
+                aria-pressed="false">Pausadas</button>
+      </div>
+      <label class="dashboard-search">
+        <span class="sr-only">Buscar playlist</span>
+        <input type="search" data-playlist-search placeholder="Buscar playlist">
+      </label>
+    </div>
+    <p class="filter-summary" data-playlist-results role="status">{{ playlists|length }} playlists nesta seleção.</p>
+    <div class="playlist-grid">
+      {% for item in playlists %}
+        <article class="playlist-card reveal"
+                 data-playlist-card="{{ item.id }}"
+                 data-playlist-name="{{ item.name }}"
+                 data-playlist-enabled="{{ '1' if item.enabled else '0' }}"
+                 data-playlist-state="{{ item.state }}">
+          <a class="playlist-cover cover-variant-{{ item.id % 3 }}"
+             href="/playlists/{{ item.id }}"
+             aria-label="Editar {{ item.name }}">
+            <span class="cover-label">SpotGenreFi / Seleção pessoal</span>{{ signal(item.id, true) }}<span class="cover-action">Editar regras</span>
+          </a>
+          <div class="playlist-card-body">
+            <div class="section-heading">
+              <span class="playlist-kind">Playlist inteligente</span>
+              <span data-playlist-badge
+                    class="badge {{ 'success' if item.state == 'synced' and item.enabled else 'muted' }}">{{ statuses.get(item.state,item.state) if item.enabled else 'Pausada' }}</span>
+            </div>
+            <h2>
+              <a href="/playlists/{{ item.id }}">{{ item.name }}</a>
+            </h2>
+            <p data-playlist-date>{{ 'Última sincronização · ' + item.synced_at[:10] if item.synced_at else 'Aguardando primeira sincronização' }}</p>
+            <a href="/playlists/{{ item.id }}" class="playlist-edit-link">Conferir critérios</a>
+          </div>
+        </article>
+      {% else %}
+        <div class="empty panel">
+          <h2>Sua primeira seleção começa por uma regra.</h2>
+          <p>Você escolhe quais gêneros terão playlists e pode combinar períodos e idiomas.</p>
+          <a class="button" href="/playlists/new">Criar playlist</a>
+        </div>
+      {% endfor %}
+    </div>
+    <p class="empty-inline" data-playlist-no-results hidden>Nenhuma playlist corresponde à seleção.</p>
+    {% if playlists %}
+      <section class="panel sync-panel section reveal">
+        <div>
+          <p class="eyebrow">Próxima etapa</p>
+          <h2>Do seu catálogo para o Spotify.</h2>
+          <p>Confira as mudanças das regras habilitadas antes de confirmar a sincronização.</p>
+        </div>
+        <form method="post" action="/preview/sync">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button data-idle {% if busy or not connected %}disabled{% endif %}>Conferir mudanças</button>
+        </form>
+      </section>
+    {% endif %}
+    <p class="fine-print">As playlists serão criadas fora do perfil público. Ajuste o controle de acesso no cliente do Spotify.</p>
+    <noscript>
+      <p class="form-help">Ative o JavaScript para usar a busca e os filtros rápidos. Todas as playlists estão disponíveis nesta página.</p>
+    </noscript>
+  </div>
+{% endblock %}

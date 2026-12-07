@@ -1,20 +1,71 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="pt-BR">
-<head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Vértice Music{% endblock %}</title>
-  <link rel="stylesheet" href="/static/style.css">
-  <script defer src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"></script>
-  <script defer src="/static/app.js"></script>
-</head>
-<body>
-<header class="topbar"><div class="wrap nav"><a class="brand" href="/">Vértice <strong>Music</strong></a><nav><a href="/">Visão geral</a><a href="/tracks">Faixas</a><a href="/genres">Gêneros</a><a href="/smart">Playlists</a></nav></div></header>
-<main class="wrap">
-  {% if demo_mode %}<div class="notice success" role="status">Demonstração com faixas fictícias. A conexão e as alterações no Spotify estão desativadas.</div>{% endif %}
-  {% if request.query_params.get('message') %}<div class="notice success" role="status">{{ request.query_params.get('message') }}</div>{% endif %}
-  {% if request.query_params.get('error') %}<div class="notice error" role="alert">{{ request.query_params.get('error') }}</div>{% endif %}
-  {% block content %}{% endblock %}
-</main>
-<footer class="wrap"><p>Projeto pessoal de catalogação musical. Dados do Spotify são exibidos com ligação para a faixa original.</p></footer>
-</body>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf }}">
+    <title>{% block title %}SpotGenreFi{% endblock %} · Vértice</title>
+    <link rel="icon" href="/static/brand/favicon.png">
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body data-connected="{{ '1' if connected else '0' }}">
+    <a class="skip-link" href="#main">Ir ao conteúdo</a>
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="Vértice · início">
+        <img class="logo logo-symbol"
+             src="/static/brand/vertice-symbol.svg"
+             alt="Símbolo da Vértice">
+      </a>
+      <a href="/" class="product">SpotGenreFi<span>Sua biblioteca, seu repertório.</span>
+      </a>
+      <nav aria-label="Navegação principal">
+        {% for path, label, symbol in [('/', 'Visão geral', '◫'), ('/library', 'Biblioteca', '▤'), ('/tracks', 'Músicas', '≡'), ('/analysis', 'Análise', '◌'), ('/insights', 'Estatísticas', '◫'), ('/genres', 'Gêneros', '◇'), ('/playlists', 'Playlists', '♫'), ('/cleanup', 'Limpar curtidas', '♡'), ('/settings', 'Configurações', '⚙')] %}
+          <a href="{{ path }}"
+             {% if request.url.path == path or (path != '/' and request.url.path.startswith(path)) %}aria-current="page"{% endif %}>
+            <span aria-hidden="true">{{ symbol }}</span>{{ label }}</a>
+        {% endfor %}
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="connection">
+          <span class="connection-dot {% if connected %}on{% endif %}">
+          </span>{{ 'Spotify conectado' if connected else 'Spotify desconectado' }}
+        </div>
+        <button type="button" class="theme-button" id="theme-toggle">Alternar tema</button>
+        <span class="version">SpotGenreFi · versão 1</span>
+      </div>
+    </aside>
+    <dialog id="detail-dialog" aria-labelledby="detail-dialog-title">
+      <div class="dialog-toolbar">
+        <button type="button" class="secondary" id="dialog-back" hidden>Voltar</button>
+        <h2 id="detail-dialog-title">Detalhes</h2>
+        <button type="button"
+                class="secondary"
+                id="dialog-close"
+                aria-label="Fechar detalhes">Fechar</button>
+      </div>
+      <div id="dialog-content" aria-live="polite"></div>
+    </dialog>
+    <div class="app-shell">
+      <header class="topbar">
+        <span>Biblioteca pessoal</span>
+        <div>
+          <span class="badge muted">Sessão local</span>
+          {% if not connected %}
+            <a class="button secondary connection-shortcut" href="/auth/start">Conectar Spotify</a>
+          {% endif %}
+          <span id="global-job">{{ 'Processando' if busy else 'Pronto para uma nova sessão' }}</span>
+        </div>
+      </header>
+      <main id="main">
+        {% if flash %}
+          <div class="notice success" role="status">{{ flash }}</div>
+        {% endif %}
+        {% block content %}{% endblock %}
+      </main>
+      <footer>
+        Vértice Software Factory<span>SpotGenreFi · uso pessoal</span>
+      </footer>
+    </div>
+  </body>
 </html>

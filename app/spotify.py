@@ -1,191 +1,304 @@
-"""Spotify OAuth and Web API adapter. All user-visible writes are explicit calls."""
+"""OAuth PKCE e transporte Spotify. Leituras e gravações têm entradas distintas."""
 
 import base64
 import hashlib
 import json
 import os
+from pathlib import Path
+import re
 import secrets
+import threading
 import time
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
+from app.jobs import check_stop
 
 import httpx
 
-from .db import connect, setting, set_setting
-from .domain import infer_version
+
+class RemoteError(ValueError):
+    pass
 
 
-API = "https://api.spotify.com/v1"
-ACCOUNTS = "https://accounts.spotify.com"
-SCOPES = "user-library-read user-library-modify playlist-read-private playlist-read-collaborative playlist-modify-private playlist-modify-public"
+class RateLimited(RemoteError):
+    pass
 
 
-class SpotifyError(RuntimeError):
-    def __init__(self, message, status=None):
-        super().__init__(message)
-        self.status = status
+def spotify_image(images):
+    for image in images or []:
+        value = image.get("url") if isinstance(image, dict) else None
+        if not isinstance(value, str):
+            continue
+        parsed = urlparse(value)
+        if (
+            parsed.scheme == "https"
+            and not parsed.username
+            and not parsed.password
+            and (parsed.hostname or "").endswith((".scdn.co", ".spotifycdn.com"))
+        ):
+            return value
+    return ""
 
 
-def client_id():
-    return os.getenv("SPOTIFY_CLIENT_ID", "").strip()
+class TokenStore:
+    def __init__(self, directory: Path):
+        self.path = directory / "credentials.json"
+        self.lock = threading.RLock()
+
+    def read(self):
+        with self.lock:
+            if not self.path.exists():
+                return {}
+            return json.loads(self.path.read_text())
+
+    def write(self, data):
+        with self.lock:
+            temporary = self.path.with_suffix(".tmp")
+            descriptor = os.open(
+                temporary, os.O_CREAT | os.O_TRUNC | os.O_WRONLY, 0o600
+            )
+            with os.fdopen(descriptor, "w") as handle:
+                json.dump(data, handle)
+            os.replace(temporary, self.path)
+
+    def clear(self):
+        with self.lock:
+            self.path.unlink(missing_ok=True)
 
 
-def redirect_uri():
-    return os.getenv("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8000/auth/callback")
+class Spotify:
+    api = "https://api.spotify.com/v1/"
+    scopes = "user-library-read user-library-modify playlist-read-private playlist-read-collaborative playlist-modify-private"
 
+    def __init__(self, settings):
+        self.settings = settings
+        self.tokens = TokenStore(settings.data_dir)
+        self.http = httpx.Client(timeout=30, follow_redirects=False)
+        self.token_lock = threading.RLock()
+        self.cancel_event = threading.Event()
+        self.idle_event = threading.Event()
+        self.context = threading.local()
 
-def new_authorization():
-    if not client_id():
-        raise SpotifyError("Configure SPOTIFY_CLIENT_ID no arquivo .env.")
-    state = secrets.token_urlsafe(32)
-    verifier = secrets.token_urlsafe(64)
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
-    with connect() as db:
-        set_setting(db, "oauth_pending", json.dumps({"state": state, "verifier": verifier, "created": time.time()}))
-    query = urlencode({
-        "response_type": "code", "client_id": client_id(), "scope": SCOPES,
-        "redirect_uri": redirect_uri(), "state": state,
-        "code_challenge_method": "S256", "code_challenge": challenge,
-    })
-    return f"{ACCOUNTS}/authorize?{query}"
+    @property
+    def connected(self):
+        return bool(self.tokens.read().get("refresh_token"))
 
+    def authorization(self):
+        if not self.settings.spotify_client_id:
+            raise RemoteError("Configure SPOTIFY_CLIENT_ID para conectar sua conta.")
+        verifier = secrets.token_urlsafe(64)
+        challenge = (
+            base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
+            .rstrip(b"=")
+            .decode()
+        )
+        return verifier, "https://accounts.spotify.com/authorize?" + urlencode(
+            {
+                "client_id": self.settings.spotify_client_id,
+                "response_type": "code",
+                "redirect_uri": self.settings.redirect_uri,
+                "scope": self.scopes,
+                "code_challenge_method": "S256",
+                "code_challenge": challenge,
+            }
+        )
 
-def finish_authorization(code, state):
-    with connect() as db:
-        pending = json.loads(setting(db, "oauth_pending", "{}"))
-        if not pending or pending.get("state") != state or time.time() - pending.get("created", 0) > 600:
-            raise SpotifyError("Autorização expirada ou estado inválido. Tente conectar novamente.")
-        set_setting(db, "oauth_pending", "{}")
-    with httpx.Client(timeout=30) as http:
-        response = http.post(f"{ACCOUNTS}/api/token", data={
-            "grant_type": "authorization_code", "code": code,
-            "redirect_uri": redirect_uri(), "client_id": client_id(),
-            "code_verifier": pending["verifier"],
-        })
+    def exchange(self, code, verifier):
+        response = self.http.post(
+            "https://accounts.spotify.com/api/token",
+            data={
+                "grant_type": "authorization_code",
+                "client_id": self.settings.spotify_client_id,
+                "code": code,
+                "redirect_uri": self.settings.redirect_uri,
+                "code_verifier": verifier,
+            },
+        )
         if response.status_code != 200:
-            raise SpotifyError(f"Falha ao obter token: {response.status_code}", response.status_code)
-        token = response.json()
-    token["expires_at"] = time.time() + token.get("expires_in", 3600) - 60
-    with connect() as db:
-        set_setting(db, "spotify_token", json.dumps(token))
+            raise RemoteError(
+                "A conexão não foi concluída. Confira a URI de retorno e tente novamente."
+            )
+        self._save_token(response.json())
 
+    def _save_token(self, token):
+        data = self.tokens.read()
+        data.update(token)
+        data["expires_at"] = time.time() + token.get("expires_in", 3600) - 60
+        if not data.get("refresh_token"):
+            raise RemoteError(
+                "O Spotify não devolveu a autorização de renovação. Conecte novamente."
+            )
+        self.tokens.write(data)
 
-class SpotifyClient:
-    def __init__(self, http=None):
-        self.http = http or httpx.Client(timeout=30)
-        self.owns_http = http is None
+    def _access_token(self, force=False):
+        with self.token_lock:
+            data = self.tokens.read()
+            if not data.get("refresh_token"):
+                raise RemoteError("Conecte sua conta Spotify nas configurações.")
+            if force or data.get("expires_at", 0) <= time.time():
+                response = self.http.post(
+                    "https://accounts.spotify.com/api/token",
+                    data={
+                        "grant_type": "refresh_token",
+                        "refresh_token": data["refresh_token"],
+                        "client_id": self.settings.spotify_client_id,
+                    },
+                )
+                if response.status_code != 200:
+                    raise RemoteError(
+                        "A autorização expirou ou foi revogada. Conecte novamente para retomar."
+                    )
+                self._save_token(response.json())
+                data = self.tokens.read()
+            return data["access_token"]
 
-    def close(self):
-        if self.owns_http:
-            self.http.close()
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_):
-        self.close()
-
-    def token(self):
-        with connect() as db:
-            saved = setting(db, "spotify_token")
-        if not saved:
-            raise SpotifyError("Conecte sua conta Spotify primeiro.")
-        token = json.loads(saved)
-        if token.get("expires_at", 0) > time.time():
-            return token["access_token"]
-        response = self.http.post(f"{ACCOUNTS}/api/token", data={
-            "grant_type": "refresh_token", "refresh_token": token["refresh_token"],
-            "client_id": client_id(),
-        })
-        if response.status_code != 200:
-            raise SpotifyError("A sessão Spotify expirou. Reconecte sua conta.", response.status_code)
-        fresh = response.json()
-        token.update(fresh)
-        token["expires_at"] = time.time() + fresh.get("expires_in", 3600) - 60
-        with connect() as db:
-            set_setting(db, "spotify_token", json.dumps(token))
-        return token["access_token"]
-
-    def request(self, method, path, *, params=None, payload=None):
-        url = API + path
-        for attempt in range(5):
-            response = self.http.request(method, url, params=params, json=payload,
-                                         headers={"Authorization": f"Bearer {self.token()}"})
-            if response.status_code == 429:
-                delay = min(float(response.headers.get("Retry-After", "2")), 60)
-                time.sleep(max(delay, 1))
+    def _request(self, method, path, **kwargs):
+        url = path if path.startswith("https://") else self.api + path.lstrip("/")
+        parsed = urlparse(url)
+        if (
+            parsed.scheme != "https"
+            or parsed.netloc != "api.spotify.com"
+            or not parsed.path.startswith("/v1/")
+        ):
+            raise RemoteError("Destino de consulta inválido.")
+        cancel_event = getattr(self.context, "cancel_event", self.idle_event)
+        report = getattr(self.context, "report", None) or (lambda state, message: None)
+        for attempt in range(4):
+            check_stop(cancel_event)
+            report("request", f"{method} api.spotify.com{parsed.path}")
+            started = time.monotonic()
+            token = self._access_token()
+            try:
+                response = self.http.request(
+                    method, url, headers={"Authorization": "Bearer " + token}, **kwargs
+                )
+            except httpx.HTTPError:
+                if method != "GET":
+                    raise RemoteError(
+                        "Resposta da gravação incerta. Retome para conferir o estado no Spotify."
+                    ) from None
+                if attempt == 3:
+                    raise RemoteError(
+                        "Falha de comunicação com o Spotify. Você pode retomar a sessão."
+                    ) from None
+                cancel_event.wait(2**attempt)
+                check_stop(cancel_event)
                 continue
-            if response.status_code >= 500 and attempt < 4:
-                time.sleep(2 ** attempt)
+            report(
+                "response",
+                f"HTTP {response.status_code} · {time.monotonic() - started:.1f}s",
+            )
+            if response.status_code == 401 and attempt == 0:
+                self._access_token(force=True)
+                continue
+            if response.status_code == 429:
+                delay = float(response.headers.get("Retry-After", "30"))
+                try:
+                    body = response.json()
+                    reason = body.get("reason") or body.get("error", {}).get("reason")
+                except (ValueError, AttributeError):
+                    reason = None
+                if reason == "QUOTA_EXCEEDED" or delay > 60 or attempt == 3:
+                    raise RateLimited(
+                        "Limite do Spotify atingido. Aguarde e retome a sessão mais tarde."
+                    )
+                cancel_event.wait(max(delay, 1))
+                check_stop(cancel_event)
+                continue
+            if response.status_code >= 500 and method == "GET" and attempt < 3:
+                cancel_event.wait(2**attempt)
+                check_stop(cancel_event)
                 continue
             if response.status_code >= 400:
-                try:
-                    detail = response.json()
-                except ValueError:
-                    detail = response.text[:200]
-                raise SpotifyError(f"Spotify {response.status_code}: {detail}", response.status_code)
+                raise RemoteError(
+                    f"Spotify respondeu {response.status_code}. Confira permissões e conexão para retomar."
+                )
             return response.json() if response.content else {}
-        raise SpotifyError("Spotify limitou as requisições repetidamente.", 429)
+        raise RemoteError("O Spotify está indisponível. Retome a sessão mais tarde.")
 
-    def pages(self, path, limit=50):
-        offset = 0
-        while True:
-            data = self.request("GET", path, params={"limit": limit, "offset": offset})
-            yield from data.get("items") or []
-            if not data.get("next"):
-                break
-            offset += limit
+    def read(self, path, **kwargs):
+        return self._request("GET", path, **kwargs)
 
+    def write(self, method, path, **kwargs):
+        if method not in {"POST", "PUT", "DELETE"}:
+            raise ValueError("Operação de gravação inválida.")
+        return self._request(method, path, **kwargs)
 
-def normalize_track(raw):
-    if not raw or not raw.get("uri"):
-        return None
-    album = raw.get("album") or {}
-    artists = raw.get("artists") or []
-    title = raw.get("name") or "Faixa sem título"
-    return {
-        "spotify_uri": raw["uri"], "name": title,
-        "artist": ", ".join(a.get("name", "") for a in artists),
-        "album": album.get("name") or "",
-        "isrc": (raw.get("external_ids") or {}).get("isrc"),
-        "album_release_date": album.get("release_date"),
-        "release_precision": album.get("release_date_precision"),
-        "version_type": infer_version(title),
-        "publish_excluded": int(raw["uri"].startswith("spotify:local:")),
-    }
+    def pages(self, path):
+        records = []
+        seen = set()
+        while path:
+            if path in seen:
+                raise RemoteError(
+                    "A paginação do Spotify foi interrompida por uma resposta repetida."
+                )
+            seen.add(path)
+            page = self.read(path)
+            records.extend(page.get("items", []))
+            path = page.get("next")
+        return records
 
+    def saved_tracks(self):
+        return self.pages("me/tracks?limit=50")
 
-def fetch_snapshot(client, generated_ids=()):
-    profile = client.request("GET", "/me")
-    account_id = profile.get("id")
-    records, sources, playlist_ids, skipped = {}, [], [], []
-    for ordinal, item in enumerate(client.pages("/me/tracks")):
-        track = normalize_track(item.get("track"))
-        if not track:
-            continue
-        records[track["spotify_uri"]] = track
-        sources.append({"track_uri": track["spotify_uri"], "kind": "liked", "source_id": "",
-                        "source_name": "Músicas curtidas", "added_at": item.get("added_at"), "ordinal": ordinal})
-    for playlist in client.pages("/me/playlists"):
-        pid = playlist.get("id")
-        if not pid:
-            continue
-        owner = (playlist.get("owner") or {}).get("id")
-        if owner != account_id and not playlist.get("collaborative"):
-            continue
-        try:
-            items = list(client.pages(f"/playlists/{pid}/items", limit=50))
-        except SpotifyError as exc:
-            if exc.status == 403:
-                skipped.append(playlist.get("name") or pid)
-                continue
-            raise
-        playlist_ids.append(pid)
-        kind = "managed" if pid in generated_ids else "playlist"
-        for ordinal, item in enumerate(items):
-            track = normalize_track(item.get("item") or item.get("track"))
-            if not track:
-                continue
-            records[track["spotify_uri"]] = track
-            sources.append({"track_uri": track["spotify_uri"], "kind": kind, "source_id": pid,
-                            "source_name": playlist.get("name") or "", "added_at": item.get("added_at"), "ordinal": ordinal})
-    return records, sources, playlist_ids, skipped
+    def available_playlists(self, profile=None):
+        me = profile or self.read("me")
+        return [
+            item
+            for item in self.pages("me/playlists?limit=50")
+            if item.get("owner", {}).get("id") == me["id"] or item.get("collaborative")
+        ]
+
+    @staticmethod
+    def identifier(value):
+        if not re.fullmatch(r"[A-Za-z0-9]{1,80}", value):
+            raise ValueError("Identificador Spotify inválido.")
+        return value
+
+    def playlist_contents(self, playlist_id):
+        playlist_id = self.identifier(playlist_id)
+        metadata = self.read(
+            f"playlists/{playlist_id}", params={"fields": "snapshot_id,name"}
+        )
+        items = self.pages(f"playlists/{playlist_id}/items?limit=50")
+        uris = []
+        for entry in items:
+            item = entry.get("item") or entry.get("track") or {}
+            uris.append(item.get("uri", ""))
+        return {
+            "snapshot": metadata["snapshot_id"],
+            "uris": uris,
+            "name": metadata.get("name", ""),
+        }
+
+    def locate_managed(self, marker):
+        return [
+            playlist
+            for playlist in self.pages("me/playlists?limit=50")
+            if marker in (playlist.get("description") or "")
+        ]
+
+    def create_playlist(self, name, marker):
+        return self.write(
+            "POST",
+            "me/playlists",
+            json={
+                "name": name,
+                "public": False,
+                "description": f"Gerenciada pelo SpotGenreFi. {marker}",
+            },
+        )["id"]
+
+    def replace_playlist(self, playlist_id, uris, name):
+        playlist_id = self.identifier(playlist_id)
+        self.write("PUT", f"playlists/{playlist_id}/items", json={"uris": uris[:100]})
+        for offset in range(100, len(uris), 100):
+            # POST é executado uma vez. Em falha incerta, a próxima tentativa recompõe pelo PUT.
+            self.write(
+                "POST",
+                f"playlists/{playlist_id}/items",
+                json={"uris": uris[offset : offset + 100]},
+            )
+        self.write("PUT", f"playlists/{playlist_id}", json={"name": name})
+
+    def remove_likes(self, uris):
+        self.write("DELETE", "me/library", params={"uris": ",".join(uris)})

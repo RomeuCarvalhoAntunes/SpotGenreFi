@@ -1,0 +1,80 @@
+{% extends "base.html" %}{% block title %}{{ genre.name if genre else 'Novo gênero' }}{% endblock %}{% block content %}
+<a class="back-link" href="/genres">Voltar aos gêneros</a>
+<div class="page-heading">
+  <div>
+    <h1>{{ genre.name if genre else 'Novo gênero' }}</h1>
+    <p class="lead">As condições são aplicadas individualmente às gravações.</p>
+  </div>
+</div>
+<form class="panel editor narrow" method="post" action="/genres/save">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="id" value="{{ genre.id if genre else '' }}">
+  <input type="hidden"
+         name="version"
+         value="{{ genre.version if genre else '' }}">
+  <label>
+    Nome<input name="name"
+               required
+               maxlength="120"
+               value="{{ genre.name if genre else '' }}">
+  </label>
+  <label>
+    Ficha editorial para revisão<textarea name="description"
+                                          rows="5">{{ genre.description if genre else '' }}</textarea>
+  </label>
+  <p class="form-help">A automação utiliza os idiomas, os termos equivalentes e a hierarquia configurados abaixo. A descrição orienta a revisão editorial.</p>
+  <fieldset>
+    <legend>Idiomas elegíveis</legend>
+    <div class="checkbox-grid">
+      {% for code,label in languages.items() if code in ['pt-BR','en','es','zxx'] or (genre and code in genre.languages) %}
+        <label class="check">
+        <input type="checkbox"
+               name="languages"
+               value="{{ code }}"
+               {% if genre and code in genre.languages %}checked{% endif %}>{{ label }}</label>
+      {% endfor %}
+      <label class="check">
+      <input type="checkbox"
+             name="languages"
+             value="*"
+             {% if genre and '*' in genre.languages %}checked{% endif %}>Qualquer idioma</label>
+    </div>
+  </fieldset>
+  <label>
+    Termos equivalentes documentados na faixa<textarea name="aliases"
+                                                       rows="5"
+                                                       placeholder="Um termo por linha">{{ genre.aliases|join('\n') if genre else '' }}</textarea>
+  </label>
+  <p class="form-help">Cada termo funciona como evidência específica de estilo na faixa.</p>
+  <fieldset>
+    <legend>Pais principais</legend>
+    <div class="checkbox-grid">
+      {% for parent in genres if not parent.parents and not parent.archived and (not genre or parent.id != genre.id) %}
+        <label class="check">
+        <input type="checkbox"
+               name="parents"
+               value="{{ parent.id }}"
+               {% if genre and parent.id in genre.parents %}checked{% endif %}>{{ parent.name }}</label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <label>
+    Pai dominante<select name="dominant">
+    <option value="">Gênero principal</option>
+    {% for parent in genres if not parent.parents and not parent.archived and (not genre or parent.id != genre.id) %}
+      <option value="{{ parent.id }}"
+              {% if genre and genre.dominant == parent.id %}selected{% endif %}>{{ parent.name }}</option>
+    {% endfor %}
+    </select>
+  </label>
+  {% if genre %}
+    <label class="check">
+    <input type="checkbox"
+           name="archived"
+           value="1"
+           {% if genre.archived %}checked{% endif %}>Arquivar categoria</label>
+  {% endif %}
+  <div class="notice-text">O salvamento atualiza a versão dos critérios e pede uma nova análise das decisões automáticas. As decisões confirmadas permanecem preservadas.</div>
+  <button data-idle {% if busy %}disabled{% endif %}>Salvar critérios</button>
+</form>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}{% block title %}Prévia{% endblock %}{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Confira antes de confirmar</p>
+    <h1>{{ 'Sincronização de playlists' if preview.kind == 'sync' else 'Limpeza de curtidas' }}</h1>
+    <p class="lead">Prévia preparada em {{ preview.created_at[:19]|replace('T', ' ') }} UTC.</p>
+  </div>
+  <span class="badge muted">{{ preview.state }}</span>
+</div>
+{% if preview.state == "ready" %}
+  {% if preview.kind == "sync" %}
+    {% for plan in preview.payload.plans %}
+      <section class="panel section">
+        <div class="section-heading">
+          <h2>{{ plan.name }}</h2>
+          <span class="badge muted">{{ plan.target|length }} músicas</span>
+        </div>
+        <div class="preview-stats">
+          <span>
+            <strong>{{ plan.added|length }}</strong> inclusões</span>
+          <span>
+            <strong>{{ plan.removed|length }}</strong> retiradas</span>
+          <span>{{ 'Ordem será atualizada' if plan.order_changed else 'Ordem conferida' }}</span>
+        </div>
+        {% for list_key,label in [('added','Inclusões'),('removed','Retiradas'),('target','Repertório e ordem final')] %}
+          <details>
+            <summary>{{ label }} · {{ plan[list_key]|length }}</summary>
+            <ol class="preview-tracks">
+              {% for uri in plan[list_key] %}
+                <li>
+                  {% if uri in tracks %}{{ tracks[uri].title }}<span> · {{ tracks[uri].artist_names }} · {{ tracks[uri].release_date or 'Data desconhecida' }}</span>
+              {% else %}{{ uri }}{% endif %}
+                </li>
+              {% endfor %}
+            </ol>
+          </details>
+        {% endfor %}
+      </section>
+    {% endfor %}
+  {% else %}
+    <section class="panel">
+      <div class="preview-stats">
+        <span>
+          <strong>{{ preview.payload.protected|length }}</strong> curtidas recentes protegidas</span>
+        <span>
+          <strong>{{ preview.payload.removable|length }}</strong> candidatas à retirada</span>
+        <span>
+          <strong>{{ preview.payload.blocked|length }}</strong> com impedimentos</span>
+      </div>
+      <p>As candidatas já têm classificação aceita e presença conferida em uma playlist gerenciada. O catálogo continuará preservado.</p>
+      <details>
+        <summary>Ver candidatas à retirada</summary>
+        <ol class="preview-tracks">
+          {% for uri in preview.payload.removable %}
+            <li>{{ tracks[uri].title if uri in tracks else uri }}{% if uri in tracks %}
+              <span>· {{ tracks[uri].artist_names }}</span>
+          {% endif %}
+        </li>
+  {% endfor %}
+  </ol>
+  </details>
+  <details>
+    <summary>Ver impedimentos</summary>
+    <ul>
+      {% for uri in preview.payload.blocked %}
+        <li>{{ tracks[uri].title if uri in tracks else uri }} · classificação ou cobertura pendente</li>
+      {% endfor %}
+    </ul>
+  </details>
+  <p class="fine-print">Uma futura curtida dessas músicas receberá uma nova data no Spotify. O backup local preserva os dados do catálogo.</p>
+  </section>
+{% endif %}
+<div class="confirmation panel section">
+  <p>Ao confirmar, você autoriza as mudanças apresentadas nesta prévia. O estado do Spotify será conferido novamente antes da execução.</p>
+  <form method="post" action="/execute/{{ preview.id }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button data-idle
+            {% if busy %}disabled{% endif %}>{{ 'Confirmar sincronização' if preview.kind == 'sync' else 'Confirmar retirada das curtidas' }}</button>
+  </form>
+</div>
+{% else %}
+<div class="notice">Esta prévia já foi utilizada ou foi interrompida. Prepare uma nova prévia para conferir o estado atual.</div>
+<a class="button secondary"
+   href="{{ '/playlists' if preview.kind == 'sync' else '/cleanup' }}">Preparar nova prévia</a>
+{% endif %}
+{% endblock %}

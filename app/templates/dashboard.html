@@ -1,12 +1,60 @@
-{% extends "base.html" %}{% block title %}Visão geral · Vértice Music{% endblock %}
+{% extends "base.html" %}
+{% block title %}Visão geral{% endblock %}
 {% block content %}
-<section class="hero"><div><p class="eyebrow">Seu catálogo, suas regras</p><h1>Organize a música do seu jeito.</h1><p>Importe, classifique e confira tudo antes de alterar suas playlists no Spotify.</p></div><div class="hero-actions">{% if client_configured %}<a class="button primary" href="/auth/start">{{ 'Reconectar Spotify' if connected else 'Conectar Spotify' }}</a>{% else %}<span class="pill warning">Configure o Client ID no .env</span>{% endif %}</div></section>
-<section class="stats"><article><strong>{{ status.total }}</strong><span>faixas no catálogo</span></article><article><strong>{{ status.pending }}</strong><span>pendentes de revisão</span></article><article><strong>{{ status.uncovered }}</strong><span>sem playlist gerada</span></article><article><strong>{{ status.excluded }}</strong><span>arquivos locais excluídos</span></article></section>
-<div class="grid two">
-<section class="card"><h2>1 · Trazer sua biblioteca</h2><p>Importa curtidas e playlists próprias ou colaborativas. Nova sincronização preserva as classificações que você já confirmou.</p><form method="post" action="/sync"><button {% if not connected %}disabled{% endif %}>Sincronizar Spotify</button></form><p class="muted">{% if last_import %}Última importação: {{ last_import }}{% else %}Nenhuma importação concluída.{% endif %}</p><p class="muted">Estado: {{ import_status.get('state','parado') }}{% if import_status.get('message') %} · {{ import_status.message }}{% endif %}</p>{% if skipped %}<p class="warning-text">Playlists sem acesso: {{ skipped|join(', ') }}</p>{% endif %}</section>
-<section class="card"><h2>2 · Completar informações</h2><p>O MusicBrainz ajuda a identificar gravações, datas, gêneros externos e idioma da obra. As suas decisões continuam prevalecendo.</p><form method="post" action="/enrich"><button {% if not status.total %}disabled{% endif %}>Iniciar enriquecimento</button></form><p class="muted">Enriquecimento: {{ worker_status }} · {{ enrichment }}</p><form method="post" action="/enrich/retry"><button class="link-button">Tentar novamente erros e não encontrados</button></form></section>
-<section class="card"><h2>3 · Ensinar o classificador</h2><p>Confirme músicas de vários gêneros. O modelo local aprende com seus exemplos e apresenta sugestões e métricas.</p><p>{{ total_genres }} gêneros cadastrados.</p><div class="row"><a class="button" href="/genres">Editar gêneros</a><a class="button" href="/tracks?status=pending">Revisar faixas</a></div><form method="post" action="/train"><button>Treinar e sugerir</button></form>{% if metrics %}<p class="muted">Confirmadas: {{ metrics.get('confirmed',0) }} · Sugestões: {{ metrics.get('suggested',0) }} · Aceitas automaticamente: {{ metrics.get('auto_accepted',0) }} · Acurácia de validação: {{ metrics.get('accuracy','—') }}</p>{% endif %}</section>
-<section class="card"><h2>4 · Simular playlists</h2><p>Crie regras com grupos E/OU e confira a ordem das faixas. A mais recente por lançamento aparece no topo.</p><a class="button" href="/smart">Editar playlists inteligentes</a><ul class="compact">{% for playlist in playlists %}<li><a href="/smart/{{ playlist.id }}">{{ playlist.name }}</a> <span class="pill">{{ playlist.visibility }}</span>{% endfor %}</ul></section>
-</div>
-<section class="card gate"><div><h2>Portão de publicação</h2><p>As alterações no Spotify só ficam disponíveis quando cada faixa publicável estiver classificada e coberta por playlists de todos os gêneros atribuídos.</p><p><strong>{{ 'Pronto para gerar playlists privadas' if status.ready else 'Ainda não está pronto' }}</strong> · {{ status.pending }} pendentes · {{ status.uncovered }} com cobertura incompleta.</p></div><div class="actions"><form method="post" action="/liked/trim" onsubmit="return confirm('As curtidas antigas serão removidas após verificar as playlists privadas. Um backup de URIs será criado. Continuar?')"><button class="danger" {% if not status.ready or not connected %}disabled{% endif %}>Manter só 50 curtidas</button></form><form method="post" action="/smart/public-all" onsubmit="return confirm('Tornar públicas todas as playlists geradas e conferidas?')"><button class="primary" {% if not status.ready or not connected %}disabled{% endif %}>Publicar playlists</button></form></div></section>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">SpotGenreFi</p>
+      <h1>Visão geral da conta</h1>
+      <p class="lead">Sua conta Spotify, sua biblioteca e o progresso da organização.</p>
+    </div>
+    {% if not connected %}
+      <a class="button" href="/auth/start">Conectar Spotify</a>
+    {% else %}
+      <a class="button" href="/library">Escolher playlists</a>
+    {% endif %}
+  </div>
+  <section class="panel account-overview">
+<div class="account-identity">{% if stats.account.image %}<img class="account-avatar" src="{{ stats.account.image }}" alt="Foto do perfil Spotify">{% else %}<span class="account-avatar account-initial" aria-hidden="true">{{ stats.account.get('name','S')[:1]|upper }}</span>{% endif %}<div><h2>{{ stats.account.get('name','Conecte sua conta Spotify') }}</h2><p>{{ 'Spotify conectado' if connected else 'Aguardando conexão' }}{% if stats.account.product %} · {{ stats.account.product|capitalize }}{% endif %}</p>{% if stats.account.updated_at %}<small>Dados atualizados em {{ stats.account.updated_at }}</small>{% endif %}</div></div>
+{% if connected %}<form method="post" action="/account/refresh"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary" data-idle {% if busy %}disabled{% endif %}>Atualizar dados da conta</button></form>{% endif %}
+</section>
+<section class="metrics account-metrics section" aria-label="Resumo da conta">
+{% for key,label,href in [('spotify_liked','Músicas curtidas','/library'),('spotify_playlists','Playlists na conta','/library'),('total','Músicas no catálogo','/tracks'),('pending','Para revisar','/tracks?status=review')] %}<a class="metric" href="{{ href }}"><span>{{ label }}</span><strong data-stat="{{ key }}">{{ stats[key] if stats[key] is not none else '—' }}</strong></a>{% endfor %}
+</section>
+<div class="catalog-coverage"><span><b data-stat="accepted">{{ stats.accepted }}</b> de <b data-stat="total">{{ stats.total }}</b> músicas catalogadas com classificação aceita</span><a href="/insights">Ver estatísticas</a></div>
+  <section class="panel" aria-labelledby="current-session-title">
+    <div class="section-heading">
+      <div>
+        <h2 id="current-session-title">Análise atual</h2>
+        <p id="job-message">{{ stats.job.message if stats.job else 'Comece selecionando as curtidas ou suas playlists.' }}</p>
+      </div>
+      <span class="badge"
+            id="job-state">{{ statuses.get(stats.job.state, stats.job.state) if stats.job else 'Aguardando' }}</span>
+    </div>
+    <div class="session-progress">
+      <progress id="job-progress"
+                value="{{ stats.job.processed if stats.job else 0 }}"
+                max="{{ stats.job.total if stats.job and stats.job.total else 1 }}"
+                aria-label="Progresso da análise">
+      </progress>
+      <span id="job-count">{{ (stats.job.processed|string + ' de ' + stats.job.total|string) if stats.job else 'Sem sessão' }}</span>
+    </div>
+    <div class="panel-footnote">
+      <span id="job-stage">{{ stats.job.stage if stats.job else 'Nenhuma análise iniciada' }}</span>
+      <a href="/analysis">Acompanhar faixas e fontes</a>
+    </div>
+  </section>
+  <div class="flow-links section">
+    <a class="panel" href="/library">
+      <h2>Biblioteca</h2>
+      <p>Suas playlists e músicas curtidas. Selecione uma, várias ou todas.</p>
+    </a>
+    <a class="panel" href="/tracks?status=review">
+      <h2>Revisão</h2>
+      <p>Confira apenas as músicas que precisam da sua decisão.</p>
+    </a>
+    <a class="panel" href="/playlists">
+      <h2>Playlists inteligentes</h2>
+      <p>Escolha as regras e confira as mudanças antes de sincronizar.</p>
+    </a>
+  </div>
 {% endblock %}

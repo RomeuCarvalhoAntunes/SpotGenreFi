@@ -5,6 +5,12 @@ __pycache__/
 .pytest_cache/
 .pytest-tmp/
 .venv/
+.runtime/
 .packages/
 *.pyc
 tests/.smoke-*
+.coverage
+htmlcov/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm

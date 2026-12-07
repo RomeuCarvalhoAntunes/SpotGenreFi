@@ -1,0 +1,133 @@
+{% extends "base.html" %}{% block title %}Configurações{% endblock %}{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Conexão e dados locais</p>
+    <h1>Configurações</h1>
+    <p class="lead">Configure as origens, acompanhe os serviços e cuide do seu catálogo.</p>
+  </div>
+  <a class="button" href="/auth/start">{{ 'Renovar conexão' if connected else 'Conectar Spotify' }}</a>
+</div>
+<section class="panel" aria-labelledby="setup-title">
+  <div class="section-heading">
+    <div>
+      <h2 id="setup-title">Preparação para a primeira sessão</h2>
+      <p>Confira a configuração local. A disponibilidade dos serviços é verificada durante as consultas.</p>
+    </div>
+    <span class="badge {{ 'suggested' if setup_remaining else 'success' }}">
+      {% if setup_remaining %}{{ setup_remaining }} ajustes para importar{% else %}Configuração preenchida{% endif %}
+    </span>
+  </div>
+  <ul class="setup-checks">
+    {% for check in setup_checks %}
+      <li>
+        <div>
+          <strong>{{ check.name }}</strong>
+          <p>{{ check.detail }}</p>
+        </div>
+        <span class="badge {{ 'success' if check.ready else ('suggested' if check.required else 'muted') }}">
+          {{ 'Preenchido' if check.ready else ('Ajustar' if check.required else 'Opcional') }}
+        </span>
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+<div class="settings-grid">
+  <section class="panel">
+    <h2>Spotify</h2>
+    <p>{{ 'Conta conectada.' if connected else 'Conecte sua conta Premium para importar a biblioteca.' }}</p>
+    <dl>
+      <dt>Identificador do aplicativo</dt>
+      <dd>
+        {{ 'Configurado' if config.spotify_client_id else 'Configure SPOTIFY_CLIENT_ID no arquivo .env' }}
+      </dd>
+      <dt>URI de retorno</dt>
+      <dd class="mono">
+        {{ config.redirect_uri }}
+      </dd>
+    </dl>
+    <a class="button secondary" href="/auth/start">{{ 'Renovar conexão' if connected else 'Conectar Spotify' }}</a>
+    <p class="form-help">Cadastre a mesma URI no painel de desenvolvedor do Spotify.</p>
+  </section>
+  <section class="panel">
+    <h2>Fontes de enriquecimento</h2>
+    <dl>
+      <dt>MusicBrainz</dt>
+      <dd>
+        {{ 'Contato configurado' if config.contact else 'Configure MUSICBRAINZ_CONTACT no .env' }}
+      </dd>
+      <dt>Last.fm</dt>
+      <dd>
+        {{ 'Chave configurada' if config.lastfm_key else 'Configure LASTFM_API_KEY no .env' }}
+      </dd>
+      <dt>LRCLIB</dt>
+      <dd>
+        Consulta pública de letras e indicação de instrumentais
+      </dd>
+    </dl>
+    <p class="form-help">As letras são processadas na análise. O catálogo guarda o idioma e as referências.</p>
+    <div class="source-links">
+      <a href="https://musicbrainz.org" target="_blank" rel="noreferrer">MusicBrainz</a>
+      <a href="https://www.last.fm" target="_blank" rel="noreferrer">Powered by Last.fm</a>
+      <a href="https://lrclib.net" target="_blank" rel="noreferrer">LRCLIB</a>
+    </div>
+  </section>
+</div>
+<section class="panel section">
+  <div class="section-heading">
+    <div>
+      <h2>Origens da biblioteca</h2>
+      <p>Selecione curtidas e playlists na página Biblioteca.</p>
+    </div>
+    <a class="button secondary" href="/library">Abrir biblioteca</a>
+  </div>
+</section>
+<section class="panel section">
+  <div class="section-heading">
+    <div>
+      <h2>Backups e restauração</h2>
+      <p>Os backups contêm seu catálogo pessoal e ficam armazenados neste computador.</p>
+    </div>
+    <form method="post" action="/settings/backup">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="secondary" data-idle {% if busy %}disabled{% endif %}>Criar backup</button>
+    </form>
+  </div>
+  {% for backup in backups %}
+    <div class="backup-row">
+      <a href="/backups/{{ backup.name }}">{{ backup.name }}</a>
+      <form method="post" action="/settings/restore">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="name" value="{{ backup.name }}">
+        <input name="confirm"
+               placeholder="Digite RESTAURAR"
+               aria-label="Confirmação para restaurar {{ backup.name }}"
+               required>
+        <button class="secondary" data-idle {% if busy %}disabled{% endif %}>Restaurar</button>
+      </form>
+    </div>
+  {% else %}
+    <p>Seu primeiro backup aparecerá aqui.</p>
+  {% endfor %}
+</section>
+<section class="panel section">
+  <h2>Atualizar evidências</h2>
+  <p>Uma nova consulta às fontes pode resolver falhas, atualizar datas e encontrar informações antes indisponíveis.</p>
+  <form method="post" action="/jobs/classify">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="force" value="1">
+    <button class="secondary" data-idle {% if busy %}disabled{% endif %}>Consultar novamente todas as faixas</button>
+  </form>
+</section>
+<section class="panel section danger-zone">
+  <h2>Desconectar e apagar dados da conexão</h2>
+  <p>Esta ação remove os dados das faixas, evidências, credenciais e backups locais da conta. As definições de gêneros e regras de playlists ficam disponíveis. As playlists já existentes no Spotify continuam na conta.</p>
+  <form method="post" action="/settings/disconnect" class="inline-controls">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input name="confirm"
+           placeholder="Digite DESCONECTAR"
+           aria-label="Confirmação de desconexão"
+           required>
+    <button class="danger" data-idle {% if busy %}disabled{% endif %}>Desconectar e apagar dados</button>
+  </form>
+</section>
+{% endblock %}

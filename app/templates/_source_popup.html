@@ -1,0 +1,61 @@
+<div data-modal-content data-popup-title="{{ source.name }}">
+  <div class="page-heading">
+    <div>
+      {% if source.id == 'liked' %}<img class="popup-source-cover" src="/static/brand/liked-songs.svg" alt="Músicas curtidas">{% elif source.image %}<img class="popup-source-cover" src="{{ source.image }}" alt="Capa de {{ source.name }}">{% endif %}<p class="eyebrow">{{ 'Músicas curtidas' if source.id == 'liked' else 'Playlist do Spotify' }}</p>
+      <h2>{{ source.name }}</h2>
+      <p>{{ total }} músicas · {{ source.count }} importadas no catálogo</p>
+    </div>
+    {% if connected and not source.unavailable %}
+      <form method="post" action="/jobs/import">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="scope" value="sources">
+        <input type="hidden" name="sources" value="{{ source.id }}">
+        <button data-idle {% if busy %}disabled{% endif %}>Analisar esta origem</button>
+      </form>
+    {% endif %}
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Música</th>
+          <th>Artista</th>
+          <th>Álbum</th>
+          <th>Catálogo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in rows %}
+          <tr>
+            <td>
+              <a href="/music-details?uri={{ item.uri|urlquote }}"
+                 data-modal-url="/music-details?uri={{ item.uri|urlquote }}">{{ item.title }}</a>
+            </td>
+            <td>{{ item.artists }}</td>
+            <td>{{ item.album }}</td>
+            <td>{{ 'Importada' if item.catalogued else 'Ainda não importada' }}</td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="4" class="empty">Nenhuma música disponível nesta origem.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="pagination">
+    <span>{{ offset + 1 if total else 0 }}–{{ [offset + 50,total]|min }} de {{ total }}</span>
+    <div>
+      {% if offset > 0 %}
+        <a href="/library/source/{{ source.id|urlquote }}?offset={{ [0,offset - 50]|max }}"
+           data-modal-url="/library/source/{{ source.id|urlquote }}?offset={{ [0,offset - 50]|max }}"
+           data-modal-replace>Anterior</a>
+      {% endif %}
+      {% if offset + 50 < total %}
+        <a href="/library/source/{{ source.id|urlquote }}?offset={{ offset + 50 }}"
+           data-modal-url="/library/source/{{ source.id|urlquote }}?offset={{ offset + 50 }}"
+           data-modal-replace>Próximas músicas</a>
+      {% endif %}
+    </div>
+  </div>
+</div>

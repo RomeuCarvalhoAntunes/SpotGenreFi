@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+{% from "_signal.html" import signal %}
+{% block title %}Estatísticas{% endblock %}
+{% block content %}
+  <div data-dashboard>
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">Seu repertório em números</p>
+        <h1>Estatísticas</h1>
+        <p class="lead">Distribuição do catálogo e resultados das suas revisões.</p>
+      </div>
+      <button type="button"
+              class="secondary"
+              data-motion-toggle
+              aria-pressed="false">Pausar animações</button>
+    </div>
+    <div class="analytics-grid">
+      <section class="panel coverage-panel reveal" aria-labelledby="coverage-title">
+        <div class="section-heading">
+          <h2 id="coverage-title">Cada vez mais organizada.</h2>
+          <span class="badge muted">Catalogação</span>
+        </div>
+        <div class="coverage-body">
+          <div class="coverage-visual">
+            <svg viewBox="0 0 180 180"
+                 class="coverage-ring"
+                 role="img"
+                 aria-label="{{ stats.insights.coverage }}% do catálogo classificado"
+                 id="coverage-chart">
+              <circle class="ring-track" cx="90" cy="90" r="73" />
+              <circle class="ring-fill" cx="90" cy="90" r="73" pathLength="100" stroke-dasharray="{{ stats.insights.coverage }} 100" />
+            </svg>
+            <div class="coverage-value">
+              <strong>
+                <span data-insight="coverage">{{ stats.insights.coverage }}</span>%</strong>
+              <span>classificado</span>
+            </div>
+          </div>
+          <div class="coverage-legend">
+            <div>
+              <span class="legend-key accepted-key"></span>
+              <span>Classificadas<strong data-stat="accepted">{{ stats.accepted }}</strong>
+              </span>
+            </div>
+            <a href="/tracks?status=review">
+              <span class="legend-key pending-key"></span>
+              <span>Para revisar<strong data-stat="pending">{{ stats.pending }}</strong>
+              </span>
+            </a>
+          </div>
+        </div>
+        <div class="panel-footnote">
+          <span>
+            <b data-insight="new">{{ stats.insights.new }}</b> novas na última sessão de análise</span>
+          <a href="/tracks">Ver catálogo</a>
+        </div>
+      </section>
+      <section class="panel ranking-panel reveal" aria-labelledby="ranking-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="ranking-title">O que move sua biblioteca</h2>
+            <p>Gêneros principais com mais faixas classificadas.</p>
+          </div>
+        </div>
+        <div class="chart-rows" id="genre-ranking">
+          {% for item in stats.insights.genre_ranking %}
+            <a class="chart-row"
+               data-chart-id="{{ item.id }}"
+               href="/tracks?genre={{ item.id|urlquote }}">
+              <div>
+                <span>{{ item.name }}</span>
+                <b>{{ item.count }}</b>
+              </div>
+              <progress value="{{ item.count }}"
+                        max="{{ stats.insights.genre_ranking[0].count }}"
+                        aria-label="{{ item.name }}: {{ item.count }} faixas">
+              </progress>
+            </a>
+          {% else %}
+            <p class="chart-empty">Os gêneros aparecerão conforme as faixas forem classificadas.</p>
+          {% endfor %}
+        </div>
+        <p class="fine-print">Cada faixa conta uma vez no seu gênero principal.</p>
+      </section>
+    </div>
+    <section class="section" aria-labelledby="genres-title" data-genre-browser>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Mapa do repertório</p>
+          <h2 id="genres-title" class="section-title">Seu universo de gêneros.</h2>
+          <p>Subgêneros participam apenas do pai dominante.</p>
+        </div>
+        <a href="/genres">Gerenciar gêneros</a>
+      </div>
+      <div class="dashboard-toolbar">
+        <div class="filter-pills" role="group" aria-label="Filtrar gêneros">
+          <button type="button"
+                  class="filter-pill"
+                  data-genre-filter="all"
+                  aria-pressed="true">Todos</button>
+          <button type="button"
+                  class="filter-pill"
+                  data-genre-filter="populated"
+                  aria-pressed="false">Com músicas</button>
+        </div>
+        <label class="dashboard-search">
+          <span class="sr-only">Buscar gênero ou subgênero</span>
+          <input type="search"
+                 data-genre-search
+                 placeholder="Buscar gênero ou subgênero">
+        </label>
+      </div>
+      <div class="genre-grid" id="genre-grid">
+        {% for genre in stats.genres|sort(attribute='name') if not genre.parents and not genre.archived %}
+          {% set count = stats.counts[genre.id] %}
+          {% set children = stats.genres|selectattr('dominant','equalto',genre.id)|rejectattr('archived')|list %}
+          <article class="genre-card reveal"
+                   data-genre-card="{{ genre.id }}"
+                   data-genre-name="{{ genre.name }} {{ children|map(attribute='name')|join(' ') }}"
+                   data-genre-accepted="{{ count.accepted }}">
+            <a class="genre-link" href="/tracks?genre={{ genre.id|urlquote }}">
+              <div class="genre-card-heading">
+                <h3>{{ genre.name }}</h3>
+                <strong data-genre-count="{{ genre.id }}">{{ count.accepted }}</strong>
+              </div>
+              <progress class="genre-track"
+                        data-genre-bar="{{ genre.id }}"
+                        value="{{ count.accepted }}"
+                        max="{{ stats.total or 1 }}"
+                        aria-label="Participação de {{ genre.name }} no catálogo">
+              </progress>
+              <div class="genre-card-meta">
+                <span>
+                  <b data-genre-pending="{{ genre.id }}">{{ count.suggested }}</b> sugestões</span>
+                <span>
+                  <b data-genre-new="{{ genre.id }}">{{ count.new }}</b> novas na sessão</span>
+              </div>
+            </a>
+            {% if children %}
+              <div class="subgenres">
+                {% for child in children %}
+                  <a href="/tracks?genre={{ child.id|urlquote }}">{{ child.name }}<span data-genre-count="{{ child.id }}">{{ stats.counts[child.id].accepted }}</span>
+                  </a>
+                {% endfor %}
+              </div>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+      <p class="empty-inline" id="genre-no-results" hidden>Nenhum gênero corresponde à seleção.</p>
+      <noscript>
+        <p class="form-help">Ative o JavaScript para usar a busca e os filtros rápidos. Os gêneros continuam disponíveis abaixo.</p>
+      </noscript>
+    </section>
+    <div class="analytics-grid section">
+      <section class="panel reveal" aria-labelledby="languages-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="languages-title">Em todos os seus idiomas.</h2>
+            <p>Distribuição de todas as faixas do catálogo.</p>
+          </div>
+        </div>
+        <div class="chart-rows" id="language-chart">
+          {% for item in stats.insights.languages %}
+            <a class="chart-row"
+               data-chart-id="{{ item.id }}"
+               href="/tracks?language={{ item.id|urlquote }}">
+              <div>
+                <span>{{ item.name }}</span>
+                <b>{{ item.count }}</b>
+              </div>
+              <progress value="{{ item.count }}"
+                        max="{{ stats.total or 1 }}"
+                        aria-label="{{ item.name }}: {{ item.count }} faixas">
+              </progress>
+            </a>
+          {% else %}
+            <p class="chart-empty">Os idiomas aparecerão depois da importação.</p>
+          {% endfor %}
+        </div>
+      </section>
+      <section class="panel reveal" aria-labelledby="quality-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="quality-title">A classificação, pelo seu olhar.</h2>
+            <p>Resultados das decisões automáticas que você revisou.</p>
+          </div>
+        </div>
+        <div class="quality-highlight">
+          <strong id="review-agreement">{{ (stats.insights.review_agreement|string + '%') if stats.insights.review_agreement is not none else '—' }}</strong>
+          <span>confirmadas sem alteração
+            <br>
+          entre <b data-insight="reviewed">{{ stats.insights.reviewed }}</b> revisadas</span>
+        </div>
+        <div class="review-stats">
+          <div>
+            <strong data-stat="reviewed_correct">{{ stats.reviewed_correct }}</strong>
+            <span>Confirmadas</span>
+          </div>
+          <div>
+            <strong data-stat="reviewed_corrected">{{ stats.reviewed_corrected }}</strong>
+            <span>Corrigidas</span>
+          </div>
+        </div>
+        <p class="fine-print">Este resultado considera somente a amostra revisada.</p>
+        <a href="/tracks?status=automatic">Conferir classificações automáticas</a>
+      </section>
+    </div>
+    <div class="bottom-grid">
+      <section class="panel reveal" aria-labelledby="recent-title">
+        <div class="section-heading">
+          <h2 id="recent-title">Últimas faixas classificadas</h2>
+          <a href="/tracks">Abrir catálogo</a>
+        </div>
+        <div id="recent-classifications">
+          {% for item in stats.insights.recent %}
+            <a class="activity-row"
+               data-activity-uri="{{ item.uri }}"
+               href="/music-details?uri={{ item.uri|urlquote }}"
+               data-modal-url="/music-details?uri={{ item.uri|urlquote }}">
+              <span class="activity-mark" aria-hidden="true">♫</span>
+              <span class="activity-copy">
+                <strong>{{ item.title }}</strong>
+                <small>{{ item.artists }}</small>
+              </span>
+              <span class="badge muted">{{ item.genre }}</span>
+            </a>
+          {% else %}
+            <p class="chart-empty">As classificações aceitas aparecerão aqui com o avanço da análise.</p>
+          {% endfor %}
+        </div>
+      </section>
+      <section class="panel playlist-summary reveal">
+        <div class="section-heading">
+          <h2>Regras que viram playlists.</h2>
+          <span class="badge muted">
+            <span data-insight="playlists_active">{{ stats.insights.playlists_active }}</span>&nbsp;ativas</span>
+        </div>
+        <p>Combine seu repertório por gênero, período ou idioma e confira o resultado antes de sincronizar.</p>
+        <div class="playlist-summary-art" aria-hidden="true">{{ signal(2, true) }}</div>
+        <div class="panel-footnote">
+          <span>
+            <b data-insight="playlists_synced">{{ stats.insights.playlists_synced }}</b> sincronizadas</span>
+          <a href="/playlists">Ver minhas playlists</a>
+        </div>
+      </section>
+    </div>
+  </div>
+{% endblock %}

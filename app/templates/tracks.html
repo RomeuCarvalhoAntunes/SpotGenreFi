@@ -1,4 +1,172 @@
-{% extends "base.html" %}{% block title %}Faixas · Vértice Music{% endblock %}
-{% block content %}<div class="heading"><div><p class="eyebrow">Biblioteca</p><h1>Faixas</h1><p>Procure, revise as sugestões e confirme seus próprios rótulos.</p></div></div>
-<form class="filters" method="get" action="/tracks" hx-get="/tracks" hx-target="#track-results" hx-push-url="true"><input type="search" name="q" value="{{ q }}" placeholder="Título ou artista"><select name="status"><option value="" {% if not status %}selected{% endif %}>Todas</option><option value="pending" {% if status == 'pending' %}selected{% endif %}>Pendentes</option><option value="confirmed" {% if status == 'confirmed' %}selected{% endif %}>Classificadas</option></select><button>Filtrar</button></form>
-<div id="track-results">{% include "_track_table.html" %}</div>{% endblock %}
+{% extends "base.html" %}{% block title %}Catálogo{% endblock %}
+{% block content %}
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Cada faixa, uma decisão</p>
+      <h1>Catálogo</h1>
+      <p class="lead">{{ total }} músicas nesta seleção.</p>
+    </div>
+    <div class="actions">
+      <a class="button secondary"
+         href="/tracks/export.csv?q={{ q|urlquote }}&amp;status={{ selected_status|urlquote }}&amp;genre={{ selected_genre|urlquote }}&amp;language={{ selected_language|urlquote }}&amp;source={{ selected_source|urlquote }}">Exportar seleção em CSV</a>
+      <form method="post" action="/jobs/classify">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="button secondary" data-idle {% if busy %}disabled{% endif %}>Analisar pendências</button>
+      </form>
+    </div>
+  </div>
+  <form class="filters panel" method="get">
+    <label class="search-field">
+      Buscar música, artista ou álbum<input type="search"
+                                            name="q"
+                                            value="{{ q }}"
+                                            placeholder="Buscar no catálogo">
+    </label>
+    <label>
+      Gênero<select name="genre">
+      <option value="">Todos os gêneros</option>
+      {% for item in genres %}
+        <option value="{{ item.id }}"
+                {% if selected_genre == item.id %}selected{% endif %}>{{ item.name }}</option>
+      {% endfor %}
+      </select>
+    </label>
+    <label>
+      Classificação<select name="status">
+      <option value="">Todas</option>
+      <option value="review"
+              {% if selected_status == 'review' %}selected{% endif %}>Precisam de revisão</option>
+      {% for key in ['pending','suggested','automatic','confirmed'] %}
+        <option value="{{ key }}" {% if selected_status == key %}selected{% endif %}>{{ statuses[key] }}</option>
+      {% endfor %}
+      </select>
+    </label>
+    <label>
+      Idioma<select name="language">
+      <option value="">Todos</option>
+      {% for code,label in languages.items() %}
+        <option value="{{ code }}"
+                {% if selected_language == code %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+      </select>
+    </label>
+    <label>
+      Origem<select name="source">
+      <option value="">Todas as origens</option>
+      {% for item in sources %}
+        <option value="{{ item.id }}"
+                {% if selected_source == item.id %}selected{% endif %}>{{ item.name }}</option>
+      {% endfor %}
+      </select>
+    </label>
+    <button class="secondary">Filtrar</button>
+  </form>
+  <form method="post" action="/tracks/language">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden"
+           name="filters"
+           value="{{ catalog_filters|tojson|forceescape }}">
+    <div class="bulk-actions">
+      <label class="check">
+        <input type="checkbox" id="select-all">Selecionar página
+      </label>
+      <label class="check">
+        <input type="checkbox"
+               name="all_filtered"
+               value="1"
+               data-select-filtered>Selecionar todas as {{ total }} músicas deste filtro
+      </label>
+      <button type="submit"
+              class="secondary"
+              formaction="/jobs/classify"
+              name="scope"
+              value="selected_tracks"
+              data-idle
+              {% if busy %}disabled{% endif %}>Analisar selecionadas</button>
+      <div class="inline-controls">
+        <select name="language" aria-label="Idioma para as faixas selecionadas">
+          <option value="">Definir idioma nas selecionadas</option>
+          {% for code in ['pt-BR','en','es','zxx'] %}
+            <option value="{{ code }}">{{ languages[code] }}</option>
+          {% endfor %}
+        </select>
+        <button class="secondary" data-idle {% if busy %}disabled{% endif %}>Aplicar e reavaliar</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>
+              <span class="sr-only">Selecionar</span>
+            </th>
+            <th>Música</th>
+            <th>Classificação</th>
+            <th>Idioma</th>
+            <th>Lançamento</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for track in tracks %}
+            <tr>
+              <td>
+                <input type="checkbox"
+                       name="uris"
+                       value="{{ track.uri }}"
+                       aria-label="Selecionar {{ track.title }}">
+              </td>
+              <td>
+                <a class="track-title"
+                   href="/music-details?uri={{ track.uri|urlquote }}"
+                   data-modal-url="/music-details?uri={{ track.uri|urlquote }}">{{ track.title }}</a>
+                <span class="table-secondary">{{ track.artist_names }}</span>
+                {% if track.local or not track.playable %}
+                  <span class="table-secondary">Disponibilidade pendente no Spotify</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if track.genre_id in genre_map %}{{ genre_map[track.genre_id].name }}{% elif track.suggestions %}
+                  <span class="muted">
+                    {% for key in track.suggestions[:2] if key in genre_map %}{{ genre_map[key].name }}{{ ' · ' if not loop.last }}{% endfor %}
+                  </span>
+                {% else %}
+                  <span class="muted">Aguardando evidência</span>
+                {% endif %}
+              </td>
+              <td>{{ languages.get(track.language,track.language) }}</td>
+              <td>{{ track.release_date or 'Desconhecido' }}{% if track.provisional_date %}
+                <span class="table-secondary">Data do álbum · provisória</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if track.genre_id in genre_map and genre_map[track.genre_id].archived %}
+            <span class="badge suggested">Categoria arquivada</span>
+          {% elif track.status == "automatic" and track.classification_revision != taxonomy_revision %}
+            <span class="badge suggested">Reanalisar</span>
+          {% else %}
+            <span class="badge {{ track.status }}">{{ statuses[track.status] }}</span>
+          {% endif %}
+        </td>
+      </tr>
+{% else %}
+  <tr>
+    <td colspan="6" class="empty">Nenhuma música encontrada. Importe a biblioteca ou ajuste os filtros.</td>
+  </tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</form>
+<div class="pagination">
+  <span>Página {{ page }} · até 100 músicas por página</span>
+  <div>
+    {% if page > 1 %}
+      <a href="?q={{ q|urlquote }}&status={{ selected_status }}&genre={{ selected_genre }}&language={{ selected_language|urlquote }}&source={{ selected_source|urlquote }}&page={{ page - 1 }}">Anterior</a>
+    {% endif %}
+    {% if page * 100 < total %}
+      <a href="?q={{ q|urlquote }}&status={{ selected_status }}&genre={{ selected_genre }}&language={{ selected_language|urlquote }}&source={{ selected_source|urlquote }}&page={{ page + 1 }}">Próxima</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

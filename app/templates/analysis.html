@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Análise{% endblock %}
+{% block content %}
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Acompanhamento da sessão</p>
+      <h1>Análise por faixa</h1>
+      <p class="lead">Veja as músicas e as fontes que estão sendo consultadas.</p>
+    </div>
+    <a class="button secondary" href="/library">Escolher playlists</a>
+  </div>
+  <section class="panel"
+           id="session-panel"
+           data-running="{{ '1' if busy else '0' }}">
+    <div class="section-heading">
+      <div>
+        <h2>Sessão atual</h2>
+        <p id="job-message">{{ stats.job.message if stats.job else 'Nenhuma sessão iniciada.' }}</p>
+      </div>
+      <span class="badge"
+            id="job-state"
+            role="status">{{ statuses.get(stats.job.state,stats.job.state) if stats.job else 'Aguardando' }}</span>
+    </div>
+    <div class="session-progress">
+      <progress id="job-progress"
+                value="{{ stats.job.processed if stats.job else 0 }}"
+                max="{{ stats.job.total if stats.job and stats.job.total else 1 }}"
+                aria-label="Progresso da análise">
+      </progress>
+      <span id="job-count">{{ (stats.job.processed|string + ' de ' + stats.job.total|string) if stats.job else 'Sem sessão' }}</span>
+    </div>
+    <div class="session-details">
+      <span id="job-stage">{{ stats.job.stage if stats.job else 'Aguardando' }}</span>
+      <form method="post"
+            id="stop-job-form"
+            action="/jobs/{{ stats.job.id if stats.job else 'none' }}/stop">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit"
+                class="secondary"
+                id="stop-job-button"
+                {% if not busy or not stats.job or stats.execution.stop_requested %}disabled{% endif %}>{{ 'Parando…' if stats.execution.stop_requested and busy else 'Parar sessão' }}</button>
+      </form>
+    </div>
+  </section>
+  <section class="section" aria-labelledby="live-title">
+    <div class="section-heading">
+      <h2 id="live-title">Consultas em andamento</h2>
+      <span class="form-help">As consultas independentes avançam em paralelo.</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Música</th>
+            <th>Artista</th>
+            <th>Fonte</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody id="live-consultations">
+          {% for task in stats.execution.get('active',{}).values() %}
+            <tr>
+              <td>
+                <a href="/track/{{ task.uri|urlquote }}">{{ task.title }}</a>
+              </td>
+              <td>{{ task.artists }}</td>
+              <td>{{ task.provider }}</td>
+              <td>Em andamento</td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="4" class="empty">Sem consultas em andamento.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="section">
+    <h2>Fontes desta sessão</h2>
+    <div class="provider-grid">
+      {% for provider,label in [('musicbrainz','MusicBrainz'),('lastfm','Last.fm'),('lrclib','LRCLIB')] %}
+        {% set counter = stats.execution.get('providers',{}).get(provider,{}) %}
+        <article class="panel">
+          <div class="section-heading">
+            <h3>{{ label }}</h3>
+            <span class="badge muted" data-provider-state="{{ provider }}">{{ 'Pausada' if counter.get("state") == 'paused' else ('Disponível' if counter else 'Não selecionada') }}</span>
+          </div>
+          <p>
+            <b data-provider-done="{{ provider }}">{{ counter.get('done', 0) }}</b> consultas concluídas · <b data-provider-errors="{{ provider }}">{{ counter.get('errors', 0) }}</b> falhas
+          </p>
+          <form method="post"
+                data-stop-provider="{{ provider }}"
+                action="/jobs/{{ stats.job.id if stats.job else 'none' }}/sources/{{ provider }}/stop">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="secondary"
+                    {% if not busy or not counter or counter.get('state') == 'paused' %}disabled{% endif %}>Parar esta fonte</button>
+          </form>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+  <details class="panel section query-details">
+    <summary>Detalhes das consultas</summary>
+    <p class="form-help">Últimos 200 eventos. Não inclui chaves, tokens nem conteúdo das letras.</p>
+    <pre id="query-log" role="log" aria-live="off">
+{% for event in stats.execution.get('events',[]) %}{{ event.at[11:19] }} [{{ event.provider }}] {{ event.title }} · {{ event.state }} · {{ event.message }}
+{% endfor %}
+</pre>
+  </details>
+  <section class="panel section">
+    <h2>Próxima análise</h2>
+    <p>Use toda a biblioteca já importada ou retome o recorte da última sessão.</p>
+    <form method="post" action="/jobs/classify">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="providers_present" value="1">
+      <fieldset>
+        <legend>Consultar fontes</legend>
+        <div class="inline-controls">
+          {% for provider,label in [('musicbrainz','MusicBrainz'),('lastfm','Last.fm'),('lrclib','LRCLIB')] %}
+            <label class="check">
+              <input type="checkbox" name="providers" value="{{ provider }}" checked>{{ label }}
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <label class="check section">
+        <input type="checkbox" name="force" value="1">Consultar novamente mesmo quando houver evidência em cache
+      </label>
+      <div class="actions section">
+        <button name="scope"
+                value="all"
+                data-idle
+                {% if busy %}disabled{% endif %}>Analisar todas as músicas do catálogo</button>
+        <button class="secondary"
+                name="scope"
+                value="resume"
+                data-idle
+                {% if busy or not stats.job %}disabled{% endif %}>Retomar última seleção</button>
+      </div>
+    </form>
+  </section>
+{% endblock %}

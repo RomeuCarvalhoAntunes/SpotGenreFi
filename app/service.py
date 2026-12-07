@@ -1,230 +1,979 @@
-"""Catalog readiness, enrichment jobs and guarded Spotify publication."""
+"""Casos de uso e consistência entre catálogo local e Spotify."""
 
-import json
+from collections import Counter, defaultdict
+from contextlib import contextmanager
+from contextvars import ContextVar
+from datetime import datetime, timedelta, timezone
 import threading
-from datetime import datetime, timezone
+from copy import deepcopy
+import uuid
+import re
+from types import SimpleNamespace
 
-from . import musicbrainz
-from .db import DATA_DIR, active_tracks, audit, connect, replace_import, set_setting, setting
-from .domain import memberships, parse_json
-from .rules import mentions_genre, select_tracks
-from .spotify import SpotifyClient, SpotifyError, fetch_snapshot
+from sqlalchemy import delete, select
 
-
-_worker = None
-_worker_lock = threading.Lock()
-_import_worker = None
-_import_lock = threading.Lock()
-
-
-def genre_map(db):
-    return {row["slug"]: dict(row) for row in db.execute("SELECT * FROM genres ORDER BY name")}
-
-
-def import_spotify():
-    with connect() as db:
-        managed = {row["spotify_id"] for row in db.execute("SELECT spotify_id FROM smart_playlists WHERE spotify_id IS NOT NULL")}
-    with SpotifyClient() as client:
-        records, sources, playlists, skipped = fetch_snapshot(client, managed)
-    with connect() as db:
-        replace_import(db, records, sources, playlists)
-        db.execute("UPDATE smart_playlists SET last_published_at=NULL")
-        set_setting(db, "last_import", datetime.now(timezone.utc).isoformat())
-        set_setting(db, "skipped_playlists", json.dumps(skipped, ensure_ascii=False))
-    return {"tracks": len(records), "occurrences": len(sources), "playlists": len(playlists), "skipped": skipped}
-
-
-def _import_loop():
-    try:
-        result = import_spotify()
-        with connect() as db:
-            set_setting(db, "import_status", json.dumps({"state": "done", **result}, ensure_ascii=False))
-    except Exception as exc:
-        with connect() as db:
-            set_setting(db, "import_status", json.dumps({"state": "error", "message": str(exc)[:300]}, ensure_ascii=False))
+from app.classifier import classify
+from app.analysis import Analyzer, PROVIDERS
+from app.jobs import OperationStopped, check_stop
+from app.insights import dashboard_insights
+from app.db import bump, get_setting, revision, set_setting
+from app.domain import (
+    ACCEPTED,
+    catalogued,
+    eligible,
+    memberships,
+    playlist_tracks,
+    publicable,
+    validate_date,
+)
+from app.models import (
+    Evidence,
+    Genre,
+    Job,
+    Origin,
+    Playlist,
+    Preview,
+    Proposal,
+    Track,
+    utcnow,
+)
+from app.spotify import RateLimited, RemoteError
+from app.taxonomy import normalize
 
 
-def start_import():
-    global _import_worker
-    with _import_lock:
-        if _import_worker and _import_worker.is_alive():
-            return False
-        with connect() as db:
-            set_setting(db, "import_status", json.dumps({"state": "running"}))
-        _import_worker = threading.Thread(target=_import_loop, name="spotify-import", daemon=True)
-        _import_worker.start()
-        return True
+class Service:
+    def __init__(self, database, spotify, enricher):
+        self.db = database
+        self.spotify = spotify
+        self.enricher = enricher
+        self.work_lock = threading.Lock()
+        self.cancel_event = threading.Event()
+        self.spotify.cancel_event = self.enricher.cancel_event = self.cancel_event
+        self.progress_lock = threading.RLock()
+        self.running_job = None
+        self.execution = {}
+        self.edit_owner = ContextVar("spotgenrefi_edit", default=False)
+        with self.db.session() as session:
+            if not get_setting(session, "instance"):
+                set_setting(session, "instance", {"id": uuid.uuid4().hex})
 
+    def require_idle(self):
+        if self.work_lock.locked() and not self.edit_owner.get():
+            raise ValueError(
+                "Aguarde a operação atual terminar antes de alterar o catálogo ou as regras."
+            )
 
-def _enrichment_loop():
-    while True:
-        with connect() as db:
-            row = db.execute("""SELECT t.* FROM tracks t WHERE enrichment_state='pending'
-                AND EXISTS(SELECT 1 FROM sources s WHERE s.track_uri=t.spotify_uri)
-                ORDER BY t.spotify_uri LIMIT 1""").fetchone()
-            if not row:
-                set_setting(db, "enrichment_worker", "idle")
-                return
-            track = dict(row)
-            db.execute("UPDATE tracks SET enrichment_state='working' WHERE spotify_uri=?", (track["spotify_uri"],))
+    @contextmanager
+    def editing(self):
+        if not self.work_lock.acquire(blocking=False):
+            raise ValueError(
+                "Aguarde a operação atual terminar antes de alterar o catálogo ou as regras."
+            )
+        token = self.edit_owner.set(True)
         try:
-            result = musicbrainz.enrich(track)
-            with connect() as db:
-                db.execute("""UPDATE tracks SET enrichment_state=?, enrichment_error=?, mb_recording_id=?,
-                    mb_genres_json=?, mb_release_date=?, language=COALESCE(language,?),
-                    region_hint=?, region=COALESCE(region,?), evidence_json=? WHERE spotify_uri=?""",
-                    (result["state"], result.get("error"), result.get("recording_id"),
-                     json.dumps(result.get("genres", []), ensure_ascii=False), result.get("release_date"),
-                     result.get("language"), result.get("region_hint"), result.get("region_hint"),
-                     json.dumps(result.get("evidence", {}), ensure_ascii=False), track["spotify_uri"]))
-        except Exception as exc:
-            with connect() as db:
-                db.execute("UPDATE tracks SET enrichment_state='error',enrichment_error=? WHERE spotify_uri=?",
-                           (str(exc)[:300], track["spotify_uri"]))
-                set_setting(db, "enrichment_worker", "paused")
+            yield
+        finally:
+            self.edit_owner.reset(token)
+            self.work_lock.release()
+
+    def start(self, kind, preview_id=None, force=False, selection=None, providers=None):
+        if kind not in {"import", "classify", "sync", "cleanup"}:
+            raise ValueError("Operação desconhecida.")
+        if providers is not None and (
+            not providers or not set(providers) <= set(PROVIDERS)
+        ):
+            raise ValueError("Selecione ao menos uma fonte de análise válida.")
+        if not self.work_lock.acquire(blocking=False):
+            raise ValueError("Já existe uma operação em andamento.")
+        job_id = uuid.uuid4().hex
+        self.cancel_event.clear()
+        for event in self.enricher.provider_events.values():
+            event.clear()
+        self.running_job = job_id
+        self.execution = {
+            "selection": selection,
+            "providers": {
+                name: {"state": "ready", "done": 0, "errors": 0}
+                for name in (providers or PROVIDERS)
+            },
+            "active": {},
+            "stop_requested": False,
+        }
+        try:
+            with self.db.session() as session:
+                session.add(Job(id=job_id, kind=kind))
+                set_setting(session, "job:" + job_id, self.execution)
+        except Exception:
+            self.work_lock.release()
+            raise
+        worker = threading.Thread(
+            target=self._run,
+            args=(job_id, kind, preview_id, force, selection, providers),
+            daemon=True,
+        )
+        worker.start()
+        return job_id
+
+    def _run(self, job_id, kind, preview_id, force, selection, providers):
+        self.spotify.context.cancel_event = self.cancel_event
+        self.spotify.context.report = (
+            (lambda state, message: self.api_event("spotify", state, message))
+            if kind in {"import", "classify"}
+            else None
+        )
+        try:
+            if kind == "import":
+                with self.progress_lock:
+                    self.execution["phase"] = "import"
+                    self._publish_execution()
+                self.import_library(job_id, selection)
+                with self.progress_lock:
+                    self.execution["phase"] = "classify"
+                    self._publish_execution()
+                scope = selection or self.execution.get("selection")
+                self.enrich_and_classify(job_id, force, scope, providers)
+            elif kind == "classify":
+                self.enrich_and_classify(job_id, force, selection, providers)
+            elif kind == "sync":
+                self.execute_sync(preview_id, job_id)
+            elif kind == "cleanup":
+                self.execute_cleanup(preview_id, job_id)
+            self.progress(
+                job_id,
+                state="done",
+                stage="Concluído",
+                message="Sessão concluída. Confira o resumo e as pendências.",
+            )
+        except OperationStopped:
+            if preview_id:
+                with self.db.session() as session:
+                    preview = session.get(Preview, preview_id)
+                    if preview:
+                        preview.state = "interrupted"
+            self.progress(
+                job_id,
+                state="stopped",
+                stage="Parado",
+                message="Sessão parada. As evidências e classificações concluídas foram preservadas.",
+            )
+        except Exception as error:
+            message = (
+                str(error)
+                if isinstance(error, ValueError)
+                else "A operação foi interrompida. Os dados salvos podem ser retomados."
+            )
+            self.progress(job_id, state="interrupted", message=message)
+        finally:
+            with self.progress_lock:
+                self.execution["active"] = {}
+                self._publish_execution()
+            self.running_job = None
+            self.spotify.context.cancel_event = self.spotify.idle_event
+            self.spotify.context.report = None
+            self.cancel_event.clear()
+            self.work_lock.release()
+
+    def progress(self, job_id, **values):
+        if not job_id:
             return
+        with self.progress_lock, self.db.session() as session:
+            job = session.get(Job, job_id)
+            for key, value in values.items():
+                setattr(job, key, value)
+            job.updated_at = utcnow()
 
+    def _publish_execution(self):
+        if self.running_job:
+            with self.db.session() as session:
+                set_setting(
+                    session, "job:" + self.running_job, deepcopy(self.execution)
+                )
 
-def start_enrichment():
-    global _worker
-    with _worker_lock:
-        if _worker and _worker.is_alive():
-            return False
-        with connect() as db:
-            db.execute("UPDATE tracks SET enrichment_state='pending' WHERE enrichment_state='working'")
-            set_setting(db, "enrichment_worker", "running")
-        _worker = threading.Thread(target=_enrichment_loop, name="musicbrainz-enrichment", daemon=True)
-        _worker.start()
-        return True
+    def live_task(self, key, task):
+        with self.progress_lock:
+            if task is None:
+                self.execution.setdefault("active", {}).pop(key, None)
+            else:
+                self.execution.setdefault("active", {})[key] = {
+                    **task,
+                    "started_at": utcnow(),
+                    "state": "start",
+                }
+            self._publish_execution()
 
+    def query_event(self, key, track, provider, state, message):
+        with self.progress_lock:
+            event = {
+                "at": utcnow(),
+                "uri": track.uri,
+                "title": track.title,
+                "provider": provider,
+                "state": state,
+                "message": message,
+            }
+            self.execution["events"] = (self.execution.get("events", []) + [event])[
+                -200:
+            ]
+            active = self.execution.get("active", {}).get(key)
+            if active:
+                active["state"], active["message"] = state, message
+            self._publish_execution()
 
-def catalog_status(db):
-    tracks = [t for t in active_tracks(db) if not t["publish_excluded"]]
-    playlists = db.execute("SELECT * FROM smart_playlists ORDER BY id").fetchall()
-    genres = genre_map(db)
-    pending = [t for t in tracks if t["status"] not in ("confirmed", "auto")
-               or not t["primary_genre"] or not t["version_type"] or not t["language"] or not t["region"]]
-    covered = {t["spotify_uri"]: set() for t in tracks}
-    for playlist in playlists:
-        try:
-            rule = json.loads(playlist["rule_json"])
-            for track in select_tracks(rule, tracks, genres):
-                covered[track["spotify_uri"]].update(
-                    slug for slug in memberships(track, genres) if mentions_genre(rule, slug))
-        except (ValueError, KeyError):
-            pass
-    uncovered = [t for t in tracks if memberships(t, genres) - covered[t["spotify_uri"]]]
-    excluded = db.execute("""SELECT COUNT(*) FROM tracks t WHERE publish_excluded=1 AND
-        EXISTS(SELECT 1 FROM sources s WHERE s.track_uri=t.spotify_uri)""").fetchone()[0]
-    return {"total": len(tracks), "pending": len(pending), "uncovered": len(uncovered),
-            "excluded": excluded, "playlists": len(playlists),
-            "ready": bool(tracks and playlists and not pending and not uncovered)}
+    def api_event(self, provider, state, message):
+        with self.progress_lock:
+            event = {
+                "at": utcnow(),
+                "uri": "",
+                "title": "Spotify",
+                "provider": provider,
+                "state": state,
+                "message": message,
+            }
+            self.execution["events"] = (self.execution.get("events", []) + [event])[
+                -200:
+            ]
+            self._publish_execution()
 
+    def source_result(self, provider, state):
+        with self.progress_lock:
+            counter = self.execution.setdefault("providers", {}).setdefault(
+                provider, {"state": "ready", "done": 0, "errors": 0}
+            )
+            counter["done"] += state == "done"
+            counter["errors"] += state == "error"
+            self._publish_execution()
 
-def preview_playlist(db, playlist):
-    tracks = [t for t in active_tracks(db) if not t["publish_excluded"]]
-    return select_tracks(json.loads(playlist["rule_json"]), tracks, genre_map(db))
+    def request_stop(self, job_id):
+        if job_id != self.running_job or not self.work_lock.locked():
+            raise ValueError("Esta sessão já terminou.")
+        self.cancel_event.set()
+        with self.progress_lock:
+            self.execution["stop_requested"] = True
+            self._publish_execution()
+        self.progress(
+            job_id,
+            message="Parando com segurança. Aguardando as consultas em andamento retornarem.",
+        )
 
+    def stop_source(self, job_id, provider, reason="Fonte pausada por você."):
+        if job_id != self.running_job or provider not in self.execution.get(
+            "providers", {}
+        ):
+            raise ValueError("Esta fonte não está ativa nesta sessão.")
+        self.enricher.provider_events[provider].set()
+        with self.progress_lock:
+            self.execution["providers"][provider]["state"] = "paused"
+            self.execution["providers"][provider]["reason"] = reason
+            self._publish_execution()
 
-def _require_ready(db):
-    status = catalog_status(db)
-    if not status["ready"]:
-        raise ValueError(f"Catálogo incompleto: {status['pending']} pendentes e {status['uncovered']} sem playlist.")
+    def import_library(self, job_id=None, selection=None):
+        with self.db.session() as session:
+            selection = selection or get_setting(
+                session, "sources", {"liked": True, "playlists": []}
+            )
+        with self.progress_lock:
+            self.execution["selection"] = selection
+            self._publish_execution()
+        check_stop(self.cancel_event)
+        self.progress(
+            job_id,
+            stage="Importando biblioteca",
+            message="Lendo todas as páginas antes de atualizar o catálogo.",
+        )
+        snapshot = []
+        if selection.get("liked"):
+            snapshot.extend(
+                ("liked", "Músicas curtidas", item)
+                for item in self.spotify.saved_tracks()
+            )
+        if selection.get("playlists"):
+            allowed = {item["id"]: item for item in self.spotify.available_playlists()}
+            for playlist_id in selection["playlists"]:
+                check_stop(self.cancel_event)
+                self.progress(
+                    job_id,
+                    message="Importando "
+                    + allowed.get(playlist_id, {}).get("name", "playlist"),
+                )
+                if playlist_id not in allowed:
+                    raise ValueError(
+                        "Uma playlist de origem está indisponível ou sem permissão. Atualize a seleção nas configurações."
+                    )
+                entries = self.spotify.pages(
+                    f"playlists/{self.spotify.identifier(playlist_id)}/items?limit=50"
+                )
+                snapshot.extend(
+                    (playlist_id, allowed[playlist_id]["name"], item)
+                    for item in entries
+                )
+        check_stop(self.cancel_event)
+        self.db.backup()
+        with self.db.session() as session:
+            source_ids = list(selection.get("playlists", [])) + (
+                ["liked"] if selection.get("liked") else []
+            )
+            session.execute(delete(Origin).where(Origin.source_id.in_(source_ids)))
+            if selection.get("liked"):
+                for track in session.scalars(
+                    select(Track).where(Track.liked_at.is_not(None))
+                ):
+                    track.liked_at = None
+            seen = set()
+            for source_id, source_name, entry in snapshot:
+                item = entry.get("item") or entry.get("track") or {}
+                uri = item.get("uri", "")
+                if not uri.startswith("spotify:track:") and not uri.startswith(
+                    "spotify:local:"
+                ):
+                    continue
+                track = session.get(Track, uri)
+                if track is None:
+                    track = Track(uri=uri, title=item.get("name") or "Faixa sem título")
+                    session.add(track)
+                album = item.get("album") or {}
+                track.title = item.get("name") or track.title
+                track.artists = item.get("artists", [])
+                track.album = album.get("name", "")
+                track.album_id = album.get("id", "")
+                track.duration_ms = item.get("duration_ms", 0)
+                track.isrc = item.get("external_ids", {}).get("isrc", "")
+                track.album_date = album.get("release_date", "")
+                track.playable = item.get("is_playable") is not False
+                track.local = item.get("is_local", False) or uri.startswith(
+                    "spotify:local:"
+                )
+                if source_id == "liked":
+                    track.liked_at = entry.get("added_at")
+                # A faixa precisa existir antes de suas origens e evidências na mesma transação.
+                session.flush()
+                if (uri, source_id) not in seen:
+                    session.add(
+                        Origin(
+                            track_uri=uri, source_id=source_id, source_name=source_name
+                        )
+                    )
+                    seen.add((uri, source_id))
+                album_evidence = session.scalar(
+                    select(Evidence).where(
+                        Evidence.track_uri == uri, Evidence.provider == "spotify-album"
+                    )
+                )
+                if album_evidence is None:
+                    album_evidence = Evidence(track_uri=uri, provider="spotify-album")
+                    session.add(album_evidence)
+                album_evidence.url = (
+                    f"https://open.spotify.com/album/{track.album_id}"
+                    if track.album_id
+                    else ""
+                )
+                album_evidence.payload = {
+                    "matched": True,
+                    "soundtrack": bool(
+                        re.search(
+                            r"soundtrack|trilha sonora|original score|banda sonora",
+                            track.album,
+                            re.I,
+                        )
+                    ),
+                    "album": track.album,
+                }
+                album_evidence.fetched_at = utcnow()
+            bump(session)
+            set_setting(
+                session,
+                "last_import",
+                {"at": utcnow(), "tracks": len({uri for uri, _ in seen})},
+            )
 
+    def enrich_and_classify(
+        self, job_id=None, force=False, selection=None, providers=None
+    ):
+        Analyzer(self, job_id, force, selection, providers).run()
 
-def publish_private(playlist_id):
-    with connect() as db:
-        _require_ready(db)
-        playlist = db.execute("SELECT * FROM smart_playlists WHERE id=?", (playlist_id,)).fetchone()
-        if not playlist:
-            raise ValueError("Playlist não encontrada.")
-        uris = [t["spotify_uri"] for t in preview_playlist(db, playlist)]
-        spotify_id = playlist["spotify_id"]
-    with SpotifyClient() as client:
-        if not spotify_id:
-            created = client.request("POST", "/me/playlists", payload={
-                "name": playlist["name"], "description": playlist["description"], "public": False})
-            spotify_id = created["id"]
-            with connect() as db:
-                db.execute("UPDATE smart_playlists SET spotify_id=?,visibility='private' WHERE id=?", (spotify_id, playlist_id))
-        else:
-            client.request("PUT", f"/playlists/{spotify_id}", payload={
-                "name": playlist["name"], "description": playlist["description"], "public": False})
-        client.request("PUT", f"/playlists/{spotify_id}/items", payload={"uris": uris[:100]})
-        for start in range(100, len(uris), 100):
-            client.request("POST", f"/playlists/{spotify_id}/items", payload={"uris": uris[start:start + 100]})
-    with connect() as db:
-        db.execute("UPDATE smart_playlists SET visibility='private',last_published_at=CURRENT_TIMESTAMP WHERE id=?", (playlist_id,))
-        audit(db, "publish_private", {"playlist_id": playlist_id, "spotify_id": spotify_id, "count": len(uris)})
-    return len(uris)
+    def classify_one(self, uri):
+        with self.db.session() as session:
+            track = session.get(Track, uri)
+            evidence = list(
+                session.scalars(select(Evidence).where(Evidence.track_uri == uri))
+            )
+            for item in evidence:
+                candidate_date = item.payload.get("recording_date", "")
+                if item.payload.get("matched") and candidate_date:
+                    try:
+                        validate_date(candidate_date)
+                        track.recording_date = candidate_date
+                    except ValueError:
+                        pass
+            if track.status == "confirmed":
+                return
+            genres = {item.id: item for item in session.scalars(select(Genre))}
+            decision = classify(track, evidence, genres)
+            track.status, track.language = decision.status, decision.language
+            track.genre_id, track.suggestions, track.reason = (
+                decision.genre_id,
+                decision.candidates,
+                decision.reason,
+            )
+            track.classification_revision = revision(session)["taxonomy"]
+            track.classified_at = utcnow()
 
+    def library(self):
+        with self.db.session() as session:
+            available = get_setting(session, "available_playlists", {"items": []})[
+                "items"
+            ]
+            selection = get_setting(
+                session, "sources", {"liked": True, "playlists": []}
+            )
+            remote = {item["id"]: item for item in available}
+            remote["liked"] = {
+                "id": "liked",
+                "name": "Músicas curtidas",
+                "total": get_setting(session, "liked_total", {}).get("total"),
+            }
+            tracks = {track.uri: track for track in session.scalars(select(Track))}
+            genres = {genre.id: genre for genre in session.scalars(select(Genre))}
+            version = revision(session)["taxonomy"]
+            origins = defaultdict(set)
+            for origin in session.scalars(select(Origin)):
+                origins[origin.source_id].add(origin.track_uri)
+                remote.setdefault(
+                    origin.source_id,
+                    {
+                        "id": origin.source_id,
+                        "name": origin.source_name,
+                        "unavailable": True,
+                    },
+                )
+            items = []
+            for key, item in remote.items():
+                uris = origins[key]
+                accepted = sum(
+                    catalogued(tracks[uri], genres, version)
+                    for uri in uris
+                    if uri in tracks
+                )
+                items.append(
+                    {
+                        **item,
+                        "count": len(uris),
+                        "accepted": accepted,
+                        "pending": len(uris) - accepted,
+                        "selected": selection.get("liked", False)
+                        if key == "liked"
+                        else key in selection.get("playlists", []),
+                    }
+                )
+            return sorted(
+                items, key=lambda item: (item["id"] != "liked", item["name"].casefold())
+            )
 
-def publish_all_public():
-    with connect() as db:
-        _require_ready(db)
-        playlists = db.execute("SELECT * FROM smart_playlists").fetchall()
-        if any(not p["spotify_id"] or not p["last_published_at"] for p in playlists):
-            raise ValueError("Primeiro gere e confira todas as playlists privadas.")
-    with SpotifyClient() as client:
-        for playlist in playlists:
-            client.request("PUT", f"/playlists/{playlist['spotify_id']}", payload={"public": True})
-            with connect() as db:
-                db.execute("UPDATE smart_playlists SET visibility='public' WHERE id=?", (playlist["id"],))
-                audit(db, "publish_public", {"playlist_id": playlist["id"]})
-    return len(playlists)
+    def confirm(self, uri, genre_id, language, date_value="", evidence_url=""):
+        self.require_idle()
+        validate_date(date_value)
+        with self.db.session() as session:
+            track = session.get(Track, uri)
+            genre = session.get(Genre, genre_id)
+            if track is None or genre is None or genre.archived:
+                raise ValueError("Selecione uma faixa e um gênero ativo.")
+            if genre.dominant and session.get(Genre, genre.dominant).archived:
+                raise ValueError("O pai dominante precisa estar ativo.")
+            if language in {"und", "pt", "mul"} and genre.id != "soundtrack":
+                raise ValueError(
+                    "Confirme o idioma elegível antes de aceitar a classificação."
+                )
+            if not eligible(genre, language):
+                raise ValueError("O idioma escolhido não é elegível para esse gênero.")
+            if track.status == "automatic":
+                track.review_result = (
+                    "correct"
+                    if track.genre_id == genre_id and track.language == language
+                    else "corrected"
+                )
+            track.genre_id, track.language, track.manual_language = (
+                genre_id,
+                language,
+                language,
+            )
+            track.status, track.manual_date = "confirmed", date_value
+            track.reviewed_at = utcnow()
+            track.classified_at = utcnow()
+            track.reason = "Decisão confirmada por você."
+            if evidence_url:
+                if not evidence_url.startswith("https://"):
+                    raise ValueError("Use uma referência com HTTPS.")
+                existing = session.scalar(
+                    select(Evidence).where(
+                        Evidence.track_uri == uri, Evidence.provider == "editorial"
+                    )
+                )
+                if existing is None:
+                    session.add(
+                        Evidence(
+                            track_uri=uri,
+                            provider="editorial",
+                            url=evidence_url,
+                            payload={
+                                "matched": True,
+                                "note": "Referência editorial confirmada pelo usuário.",
+                            },
+                        )
+                    )
+                else:
+                    existing.url = evidence_url
+            self._suggest_rules(session)
+            bump(session)
 
+    def proposal_impact(self, proposal_id):
+        with self.db.session() as session:
+            proposal = session.get(Proposal, proposal_id)
+            if not proposal or proposal.state != "pending":
+                raise ValueError("Sugestão indisponível.")
+            genres = {genre.id: genre for genre in session.scalars(select(Genre))}
+            original = genres[proposal.genre_id]
+            replacement = {
+                key: getattr(original, key)
+                for key in (
+                    "id",
+                    "name",
+                    "languages",
+                    "aliases",
+                    "parents",
+                    "dominant",
+                    "archived",
+                )
+            }
+            replacement["aliases"] = sorted(set(original.aliases) | {proposal.alias})
+            genres[proposal.genre_id] = SimpleNamespace(**replacement)
+            evidence_by_track = defaultdict(list)
+            for item in session.scalars(select(Evidence)):
+                evidence_by_track[item.track_uri].append(item)
+            changes = []
+            for track in session.scalars(
+                select(Track).where(Track.status != "confirmed")
+            ):
+                evidence = evidence_by_track[track.uri]
+                if not any(
+                    proposal.alias
+                    in {normalize(tag) for tag in item.payload.get("tags", [])}
+                    for item in evidence
+                    if item.payload.get("matched") and not item.error
+                ):
+                    continue
+                decision = classify(track, evidence, genres)
+                changes.append(
+                    {
+                        "uri": track.uri,
+                        "title": track.title,
+                        "before": track.genre_id,
+                        "after": decision.genre_id,
+                        "state": decision.status,
+                    }
+                )
+            examples = [session.get(Track, uri) for uri in proposal.examples]
+            current_revision = revision(session)["number"]
+            return proposal, changes, examples, current_revision
 
-def liked_trim_plan(client, db):
-    _require_ready(db)
-    liked = [(item.get("added_at") or "", (item.get("track") or {}).get("uri"))
-             for item in client.pages("/me/tracks")]
-    liked = [(date, uri) for date, uri in liked if uri]
-    liked.sort(key=lambda x: x[0], reverse=True)
-    active = {t["spotify_uri"]: t for t in active_tracks(db) if not t["publish_excluded"]}
-    if any(uri not in active for _, uri in liked):
-        raise ValueError("Há curtidas novas fora do catálogo. Sincronize antes de reduzir.")
-    managed = db.execute("SELECT * FROM smart_playlists WHERE spotify_id IS NOT NULL AND last_published_at IS NOT NULL").fetchall()
-    if len(managed) != db.execute("SELECT COUNT(*) FROM smart_playlists").fetchone()[0]:
-        raise ValueError("Gere todas as playlists privadas antes de reduzir as curtidas.")
-    return liked, managed, active
+    def set_languages(self, uris, language):
+        from app.domain import LANGUAGES
 
+        self.require_idle()
+        if language not in LANGUAGES or language in ("und", "pt", "mul"):
+            raise ValueError(
+                "Escolha um idioma definido para a reclassificação em lote."
+            )
+        with self.db.session() as session:
+            tracks = [session.get(Track, uri) for uri in set(uris)]
+            if not tracks or any(track is None for track in tracks):
+                raise ValueError("Selecione faixas válidas.")
+            selected = [track.uri for track in tracks if track.status != "confirmed"]
+            for track in tracks:
+                if track.uri in selected:
+                    track.manual_language = language
+        for uri in selected:
+            self.classify_one(uri)
+        with self.db.session() as session:
+            bump(session)
 
-def trim_liked():
-    with SpotifyClient() as client:
-        with connect() as db:
-            liked, managed, active = liked_trim_plan(client, db)
-        actual_members = {}
-        for playlist in managed:
-            actual_members[playlist["id"]] = set()
-            for item in client.pages(f"/playlists/{playlist['spotify_id']}/items"):
-                uri = (item.get("item") or item.get("track") or {}).get("uri")
-                if uri:
-                    actual_members[playlist["id"]].add(uri)
-        with connect() as db:
-            genres = genre_map(db)
-        rules = {p["id"]: json.loads(p["rule_json"]) for p in managed}
-        missing = []
-        for _, uri in liked:
-            required = memberships(active[uri], genres)
-            covered = {slug for p in managed for slug in required
-                       if uri in actual_members[p["id"]] and mentions_genre(rules[p["id"]], slug)}
-            if required - covered:
-                missing.append(uri)
-        if missing:
-            raise ValueError(f"{len(missing)} curtidas ainda não constam em todas as playlists de gênero necessárias.")
-        excess = [uri for _, uri in liked[50:]]
-        if not excess:
-            return 0
-        backup = DATA_DIR / f"liked-backup-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.json"
-        backup.write_text(json.dumps({"created_at": datetime.now(timezone.utc).isoformat(),
-                                      "liked": [{"added_at": date, "uri": uri} for date, uri in liked]},
-                                     ensure_ascii=False, indent=2), encoding="utf-8")
-        for start in range(0, len(excess), 40):
-            batch = excess[start:start + 40]
-            client.request("DELETE", "/me/library", params={"uris": ",".join(batch)})
-            with connect() as db:
-                audit(db, "liked_removed", {"backup": backup.name, "uris": batch})
-        with connect() as db:
-            set_setting(db, "last_liked_backup", backup.name)
-    import_spotify()
-    return len(excess)
+    def _suggest_rules(self, session):
+        confirmed = list(
+            session.scalars(select(Track).where(Track.status == "confirmed"))
+        )
+        decisions = {track.uri: track.genre_id for track in confirmed}
+        by_alias = defaultdict(lambda: defaultdict(set))
+        for item in session.scalars(select(Evidence)):
+            if (
+                item.track_uri in decisions
+                and item.payload.get("matched")
+                and not item.error
+            ):
+                for alias in item.payload.get("tags", []):
+                    by_alias[normalize(alias)][decisions[item.track_uri]].add(
+                        item.track_uri
+                    )
+        assigned = {
+            normalize(alias)
+            for genre in session.scalars(select(Genre))
+            for alias in genre.aliases
+        }
+        existing = {proposal.alias for proposal in session.scalars(select(Proposal))}
+        for alias, groups in by_alias.items():
+            if alias in assigned or alias in existing or len(groups) != 1:
+                continue
+            genre_id, examples = next(iter(groups.items()))
+            if len(examples) >= 2:
+                session.add(
+                    Proposal(alias=alias, genre_id=genre_id, examples=sorted(examples))
+                )
+
+    def marker(self, session, playlist):
+        return f"[SpotGenreFi:{get_setting(session, 'instance')['id']}:{playlist.id}]"
+
+    def _remote(self, session, playlist):
+        if not playlist.spotify_id:
+            found = self.spotify.locate_managed(self.marker(session, playlist))
+            if len(found) > 1:
+                raise ValueError(
+                    "Há playlists duplicadas com o identificador desta regra. Confira no Spotify antes de prosseguir."
+                )
+            if found:
+                playlist.spotify_id = found[0]["id"]
+        if playlist.spotify_id:
+            return {
+                "id": playlist.spotify_id,
+                **self.spotify.playlist_contents(playlist.spotify_id),
+            }
+        return {"id": None, "snapshot": None, "uris": [], "name": ""}
+
+    def preview_sync(self):
+        self.require_idle()
+        with self.db.session() as session:
+            genres = {item.id: item for item in session.scalars(select(Genre))}
+            tracks = list(session.scalars(select(Track)))
+            version = revision(session)
+            plans = []
+            for playlist in session.scalars(
+                select(Playlist).where(Playlist.enabled.is_(True))
+            ):
+                target = [
+                    track.uri
+                    for track in playlist_tracks(
+                        tracks, playlist.rules, genres, version["taxonomy"]
+                    )
+                ]
+                remote = self._remote(session, playlist)
+                added = list((Counter(target) - Counter(remote["uris"])).elements())
+                removed = list((Counter(remote["uris"]) - Counter(target)).elements())
+                plans.append(
+                    {
+                        "playlist_id": playlist.id,
+                        "name": playlist.name,
+                        "target": target,
+                        "remote": remote,
+                        "added": added,
+                        "removed": removed,
+                        "order_changed": remote["uris"] != target,
+                    }
+                )
+            if not plans:
+                raise ValueError(
+                    "Crie ou habilite uma playlist antes de preparar a sincronização."
+                )
+            preview = Preview(
+                id=uuid.uuid4().hex,
+                kind="sync",
+                revision=version["number"],
+                payload={"plans": plans},
+            )
+            session.add(preview)
+            return preview.id
+
+    def _load_preview(self, session, preview_id, kind):
+        preview = session.get(Preview, preview_id)
+        if preview is None or preview.kind != kind or preview.state != "ready":
+            raise ValueError("Prepare uma nova prévia para executar esta operação.")
+        if preview.revision != revision(session)["number"]:
+            raise ValueError(
+                "O catálogo ou as regras mudaram. Prepare uma nova prévia para confirmar."
+            )
+        if datetime.fromisoformat(preview.created_at) < datetime.now(
+            timezone.utc
+        ) - timedelta(minutes=30):
+            raise ValueError(
+                "A prévia expirou. Atualize os dados e confirme novamente."
+            )
+        return preview
+
+    def execute_sync(self, preview_id, job_id=None):
+        with self.db.session() as session:
+            preview = self._load_preview(session, preview_id, "sync")
+            plans = preview.payload["plans"]
+            for plan in plans:
+                playlist = session.get(Playlist, plan["playlist_id"])
+                remote = self._remote(session, playlist)
+                if remote != plan["remote"]:
+                    raise ValueError(
+                        "Uma playlist mudou no Spotify. Prepare uma nova prévia para confirmar as diferenças."
+                    )
+            preview.state = "executing"
+        self.db.backup()
+        self.progress(
+            job_id, stage="Sincronizando playlists", processed=0, total=len(plans)
+        )
+        for index, plan in enumerate(plans):
+            check_stop(self.cancel_event)
+            with self.db.session() as session:
+                playlist = session.get(Playlist, plan["playlist_id"])
+                playlist.state = "syncing"
+                marker = self.marker(session, playlist)
+                spotify_id = playlist.spotify_id
+            try:
+                if spotify_id and plan["remote"]["id"]:
+                    current = {
+                        "id": spotify_id,
+                        **self.spotify.playlist_contents(spotify_id),
+                    }
+                    if current != plan["remote"]:
+                        raise ValueError(
+                            "Uma playlist mudou durante a sessão. Prepare uma nova prévia antes de gravar."
+                        )
+                if not spotify_id:
+                    spotify_id = self.spotify.create_playlist(plan["name"], marker)
+                    with self.db.session() as session:
+                        session.get(
+                            Playlist, plan["playlist_id"]
+                        ).spotify_id = spotify_id
+                if (
+                    plan["order_changed"]
+                    or plan["remote"]["id"] is None
+                    or plan["remote"]["name"] != plan["name"]
+                ):
+                    self.spotify.replace_playlist(
+                        spotify_id, plan["target"], plan["name"]
+                    )
+                verified = self.spotify.playlist_contents(spotify_id)
+                if (
+                    verified["uris"] != plan["target"]
+                    or verified["name"] != plan["name"]
+                ):
+                    raise ValueError(
+                        "A verificação encontrou diferenças no Spotify. Prepare uma nova prévia para retomar."
+                    )
+                with self.db.session() as session:
+                    playlist = session.get(Playlist, plan["playlist_id"])
+                    playlist.state, playlist.synced_at = "synced", utcnow()
+                    playlist.synced_revision = revision(session)["number"]
+            except Exception:
+                with self.db.session() as session:
+                    session.get(Playlist, plan["playlist_id"]).state = "interrupted"
+                    session.get(Preview, preview_id).state = "interrupted"
+                raise
+            self.progress(job_id, processed=index + 1)
+        with self.db.session() as session:
+            session.get(Preview, preview_id).state = "done"
+
+    def _coverage(self, session):
+        covered = set()
+        for playlist in session.scalars(
+            select(Playlist).where(
+                Playlist.enabled.is_(True), Playlist.spotify_id.is_not(None)
+            )
+        ):
+            covered.update(self.spotify.playlist_contents(playlist.spotify_id)["uris"])
+        return covered
+
+    @staticmethod
+    def _liked_snapshot(items):
+        result = {}
+        for entry in items:
+            item = entry.get("track") or entry.get("item") or {}
+            if item.get("uri", "").startswith("spotify:track:"):
+                result[item["uri"]] = entry.get("added_at", "")
+        return result
+
+    @staticmethod
+    def _protected(likes):
+        return set(sorted(likes, key=lambda uri: (likes[uri], uri), reverse=True)[:50])
+
+    def preview_cleanup(self):
+        self.require_idle()
+        likes = self._liked_snapshot(self.spotify.saved_tracks())
+        protected = self._protected(likes)
+        with self.db.session() as session:
+            covered = self._coverage(session)
+            genres = {item.id: item for item in session.scalars(select(Genre))}
+            taxonomy_version = revision(session)["taxonomy"]
+            removable, blocked = [], []
+            for uri in sorted(set(likes) - protected):
+                track = session.get(Track, uri)
+                if (
+                    track
+                    and publicable(track, genres, taxonomy_version)
+                    and uri in covered
+                ):
+                    removable.append(uri)
+                else:
+                    blocked.append(uri)
+            preview = Preview(
+                id=uuid.uuid4().hex,
+                kind="cleanup",
+                revision=revision(session)["number"],
+                payload={
+                    "likes": likes,
+                    "protected": sorted(protected),
+                    "removable": removable,
+                    "blocked": blocked,
+                },
+            )
+            session.add(preview)
+            return preview.id
+
+    def execute_cleanup(self, preview_id, job_id=None):
+        with self.db.session() as session:
+            preview = self._load_preview(session, preview_id, "cleanup")
+            plan = preview.payload
+            live = self._liked_snapshot(self.spotify.saved_tracks())
+            if live != plan["likes"]:
+                raise ValueError(
+                    "As curtidas mudaram. Prepare uma nova prévia antes de limpar."
+                )
+            genres = {item.id: item for item in session.scalars(select(Genre))}
+            covered = self._coverage(session)
+            for uri in plan["removable"]:
+                track = session.get(Track, uri)
+                if (
+                    not track
+                    or not publicable(track, genres, revision(session)["taxonomy"])
+                    or uri not in covered
+                ):
+                    raise ValueError(
+                        "Uma música perdeu a cobertura ou a classificação. Atualize a prévia."
+                    )
+            preview.state = "executing"
+        self.db.backup()
+        removable = plan["removable"]
+        self.progress(
+            job_id, stage="Limpando curtidas", processed=0, total=len(removable)
+        )
+        for offset in range(0, len(removable), 40):
+            check_stop(self.cancel_event)
+            # Cada lote conserva a seleção aprovada e protege as curtidas atuais mais recentes.
+            live = self._liked_snapshot(self.spotify.saved_tracks())
+            protected = self._protected(live)
+            with self.db.session() as session:
+                covered = self._coverage(session)
+                genres = {item.id: item for item in session.scalars(select(Genre))}
+                batch = [
+                    uri
+                    for uri in removable[offset : offset + 40]
+                    if uri in live
+                    and uri not in protected
+                    and uri in covered
+                    and session.get(Track, uri)
+                    and publicable(
+                        session.get(Track, uri), genres, revision(session)["taxonomy"]
+                    )
+                ]
+            if batch:
+                self.spotify.remove_likes(batch)
+                remaining = self._liked_snapshot(self.spotify.saved_tracks())
+                if any(uri in remaining for uri in batch):
+                    raise ValueError(
+                        "O Spotify ainda mostra curtidas retiradas. Atualize a prévia para retomar."
+                    )
+                with self.db.session() as session:
+                    for uri in batch:
+                        session.get(Track, uri).liked_at = None
+                    session.execute(
+                        delete(Origin).where(
+                            Origin.source_id == "liked", Origin.track_uri.in_(batch)
+                        )
+                    )
+            self.progress(job_id, processed=min(offset + 40, len(removable)))
+        with self.db.session() as session:
+            session.get(Preview, preview_id).state = "done"
+            # O registro de execução é transitório; o catálogo permanece salvo.
+            session.get(Preview, preview_id).payload = {
+                "removed_candidates": len(removable)
+            }
+            bump(session)
+
+    def dashboard(self):
+        busy_at_start = self.work_lock.locked()
+        with self.db.session() as session:
+            tracks = list(session.scalars(select(Track)))
+            genres = {item.id: item for item in session.scalars(select(Genre))}
+            version = revision(session)["taxonomy"]
+            counts = {key: {"accepted": 0, "suggested": 0, "new": 0} for key in genres}
+            last_job = session.scalar(select(Job).order_by(Job.created_at.desc()))
+            analysis_job = session.scalar(
+                select(Job)
+                .where(Job.kind.in_(["import", "classify"]))
+                .order_by(Job.created_at.desc())
+            )
+            accepted = automatic = confirmed = 0
+            for track in tracks:
+                valid = catalogued(track, genres, version)
+                if valid:
+                    accepted += 1
+                    automatic += track.status == "automatic"
+                    confirmed += track.status == "confirmed"
+                    for key in memberships(track.genre_id, genres):
+                        counts[key]["accepted"] += 1
+                        if (
+                            analysis_job
+                            and track.classified_at
+                            and track.classified_at >= analysis_job.created_at
+                        ):
+                            counts[key]["new"] += 1
+                else:
+                    for key in set(track.suggestions):
+                        if key in counts:
+                            counts[key]["suggested"] += 1
+            audited = Counter(
+                track.review_result for track in tracks if track.review_result
+            )
+            evidence_errors = session.scalars(
+                select(Evidence).where(Evidence.error != "")
+            ).all()
+            playlists = list(session.scalars(select(Playlist)))
+            account = get_setting(session, "account", {})
+            available = get_setting(session, "available_playlists")
+            execution = (
+                deepcopy(get_setting(session, "job:" + last_job.id, {}))
+                if last_job
+                else {}
+            )
+            if not last_job or last_job.state != "running":
+                execution["active"] = {}
+            if "uris" in (execution.get("selection") or {}):
+                execution["selection"] = {
+                    "track_count": len(execution["selection"]["uris"])
+                }
+            return {
+                "total": len(tracks),
+                "account": account,
+                "spotify_liked": get_setting(session, "liked_total", {}).get("total"),
+                "spotify_playlists": get_setting(session, "playlist_total", {}).get(
+                    "total"
+                ),
+                "available_playlists": len(available["items"])
+                if available is not None
+                else None,
+                "accepted": accepted,
+                "automatic": automatic,
+                "confirmed": confirmed,
+                "pending": len(tracks) - accepted,
+                "counts": counts,
+                "genres": list(genres.values()),
+                "reviewed_correct": audited["correct"],
+                "reviewed_corrected": audited["corrected"],
+                "failures": len({item.track_uri for item in evidence_errors}),
+                "job": last_job,
+                "execution": execution,
+                "playlists": playlists,
+                "insights": dashboard_insights(
+                    tracks, genres, counts, playlists, version, analysis_job
+                ),
+                "busy": busy_at_start or self.work_lock.locked(),
+            }

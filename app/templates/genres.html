@@ -1,5 +1,53 @@
-{% extends "base.html" %}{% block title %}Gêneros · Vértice Music{% endblock %}
-{% block content %}<div class="heading"><div><p class="eyebrow">Sua taxonomia</p><h1>Gêneros e subgêneros</h1><p>Um subgênero híbrido tem duas origens e uma dominante. Ele herda apenas a dominante.</p></div></div>
-<section class="card"><h2>Adicionar gênero</h2><form method="post" action="/genres" class="form-grid"><label>Nome<input name="name" required placeholder="Ex.: Funknejo"></label><label>Tipo<select name="kind"><option value="primary">Gênero principal</option><option value="subgenre">Subgênero</option></select></label><label>Origem A<select name="parent_a"><option value="">—</option>{% for g in genres if g.kind == 'primary' %}<option value="{{ g.slug }}">{{ g.name }}</option>{% endfor %}</select></label><label>Origem B (opcional)<select name="parent_b"><option value="">—</option>{% for g in genres if g.kind == 'primary' %}<option value="{{ g.slug }}">{{ g.name }}</option>{% endfor %}</select></label><label>Origem dominante<select name="dominant_parent"><option value="">—</option>{% for g in genres if g.kind == 'primary' %}<option value="{{ g.slug }}">{{ g.name }}</option>{% endfor %}</select></label><label>Sinônimos externos, separados por vírgula<input name="synonyms" placeholder="Ex.: country funk"></label><button class="primary">Adicionar</button></form></section>
-<section class="stack">{% for g in genres %}<article class="card"><div class="row between"><div><h2>{{ g.name }}</h2><p class="muted">{{ g.slug }} · {{ 'principal' if g.kind == 'primary' else 'subgênero' }}{% if g.dominant_parent %} · dominante: {{ g.dominant_parent }}{% endif %}</p></div><form method="post" action="/genres/{{ g.slug }}/playlist"><button>Gerar rascunho de playlist</button></form></div><details><summary>Editar definição</summary><form class="form-grid" method="post" action="/genres/{{ g.slug }}/update"><label>Nome<input name="name" value="{{ g.name }}" required></label><label>Tipo<select name="kind"><option value="primary" {% if g.kind == 'primary' %}selected{% endif %}>Gênero principal</option><option value="subgenre" {% if g.kind == 'subgenre' %}selected{% endif %}>Subgênero</option></select></label><label>Origem A<select name="parent_a"><option value="">—</option>{% for p in genres if p.kind == 'primary' %}<option value="{{ p.slug }}" {% if g.parent_a == p.slug %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label><label>Origem B<select name="parent_b"><option value="">—</option>{% for p in genres if p.kind == 'primary' %}<option value="{{ p.slug }}" {% if g.parent_b == p.slug %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label><label>Dominante<select name="dominant_parent"><option value="">—</option>{% for p in genres if p.kind == 'primary' %}<option value="{{ p.slug }}" {% if g.dominant_parent == p.slug %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label><label>Sinônimos<input name="synonyms" value="{{ (g.synonyms_json|fromjson)|join(', ') }}"></label><button>Salvar definição</button></form></details></article>{% else %}<p>Comece cadastrando seus gêneros principais.</p>{% endfor %}</section>
+{% extends "base.html" %}{% block title %}Gêneros{% endblock %}{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Critérios da sua percepção</p>
+    <h1>Gêneros</h1>
+    <p class="lead">Administre a hierarquia, os idiomas e as evidências de cada categoria.</p>
+  </div>
+  <a class="button" href="/genres/new">Adicionar gênero</a>
+</div>
+{% if proposals %}
+  <section class="panel section">
+    <h2>Sugestões de ajuste</h2>
+    <p>Termos encontrados em pelo menos duas decisões suas para o mesmo gênero. Confira o impacto no catálogo antes de aprovar.</p>
+    {% for proposal in proposals %}
+      <div class="proposal">
+        <div>
+          <strong>{{ proposal.alias }}</strong>
+          <span>Adicionar às evidências de {{ genre_map[proposal.genre_id].name }} · {{ proposal.examples|length }} referências</span>
+        </div>
+        <div class="actions">
+          <a class="button secondary" href="/proposals/{{ proposal.id }}">Conferir impacto</a>
+          <form method="post" action="/proposals/{{ proposal.id }}/dismiss">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="secondary" data-idle {% if busy %}disabled{% endif %}>Dispensar</button>
+          </form>
+        </div>
+      </div>
+    {% endfor %}
+  </section>
+{% endif %}
+<div class="genre-management">
+  {% for genre in genres %}
+    <article class="panel genre-profile {{ 'archived' if genre.archived }}">
+      <div class="section-heading">
+        <h2>
+          <a href="/genres/{{ genre.id }}">{{ genre.name }}</a>
+        </h2>
+        <span class="badge muted">{{ 'Arquivado' if genre.archived else ('Subgênero' if genre.parents else 'Principal') }}</span>
+      </div>
+      <p>{{ genre.description }}</p>
+      <div class="profile-meta">
+        <span>
+          {% for language in genre.languages %}{{ 'Qualquer idioma' if language == '*' else languages.get(language,language) }}{{ ' · ' if not loop.last }}{% endfor %}
+        </span>
+        {% if genre.dominant %}
+          <span>Pai dominante · {{ genre_map[genre.dominant].name }}</span>
+        {% endif %}
+        <a href="/genres/{{ genre.id }}">Editar critérios</a>
+      </div>
+    </article>
+  {% endfor %}
+</div>
 {% endblock %}

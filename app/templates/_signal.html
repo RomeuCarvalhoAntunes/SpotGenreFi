@@ -1,0 +1,49 @@
+{% macro signal(seed=0, compact=false) %}
+  <svg class="signal-art {{ 'compact' if compact else '' }}"
+       viewBox="0 0 480 220"
+       fill="none"
+       aria-hidden="true"
+       focusable="false">
+    <path class="signal-guide" d="M0 110H480M240 0V220" />
+    {% set heights = [
+      18,
+      27,
+      40,
+      25,
+      52,
+      73,
+      55,
+      92,
+      120,
+      85,
+      136,
+      166,
+      135,
+      100,
+      150,
+      182,
+      142,
+      112,
+      160,
+      126,
+      96,
+      130,
+      92,
+      62,
+      87,
+      52,
+      38,
+      55,
+      34,
+      22,
+      32,
+      16
+    ] %}
+    {% for height in heights %}
+      {% set value = heights[(loop.index0 + seed * 7) % heights|length] %}
+      <g class="signal-column">
+      <path d="M{{ 7 + loop.index0 * 15 }} {{ 110 - value / 2 }}v{{ value }}" />
+      </g>
+    {% endfor %}
+  </svg>
+{% endmacro %}

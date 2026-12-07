@@ -1,0 +1,59 @@
+{% extends "base.html" %}{% block title %}Impacto do critério{% endblock %}{% block content %}
+<a href="/genres" class="back-link">Voltar aos gêneros</a>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Confira o efeito antes de aprovar</p>
+    <h1>Ajuste de critério</h1>
+    <p class="lead">Adicionar “{{ proposal.alias }}” aos termos de {{ genre_map[proposal.genre_id].name }}.</p>
+  </div>
+</div>
+<section class="panel">
+  <h2>Suas referências</h2>
+  <p>Estas decisões confirmadas sustentam a sugestão.</p>
+  {% for track in examples if track %}
+    <p>
+      <a href="/track/{{ track.uri|urlquote }}">{{ track.title }}</a> · {{ track.artist_names }}
+    </p>
+  {% endfor %}
+</section>
+<section class="panel section">
+  <h2>Faixas que usam essa evidência</h2>
+  <p>{{ changes|length }} faixas automáticas ou pendentes serão reavaliadas. Abaixo está o resultado previsto com as evidências salvas.</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Faixa</th>
+          <th>Classificação atual</th>
+          <th>Resultado previsto</th>
+          <th>Estado previsto</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in changes %}
+          <tr>
+            <td>
+              <a href="/track/{{ item.uri|urlquote }}">{{ item.title }}</a>
+            </td>
+            <td>{{ genre_map[item.before].name if item.before in genre_map else 'Pendente' }}</td>
+            <td>{{ genre_map[item.after].name if item.after in genre_map else 'Revisão' }}</td>
+            <td>{{ statuses[item.state] }}</td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="4">As evidências atuais sustentam apenas as referências já confirmadas.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<form class="panel section confirmation"
+      method="post"
+      action="/proposals/{{ proposal.id }}/approve">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="revision" value="{{ current_revision }}">
+  <p>O ajuste será usado na próxima análise. Suas decisões confirmadas continuarão preservadas.</p>
+  <button data-idle {% if busy %}disabled{% endif %}>Aprovar ajuste de critério</button>
+</form>
+{% endblock %}

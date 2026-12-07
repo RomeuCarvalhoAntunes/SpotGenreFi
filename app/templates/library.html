@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Biblioteca{% endblock %}
+{% block content %}
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Origens do Spotify</p>
+      <h1>Sua biblioteca</h1>
+      <p class="lead">Escolha exatamente quais curtidas e playlists serão importadas e analisadas.</p>
+    </div>
+    <form method="post" action="/settings/refresh-playlists">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="secondary"
+              data-idle
+              {% if not connected or busy %}disabled{% endif %}>Atualizar playlists e curtidas</button>
+    </form>
+  </div>
+  {% if not connected %}
+    <div class="notice">
+      <span>Conecte sua conta para consultar as playlists e a quantidade de músicas curtidas.</span>
+      <a class="button" href="/auth/start">Conectar Spotify</a>
+    </div>
+  {% endif %}
+  <form method="post" action="/jobs/import" id="source-selection-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="scope" value="sources">
+    <div class="dashboard-toolbar">
+      <div class="actions">
+        <button type="button" class="secondary" data-select-sources="all">Selecionar tudo</button>
+        <button type="button" class="secondary" data-select-sources="playlists">Selecionar todas as playlists</button>
+        <button type="button" class="text-button" data-select-sources="none">Limpar seleção</button>
+      </div>
+      <label class="dashboard-search">
+        <span class="sr-only">Buscar playlist</span>
+        <input type="search" placeholder="Buscar playlist" data-source-search>
+      </label>
+    </div>
+    <p class="filter-summary" data-source-selection-count role="status">Selecione as origens abaixo.</p>
+    <div class="source-grid">
+      {% for item in sources %}
+        <article class="panel source-card"
+                 data-source-card
+                 data-source-name="{{ item.name }}">
+<a class="source-cover" href="/library/source/{{ item.id|urlquote }}" data-modal-url="/library/source/{{ item.id|urlquote }}" aria-label="Abrir {{ item.name }}">{% if item.id == 'liked' %}<img src="/static/brand/liked-songs.svg" alt="Músicas curtidas" loading="lazy">{% elif item.image %}<img src="{{ item.image }}" alt="Capa de {{ item.name }}" loading="lazy">{% else %}<span class="source-cover-fallback" aria-hidden="true">♫</span>{% endif %}</a>
+
+          <label class="check source-title">
+            <input type="checkbox"
+                   name="sources"
+                   value="{{ item.id }}"
+                   {% if item.selected %}checked{% endif %}
+                   {% if item.unavailable %}disabled{% endif %}>
+            <span>Selecionar origem</span>
+          </label>
+          <span class="badge muted">{{ 'Curtidas' if item.id == 'liked' else 'Playlist' }}</span>
+          <h2>
+            <a href="/library/source/{{ item.id|urlquote }}"
+               data-modal-url="/library/source/{{ item.id|urlquote }}">{{ item.name }}</a>
+          </h2>
+          <dl class="source-counts">
+            <div>
+              <dt>No Spotify</dt>
+              <dd>
+                {{ item.total if item.total is not none and item.total is defined else '—' }}
+              </dd>
+            </div>
+            <div>
+              <dt>No catálogo</dt>
+              <dd>
+                {{ item.count }}
+              </dd>
+            </div>
+            <div>
+              <dt>Classificadas</dt>
+              <dd>
+                {{ item.accepted }}
+              </dd>
+            </div>
+          </dl>
+          <a href="/tracks?source={{ item.id|urlquote }}">Ver músicas importadas</a>
+          {% if item.unavailable %}
+            <p class="form-help">Origem anterior. Atualize a lista para conferir o acesso.</p>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+    <div class="panel source-actions section">
+      <div>
+        <h2>Analisar seleção</h2>
+        <p>As músicas das outras origens continuam no catálogo.</p>
+      </div>
+      <button data-idle {% if not connected or busy %}disabled{% endif %}>Importar e analisar selecionadas</button>
+    </div>
+  </form>
+  <p class="fine-print">Uma música presente em mais de uma origem é analisada uma vez por URI. As decisões já confirmadas ficam preservadas.</p>
+{% endblock %}

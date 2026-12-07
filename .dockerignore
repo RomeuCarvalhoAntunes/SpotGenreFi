@@ -1,6 +1,7 @@
 .git
 .env
 .venv
+.runtime
 .packages
 .pytest_cache
 .pytest-tmp

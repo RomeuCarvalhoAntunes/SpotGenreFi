@@ -1,0 +1,88 @@
+<div data-modal-content data-popup-title="{{ track.title }}">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">{{ track.artist_names }}</p>
+      <h2>{{ track.title }}</h2>
+      <p>{{ track.album }}</p>
+    </div>
+    {% if spotify_id %}
+      <a class="button"
+         href="https://open.spotify.com/track/{{ spotify_id }}"
+         target="_blank"
+         rel="noopener noreferrer">Ouvir no Spotify</a>
+    {% endif %}
+  </div>
+  <div class="popup-tabs" role="tablist" aria-label="Informações da faixa">
+    <button type="button"
+            role="tab"
+            id="music-classification-tab"
+            aria-selected="true"
+            aria-controls="music-classification-panel">Classificação</button>
+    <button type="button"
+            role="tab"
+            id="music-details-tab"
+            aria-selected="false"
+            aria-controls="music-details-panel">Detalhes</button>
+  </div>
+  <section id="music-classification-panel"
+           role="tabpanel"
+           aria-labelledby="music-classification-tab">
+    <dl>
+      <dt>Estado</dt>
+      <dd>
+        {{ statuses.get(track.status,track.status) }}
+      </dd>
+      <dt>Gênero</dt>
+      <dd>
+        {{ genre_map[track.genre_id].name if track.genre_id in genre_map else 'Aguardando análise' }}
+      </dd>
+      <dt>Idioma</dt>
+      <dd>
+        {{ languages.get(track.language,track.language) }}
+      </dd>
+    </dl>
+    <p>{{ track.reason }}</p>
+    {% if imported %}
+      <a class="button secondary"
+         href="/track/{{ track.uri|urlquote }}"
+         data-modal-url="/track/{{ track.uri|urlquote }}">Revisar classificação e evidências</a>
+    {% else %}
+      <p class="form-help">Esta faixa será catalogada quando você analisar sua origem.</p>
+    {% endif %}
+  </section>
+  <section id="music-details-panel"
+           role="tabpanel"
+           aria-labelledby="music-details-tab"
+           hidden>
+    <dl>
+      <dt>Artistas</dt>
+      <dd>
+        {{ track.artist_names }}
+      </dd>
+      <dt>Álbum</dt>
+      <dd>
+        {{ track.album }}
+      </dd>
+      <dt>Lançamento</dt>
+      <dd>
+        {{ track.release_date or 'Não informado' }}
+      </dd>
+      <dt>Duração</dt>
+      <dd>
+        {{ track.duration_ms // 60000 }}:{{ '%02d'|format((track.duration_ms // 1000) % 60) }}
+      </dd>
+      <dt>ISRC</dt>
+      <dd>
+        {{ track.isrc or 'Não informado' }}
+      </dd>
+      <dt>Identificador Spotify</dt>
+      <dd class="mono">
+        {{ track.uri }}
+      </dd>
+      <dt>Evidências no catálogo</dt>
+      <dd>
+        {{ evidence|length }}
+      </dd>
+    </dl>
+  </section>
+</div>

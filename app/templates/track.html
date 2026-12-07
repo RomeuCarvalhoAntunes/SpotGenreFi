@@ -1,5 +1,131 @@
-{% extends "base.html" %}{% block title %}{{ track.name }} · Vértice Music{% endblock %}
-{% block content %}<a href="/tracks">← Voltar às faixas</a><div class="heading"><div><p class="eyebrow">Classificação</p><h1>{{ track.name }}</h1><p>{{ track.artist }} · {{ track.album }}</p><a target="_blank" rel="noopener" href="https://open.spotify.com/track/{{ track.spotify_uri.split(':')[-1] }}">Abrir no Spotify ↗</a></div><span class="pill {{ 'ok' if track.status in ('confirmed','auto') else 'warning' }}">{{ track.status }}</span></div>
-<div class="grid two"><section class="card"><h2>Seu julgamento</h2><form method="post" action="/track/save" class="stack"><input type="hidden" name="uri" value="{{ track.spotify_uri }}"><label>Gênero principal<select name="primary_genre"><option value="">Pendente</option>{% for g in genres if g.kind == 'primary' %}<option value="{{ g.slug }}" {% if track.primary_genre == g.slug %}selected{% endif %}>{{ g.name }}</option>{% endfor %}</select></label><fieldset><legend>Gêneros secundários explícitos</legend><div class="checks">{% for g in genres if g.kind == 'primary' %}<label><input type="checkbox" name="secondary_genres" value="{{ g.slug }}" {% if g.slug in (track.secondary_genres_json|fromjson) %}checked{% endif %}>{{ g.name }}</label>{% endfor %}</div></fieldset><fieldset><legend>Subgêneros</legend><div class="checks">{% for g in genres if g.kind == 'subgenre' %}<label><input type="checkbox" name="subgenres" value="{{ g.slug }}" {% if g.slug in (track.subgenres_json|fromjson) %}checked{% endif %}>{{ g.name }}</label>{% endfor %}</div></fieldset><div class="form-grid"><label>Idioma da letra (ISO 639; mul, zxx)<input name="language" value="{{ track.language or '' }}" placeholder="pt, es, en, mul, zxx"></label><label>Região<select name="region"><option value="">Pendente</option>{% for region in regions %}<option value="{{ region }}" {% if track.region == region %}selected{% endif %}>{{ region }}</option>{% endfor %}</select></label><label>Versão<select name="version_type"><option value="">Pendente</option>{% for version in versions %}<option value="{{ version }}" {% if track.version_type == version %}selected{% endif %}>{{ version }}</option>{% endfor %}</select></label><label>Corrigir lançamento da gravação<input name="release_date_override" value="{{ track.release_date_override or '' }}" placeholder="AAAA-MM-DD"></label></div><label class="inline"><input type="checkbox" name="publish_excluded" {% if track.publish_excluded %}checked{% endif %}> Excluir da publicação (ex.: arquivo local)</label><button class="primary">Salvar classificação</button></form></section>
-<section class="stack"><article class="card"><h2>Sugestão do modelo</h2>{% if track.suggested_primary %}<p>Principal: <strong>{{ track.suggested_primary }}</strong> · confiança {{ '%.1f'|format(track.model_confidence * 100) }}%</p><p>Secundários: {{ (track.suggested_secondaries_json|fromjson)|join(', ') or '—' }}<br>Subgêneros: {{ (track.suggested_subgenres_json|fromjson)|join(', ') or '—' }}</p><form method="post" action="/track/accept"><input type="hidden" name="uri" value="{{ track.spotify_uri }}"><button>Aceitar sugestão</button></form>{% else %}<p>Treine o modelo após confirmar exemplos de pelo menos dois gêneros.</p>{% endif %}</article><article class="card"><h2>Evidências</h2><dl><dt>ISRC</dt><dd>{{ track.isrc or '—' }}</dd><dt>MusicBrainz</dt><dd>{{ track.mb_recording_id or '—' }} · {{ track.enrichment_state }}</dd><dt>Gêneros externos</dt><dd>{{ (track.mb_genres_json|fromjson)|join(', ') or '—' }}</dd><dt>Data externa / álbum</dt><dd>{{ track.mb_release_date or '—' }} / {{ track.album_release_date or '—' }}</dd><dt>Região sugerida</dt><dd>{{ track.region_hint or '—' }}</dd>{% if track.enrichment_error %}<dt>Problema</dt><dd>{{ track.enrichment_error }}</dd>{% endif %}</dl></article><article class="card"><h2>Onde apareceu</h2><ul class="compact">{% for source in sources %}<li>{{ source.source_name }} <span class="muted">{{ source.added_at or '' }}</span></li>{% else %}<li>Nenhuma origem ativa.</li>{% endfor %}</ul></article></section></div>
+{% extends "base.html" %}{% block title %}{{ track.title }}{% endblock %}
+{% block content %}
+  <a class="back-link" href="/tracks">Voltar ao catálogo</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Revisão da faixa</p>
+      <h1>{{ track.title }}</h1>
+      <p class="lead">{{ track.artist_names }} · {{ track.album }}</p>
+    </div>
+    <span class="badge {{ track.status }}">{{ statuses[track.status] }}</span>
+  </div>
+  <div class="detail-grid">
+    <section class="panel">
+      <h2>Sua decisão</h2>
+      <p class="notice-text">{{ track.reason }}</p>
+      {% if track.suggestions %}
+        <p>Sugestões · {% for key in track.suggestions if key in genre_map %}
+          <strong>{{ genre_map[key].name }}</strong>{{ ', ' if not loop.last }}{% endfor %}
+      </p>
+{% endif %}
+<form method="post">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>
+    Gênero ou subgênero<select name="genre_id" required>
+    <option value="">Escolha uma classificação</option>
+    {% for genre in genres if not genre.archived %}
+      <option value="{{ genre.id }}"
+              {% if track.genre_id == genre.id %}selected{% endif %}>{{ genre.name }}{% if genre.dominant %} · {{ genre_map[genre.dominant].name }}{% endif %}
+      </option>
+    {% endfor %}
+    </select>
+  </label>
+  <label>
+    Idioma da letra<select name="language" required>
+    {% if track.language not in languages %}
+      <option value="{{ track.language }}" selected>{{ track.language }} · identificado pela fonte</option>
+    {% endif %}
+    {% for code,label in languages.items() %}
+      <option value="{{ code }}" {% if track.language == code %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+    </select>
+  </label>
+  <label>
+    Correção da data de lançamento<input name="manual_date"
+                                         value="{{ track.manual_date }}"
+                                         placeholder="AAAA, AAAA-MM ou AAAA-MM-DD">
+  </label>
+  <small>Data disponível · {{ track.release_date or 'Desconhecida' }}{% if track.provisional_date %} · provisória, do álbum{% endif %}
+  </small>
+  <label>
+    Referência editorial da faixa<input type="url" name="evidence_url" placeholder="https://…">
+  </label>
+  <p class="form-help">Você pode registrar uma página ou seleção editorial da Novabrasil como apoio.</p>
+  <button data-idle {% if busy %}disabled{% endif %}>Confirmar classificação</button>
+</form>
+</section>
+<div>
+  <section class="panel">
+    <h2>Evidências por faixa</h2>
+    {% for item in evidence %}
+      <article class="evidence">
+        <div class="section-heading">
+          <h3>{{ item.provider }}</h3>
+          {% if item.url %}
+            <a href="{{ item.url }}" target="_blank" rel="noreferrer">Consultar fonte</a>
+          {% endif %}
+        </div>
+        <small>Consultada em {{ item.fetched_at[:10] }}</small>
+        {% if item.error %}
+          <p class="error-text">{{ item.error }}</p>
+        {% else %}
+          <dl>
+            {% if item.payload.tags %}
+              <dt>Estilos documentados</dt>
+              <dd>
+                {{ item.payload.tags|join(", ") }}
+              </dd>
+            {% endif %}
+            {% if item.payload.language %}
+              <dt>Idioma identificado</dt>
+              <dd>
+                {{ languages.get(item.payload.language,item.payload.language) }}
+              </dd>
+            {% endif %}
+            {% if item.payload.recording_date %}
+              <dt>Lançamento da gravação</dt>
+              <dd>
+                {{ item.payload.recording_date }}
+              </dd>
+            {% endif %}
+            {% if item.payload.soundtrack %}
+              <dt>Álbum</dt>
+              <dd>
+                Identificado como trilha sonora
+              </dd>
+            {% endif %}
+            {% if item.payload.reason %}
+              <dt>Observação</dt>
+              <dd>
+                {{ item.payload.reason }}
+              </dd>
+            {% endif %}
+            {% if not item.payload.matched %}
+              <dt>Correspondência</dt>
+              <dd>
+                Identidade da gravação incerta ou indisponível
+              </dd>
+            {% endif %}
+          </dl>
+        {% endif %}
+      </article>
+    {% else %}
+      <p>As fontes aparecerão depois de uma sessão de análise.</p>
+    {% endfor %}
+  </section>
+  <section class="panel section">
+    <h2>Origens</h2>
+    {% for origin in origins %}
+      <p>{{ origin.source_name }}</p>
+    {% else %}
+      <p>Preservada no catálogo de sessões anteriores.</p>
+    {% endfor %}
+    {% if track.uri.startswith("spotify:track:") %}
+      <a href="https://open.spotify.com/track/{{ track.uri.split(":")[-1] }}"
+         target="_blank"
+         rel="noreferrer">Abrir no Spotify</a>
+    {% endif %}
+  </section>
+</div>
+</div>
 {% endblock %}

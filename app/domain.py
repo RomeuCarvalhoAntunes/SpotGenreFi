@@ -1,95 +1,190 @@
-import json
-import re
-import unicodedata
 from datetime import date
 
+from lingua import Language
 
-VERSION_TYPES = ("original", "remix", "ao_vivo", "acustica", "remaster", "cover", "outra")
-REGIONS = ("brasileira", "latina", "internacional", "mista", "instrumental", "outra")
+ACCEPTED = {"automatic", "confirmed"}
+LANGUAGES = {
+    "pt-BR": "Português brasileiro",
+    "pt": "Português · variante incerta",
+    "en": "Inglês",
+    "es": "Espanhol",
+    "zxx": "Instrumental",
+    "mul": "Idiomas equilibrados",
+    "und": "Não identificado",
+    "fr": "Francês",
+    "de": "Alemão",
+    "it": "Italiano",
+    "ja": "Japonês",
+    "ko": "Coreano",
+    "zh": "Chinês",
+    "ar": "Árabe",
+    "ru": "Russo",
+    "hi": "Hindi",
+    "pl": "Polonês",
+}
+for language in Language.all():
+    if language.iso_code_639_1 is not None:
+        LANGUAGES.setdefault(
+            language.iso_code_639_1.name.lower(), language.name.title()
+        )
 
 
-def slugify(value):
-    value = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode().lower()
-    return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", value)).strip("-")
+def memberships(genre_id, genres) -> set[str]:
+    genre = genres.get(genre_id)
+    if genre is None:
+        return set()
+    return {genre.id} | ({genre.dominant} if genre.dominant else set())
 
 
-def infer_version(title):
-    title = title.casefold()
-    for pattern, category in (
-        (r"\bremix\b|\bedit\b|\brework\b", "remix"),
-        (r"\blive\b|ao vivo", "ao_vivo"),
-        (r"acoustic|acústic|acustic|unplugged", "acustica"),
-        (r"remaster", "remaster"),
-        (r"\bcover\b", "cover"),
+def eligible(genre, language: str) -> bool:
+    return "*" in genre.languages or language in genre.languages
+
+
+def validate_profile(profile, genres):
+    if not profile.name.strip() or len(profile.name) > 120:
+        raise ValueError("Informe um nome de até 120 caracteres.")
+    if not profile.languages or any(
+        code not in LANGUAGES and code != "*" for code in profile.languages
     ):
-        if re.search(pattern, title):
-            return category
-    return "original"
+        raise ValueError("Selecione os idiomas elegíveis.")
+    if profile.parents:
+        if profile.dominant not in profile.parents:
+            raise ValueError("O pai dominante precisa pertencer aos pais selecionados.")
+        for parent_id in profile.parents:
+            parent = genres.get(parent_id)
+            if (
+                parent is None
+                or parent.id == profile.id
+                or parent.parents
+                or parent.archived
+            ):
+                raise ValueError("Os pais precisam ser gêneros principais ativos.")
+        dominant = genres[profile.dominant]
+        if "*" not in dominant.languages and not set(profile.languages) <= set(
+            dominant.languages
+        ):
+            raise ValueError(
+                "Os idiomas do subgênero precisam ser elegíveis para o pai dominante."
+            )
+    elif profile.dominant:
+        raise ValueError("Gênero principal deve ter pai dominante vazio.")
+    if (
+        any(
+            item.id != profile.id and profile.id in item.parents
+            for item in genres.values()
+        )
+        and profile.parents
+    ):
+        raise ValueError("Um gênero com filhos precisa permanecer principal.")
 
 
-def parse_json(value, default):
-    try:
-        return json.loads(value) if isinstance(value, str) else value
-    except (TypeError, ValueError):
-        return default
-
-
-def normalized_date(value):
-    if not value or not valid_partial_date(value):
-        return None
-    if re.fullmatch(r"\d{4}", value):
-        return value + "-01-01"
-    if re.fullmatch(r"\d{4}-\d{2}", value):
-        return value + "-01"
-    return value if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value) else None
-
-
-def valid_partial_date(value):
+def validate_date(value: str):
     if not value:
-        return True
+        return
     try:
-        parts = [int(p) for p in value.split("-")]
-        if not 1 <= len(parts) <= 3 or len(value.split("-")[0]) != 4:
-            return False
-        date(parts[0], parts[1] if len(parts) > 1 else 1, parts[2] if len(parts) > 2 else 1)
-        return bool(re.fullmatch(r"\d{4}(-\d{2}(-\d{2})?)?", value))
+        if len(value) == 4:
+            date(int(value), 1, 1)
+        elif len(value) == 7:
+            date.fromisoformat(value + "-01")
+        elif len(value) == 10:
+            date.fromisoformat(value)
+        else:
+            raise ValueError()
     except ValueError:
+        raise ValueError(
+            "Use uma data válida no formato AAAA, AAAA-MM ou AAAA-MM-DD."
+        ) from None
+
+
+def validate_rules(node, genres, depth=0):
+    if depth > 6 or not isinstance(node, dict):
+        raise ValueError("As regras aceitam até seis níveis de grupos.")
+    if "mode" in node:
+        if (
+            node["mode"] not in ("all", "any")
+            or not isinstance(node.get("children"), list)
+            or not node["children"]
+            or len(node["children"]) > 50
+        ):
+            raise ValueError(
+                "Cada grupo precisa de 1 a 50 condições e modo todas ou qualquer."
+            )
+        for child in node["children"]:
+            validate_rules(child, genres, depth + 1)
+        return
+    field = node.get("field")
+    value = node.get("value")
+    if field in ("genre", "subgenre"):
+        if not isinstance(value, str) or value not in genres or genres[value].archived:
+            raise ValueError("Selecione um gênero ativo nas condições.")
+        if field == "subgenre" and not genres[value].parents:
+            raise ValueError("A condição de subgênero exige uma variação.")
+    elif field == "language":
+        if not isinstance(value, str) or value not in LANGUAGES:
+            raise ValueError("Idioma inválido na regra.")
+    elif field == "year":
+        if (
+            not isinstance(value, list)
+            or len(value) != 2
+            or any(type(year) is not int or not 1 <= year <= 9999 for year in value)
+            or value[0] > value[1]
+        ):
+            raise ValueError("Informe um intervalo de anos válido.")
+    else:
+        raise ValueError("Os filtros disponíveis são gênero, subgênero, ano e idioma.")
+
+
+def matches(track, node, genres):
+    if "mode" in node:
+        results = (matches(track, child, genres) for child in node["children"])
+        return all(results) if node["mode"] == "all" else any(results)
+    field, value = node["field"], node["value"]
+    if field in ("genre", "subgenre"):
+        return value in memberships(track.genre_id, genres)
+    if field == "language":
+        return track.language == value
+    if not track.release_date:
         return False
+    year = int(track.release_date[:4])
+    return value[0] <= year <= value[1]
 
 
-def release_date(track):
-    return normalized_date(track["release_date_override"] or track["mb_release_date"] or track["album_release_date"])
+def catalogued(track, genres, taxonomy_revision=None):
+    genre = genres.get(track.genre_id)
+    if track.status not in ACCEPTED or genre is None or genre.archived:
+        return False
+    if genre.dominant and genres[genre.dominant].archived:
+        return False
+    if (
+        taxonomy_revision is not None
+        and track.status == "automatic"
+        and track.classification_revision != taxonomy_revision
+    ):
+        return False
+    return True
 
 
-def memberships(track, genre_definitions):
-    """Only explicit secondary genres add a second parent playlist."""
-    primary = track["primary_genre"]
-    secondary = parse_json(track["secondary_genres_json"], [])
-    subgenres = parse_json(track["subgenres_json"], [])
-    result = set(([primary] if primary else []) + secondary + subgenres)
-    for sub_slug in subgenres:
-        sub = genre_definitions.get(sub_slug)
-        if sub and sub["dominant_parent"]:
-            result.add(sub["dominant_parent"])
-    return result
+def publicable(track, genres, taxonomy_revision=None):
+    return (
+        track.playable
+        and not track.local
+        and catalogued(track, genres, taxonomy_revision)
+    )
 
 
-def validate_labels(primary, secondary, subgenres, genre_definitions):
-    if primary not in genre_definitions or genre_definitions[primary]["kind"] != "primary":
-        raise ValueError("Escolha exatamente um gênero principal válido.")
-    for slug in secondary:
-        if slug not in genre_definitions or genre_definitions[slug]["kind"] != "primary":
-            raise ValueError(f"Gênero secundário inválido: {slug}")
-    if primary in secondary:
-        raise ValueError("O gênero principal não pode ser repetido como secundário.")
-    for slug in subgenres:
-        sub = genre_definitions.get(slug)
-        if not sub or sub["kind"] != "subgenre":
-            raise ValueError(f"Subgênero inválido: {slug}")
-        if sub["dominant_parent"] and sub["dominant_parent"] != primary:
-            raise ValueError(f"{sub['name']} exige {sub['dominant_parent']} como gênero principal.")
-
-
-def guess_region(language):
-    return {"en": "internacional", "eng": "internacional", "es": "latina", "spa": "latina",
-            "pt": "brasileira", "por": "brasileira", "mul": "mista", "zxx": "instrumental"}.get(language)
+def playlist_tracks(tracks, rules, genres, taxonomy_revision=None):
+    selected = [
+        track
+        for track in tracks
+        if publicable(track, genres, taxonomy_revision)
+        and matches(track, rules, genres)
+    ]
+    return sorted(
+        selected,
+        key=lambda track: (
+            track.release_date.ljust(10, "0"),
+            track.title.casefold(),
+            track.uri,
+        ),
+        reverse=True,
+    )

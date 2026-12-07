@@ -1,387 +1,1027 @@
-import json
-import os
-import sqlite3
 from contextlib import asynccontextmanager
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from functools import wraps
+import hashlib
+import hmac
+import json
+import inspect
+import os
 from pathlib import Path
-from urllib.parse import urlencode, urlparse
+import secrets
+import re
+import time
+from urllib.parse import quote, urlencode, urlparse
 
-from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    RedirectResponse,
+    Response,
+)
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .classifier import run_classifier
-from .db import active_tracks, audit, connect, init_db, set_setting, setting
-from .domain import REGIONS, VERSION_TYPES, parse_json, slugify, valid_partial_date, validate_labels
-from .rules import all_membership_rule, validate_rule
-from .service import (catalog_status, genre_map, preview_playlist, publish_all_public,
-                      publish_private, start_enrichment, start_import, trim_liked)
-from .spotify import SpotifyClient, SpotifyError, finish_authorization, new_authorization
+from app.catalog import CLASSIFICATION_LABELS, catalog_csv, catalog_query
+from app.config import Settings
+from app.db import Database, bump, get_setting, revision, set_setting
+from app.domain import LANGUAGES, validate_profile, validate_rules
+from app.enrichment import Enricher
+from app.models import (
+    Evidence,
+    Genre,
+    Job,
+    Origin,
+    Playlist,
+    Preview,
+    Proposal,
+    Setting,
+    Track,
+)
+from app.service import Service
+from app.setup import setup_checks, valid_callback
+from app.spotify import Spotify, spotify_image
+from app.taxonomy import normalize
+
+ROOT = Path(__file__).parent
+STATUS = {
+    **CLASSIFICATION_LABELS,
+    "running": "Em andamento",
+    "done": "Concluído",
+    "interrupted": "Interrompido",
+    "stopped": "Parado",
+    "synced": "Sincronizada",
+    "syncing": "Sincronizando",
+}
 
 
-HERE = Path(__file__).parent
+def create_app(settings=None):
+    settings = settings or Settings.from_env()
+    callback_path = (
+        urlparse(settings.redirect_uri).path
+        if valid_callback(settings.redirect_uri)
+        else "/auth/callback"
+    )
+    database = Database(settings.data_dir)
+    spotify = Spotify(settings)
+    service = Service(database, spotify, Enricher(settings))
 
+    def local_edit(function):
+        # A mesma trava protege edições locais, prévias e operações em segundo plano.
+        if inspect.iscoroutinefunction(function):
 
-@asynccontextmanager
-async def lifespan(_app):
-    init_db()
-    with connect() as db:
-        if json.loads(setting(db, "import_status", "{}") or "{}").get("state") == "running":
-            set_setting(db, "import_status", json.dumps({"state": "interrupted"}))
-        if setting(db, "enrichment_worker") == "running":
-            set_setting(db, "enrichment_worker", "interrupted")
-            db.execute("UPDATE tracks SET enrichment_state='pending' WHERE enrichment_state='working'")
-    yield
+            @wraps(function)
+            async def asynchronous(*args, **kwargs):
+                with service.editing():
+                    return await function(*args, **kwargs)
 
+            return asynchronous
 
-app = FastAPI(title="Vértice Music", lifespan=lifespan)
-app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
-templates = Jinja2Templates(directory=HERE / "templates")
-templates.env.filters["fromjson"] = lambda value: parse_json(value, [])
+        @wraps(function)
+        def synchronous(*args, **kwargs):
+            with service.editing():
+                return function(*args, **kwargs)
 
+        return synchronous
 
-@app.middleware("http")
-async def local_origin_guard(request: Request, call_next):
-    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+    secret_path = settings.data_dir / "session.key"
+    if not secret_path.exists():
+        secret_path.write_bytes(secrets.token_bytes(32))
+        secret_path.chmod(0o600)
+    secret = secret_path.read_bytes()
+
+    async def csrf_guard(request: Request):
+        if request.method not in {"POST", "PUT", "DELETE", "PATCH"}:
+            return
         origin = request.headers.get("origin")
-        if origin:
-            parsed = urlparse(origin)
-            expected = request.url
-            if parsed.scheme != expected.scheme or parsed.hostname != expected.hostname or parsed.port != expected.port:
-                return JSONResponse({"error": "Origem não autorizada."}, status_code=403)
-        elif request.headers.get("sec-fetch-site") == "cross-site":
-            return JSONResponse({"error": "Origem não autorizada."}, status_code=403)
-    return await call_next(request)
+        if origin and urlparse(origin).netloc != request.headers.get("host"):
+            raise ValueError("Origem da operação inválida.")
+        token = request.headers.get("x-csrf-token")
+        if not token:
+            form = await request.form()
+            token = form.get("csrf", "")
+        if not isinstance(token, str) or not hmac.compare_digest(
+            token, request.state.csrf
+        ):
+            from fastapi import HTTPException
 
+            raise HTTPException(403, "Atualize a página antes de enviar o formulário.")
 
-def page(request, template, **context):
-    return templates.TemplateResponse(request, template, {"request": request,
-                                                          "demo_mode": os.getenv("DEMO_MODE") == "1", **context})
+    @asynccontextmanager
+    async def lifespan(app):
+        yield
+        if not service.work_lock.locked():
+            database.engine.dispose()
 
+    app = FastAPI(
+        title="SpotGenreFi",
+        dependencies=[Depends(csrf_guard)],
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+    )
+    app.state.db, app.state.service, app.state.settings = database, service, settings
+    app.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"]
+    )
+    app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+    templates = Jinja2Templates(directory=ROOT / "templates")
+    templates.env.filters["urlquote"] = lambda value: quote(str(value), safe="")
+    templates.env.filters["pretty"] = lambda value: json.dumps(
+        value, ensure_ascii=False, indent=2
+    )
 
-def go(path="/", message=None, error=None):
-    extra = {k: v for k, v in {"message": message, "error": error}.items() if v}
-    return RedirectResponse(path + (("&" if "?" in path else "?") + urlencode(extra) if extra else ""), status_code=303)
+    @app.middleware("http")
+    async def session_middleware(request, call_next):
+        cookie = request.cookies.get("sg_session", "")
+        if len(cookie) != 64:
+            cookie = secrets.token_hex(32)
+        request.state.session_id = cookie
+        request.state.csrf = hmac.new(
+            secret, cookie.encode(), hashlib.sha256
+        ).hexdigest()
+        response = await call_next(request)
+        if request.cookies.get("sg_session") != cookie:
+            response.set_cookie(
+                "sg_session", cookie, httponly=True, samesite="lax", max_age=86400 * 90
+            )
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "same-origin"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://*.scdn.co https://*.spotifycdn.com; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
+    def render(request, template, **values):
+        with database.session() as session:
+            genres = list(session.scalars(select(Genre).order_by(Genre.name)))
+            taxonomy_version = revision(session)["taxonomy"]
+        context = {
+            "request": request,
+            "csrf": request.state.csrf,
+            "genres": genres,
+            "genre_map": {genre.id: genre for genre in genres},
+            "languages": LANGUAGES,
+            "statuses": STATUS,
+            "connected": spotify.connected,
+            "taxonomy_revision": taxonomy_version,
+            "busy": service.work_lock.locked() and not service.edit_owner.get(),
+            "flash": request.query_params.get("message", ""),
+            **values,
+        }
+        return templates.TemplateResponse(
+            request=request, name=template, context=context
+        )
 
-@app.get("/health")
-def health():
-    return {"ok": True}
+    def redirect(path, message=""):
+        return RedirectResponse(
+            path
+            + (
+                ("&" if "?" in path else "?") + urlencode({"message": message})
+                if message
+                else ""
+            ),
+            status_code=303,
+        )
 
+    @app.exception_handler(ValueError)
+    async def bad_input(request, error):
+        if request.url.path.startswith("/api/"):
+            return JSONResponse({"error": str(error)}, status_code=400)
+        response = render(request, "error.html", message=str(error))
+        response.status_code = 400
+        return response
 
-@app.get("/", response_class=HTMLResponse)
-def dashboard(request: Request):
-    with connect() as db:
-        status = catalog_status(db)
-        playlists = db.execute("SELECT * FROM smart_playlists ORDER BY name").fetchall()
-        total_genres = db.execute("SELECT COUNT(*) FROM genres").fetchone()[0]
-        import_status = parse_json(setting(db, "import_status", "{}"), {})
-        metrics = parse_json(setting(db, "model_metrics", "{}"), {})
-        enrichment = {row["enrichment_state"]: row["n"] for row in db.execute(
-            "SELECT enrichment_state,COUNT(*) n FROM tracks GROUP BY enrichment_state")}
-        connected = bool(setting(db, "spotify_token"))
-        last_import = setting(db, "last_import")
-        skipped = parse_json(setting(db, "skipped_playlists", "[]"), [])
-        worker_status = setting(db, "enrichment_worker", "idle")
-    return page(request, "dashboard.html", status=status, playlists=playlists, total_genres=total_genres,
-                import_status=import_status, metrics=metrics, enrichment=enrichment, connected=connected,
-                last_import=last_import, skipped=skipped, worker_status=worker_status,
-                client_configured=bool(os.getenv("SPOTIFY_CLIENT_ID")))
+    @app.exception_handler(IntegrityError)
+    async def duplicate_input(request, error):
+        response = render(
+            request,
+            "error.html",
+            message="Esse nome ou identificador já está em uso. Confira os dados e tente novamente.",
+        )
+        response.status_code = 409
+        return response
 
+    @app.get("/health")
+    def health():
+        return {
+            "status": "ok",
+            "version": 1,
+            "runtime_id": os.getenv("SPOTGENREFI_RUNTIME_ID", ""),
+        }
 
-@app.get("/auth/start")
-def auth_start():
-    if os.getenv("DEMO_MODE") == "1":
-        return go(error="A demonstração fictícia não conecta contas reais.")
-    try:
-        return RedirectResponse(new_authorization(), status_code=302)
-    except SpotifyError as exc:
-        return go(error=str(exc))
+    @app.get("/", response_class=HTMLResponse)
+    def dashboard(request: Request):
+        return render(request, "dashboard.html", stats=service.dashboard())
 
+    @app.get("/api/progress")
+    def progress():
+        data = service.dashboard()
+        job = data.pop("job")
+        data["genres"] = [
+            {"id": genre.id, "name": genre.name} for genre in data["genres"]
+        ]
+        data["playlists"] = [
+            {
+                "id": item.id,
+                "name": item.name,
+                "state": item.state,
+                "enabled": item.enabled,
+                "synced_at": item.synced_at,
+            }
+            for item in data["playlists"]
+        ]
+        data["job"] = (
+            {
+                key: getattr(job, key)
+                for key in (
+                    "id",
+                    "kind",
+                    "state",
+                    "stage",
+                    "processed",
+                    "total",
+                    "failures",
+                    "message",
+                )
+            }
+            if job
+            else None
+        )
+        return data
 
-@app.get("/auth/callback")
-def auth_callback(code: str = "", state: str = "", error: str = ""):
-    if error:
-        return go(error="A autorização Spotify foi cancelada.")
-    try:
-        finish_authorization(code, state)
-        return go(message="Conta Spotify conectada.")
-    except SpotifyError as exc:
-        return go(error=str(exc))
+    @app.get("/library")
+    def library_page(request: Request):
+        with database.session() as session:
+            cached = get_setting(session, "available_playlists")
+        if spotify.connected and cached is None and not service.work_lock.locked():
+            with service.editing():
+                refresh_library_data()
+        return render(request, "library.html", sources=service.library())
 
+    @app.get("/library/source/{source_id}")
+    def source_popup(request: Request, source_id: str, offset: int = 0):
+        item = next(
+            (item for item in service.library() if item["id"] == source_id), None
+        )
+        if item is None:
+            raise ValueError("Origem não encontrada. Atualize sua biblioteca.")
+        offset = max(0, min(offset, 1000000))
+        with database.session() as session:
+            catalog = {track.uri: track for track in session.scalars(select(Track))}
+            if spotify.connected and not item.get("unavailable"):
+                path = (
+                    "me/tracks"
+                    if source_id == "liked"
+                    else f"playlists/{spotify.identifier(source_id)}/items"
+                )
+                result = spotify.read(path, params={"limit": 50, "offset": offset})
+                entries = [
+                    entry.get("item") or entry.get("track") or {}
+                    for entry in result.get("items", [])
+                ]
+                rows = [
+                    {
+                        "uri": entry.get("uri", ""),
+                        "title": entry.get("name", "Faixa indisponível"),
+                        "artists": ", ".join(
+                            artist.get("name", "")
+                            for artist in entry.get("artists", [])
+                        ),
+                        "album": (entry.get("album") or {}).get("name", ""),
+                        "catalogued": entry.get("uri") in catalog,
+                    }
+                    for entry in entries
+                    if entry.get("uri", "").startswith("spotify:track:")
+                ]
+                total = result.get("total", len(rows))
+            else:
+                query = catalog_query(session, source=source_id)
+                total = session.scalar(
+                    select(func.count()).select_from(query.subquery())
+                )
+                rows = [
+                    {
+                        "uri": track.uri,
+                        "title": track.title,
+                        "artists": track.artist_names,
+                        "album": track.album,
+                        "catalogued": True,
+                    }
+                    for track in session.scalars(query.offset(offset).limit(50))
+                ]
+        return render(
+            request,
+            "_source_popup.html",
+            source=item,
+            rows=rows,
+            total=total,
+            offset=offset,
+        )
 
-@app.post("/sync")
-def sync():
-    if os.getenv("DEMO_MODE") == "1":
-        return go(error="A demonstração fictícia não sincroniza Spotify.")
-    return go(message="Importação iniciada. Atualize esta página para acompanhar." if start_import()
-              else "A importação já está em andamento.")
+    @app.get("/music-details")
+    def music_popup(request: Request, uri: str):
+        with database.session() as session:
+            track = session.get(Track, uri)
+            imported = track is not None
+            if track is None:
+                if not uri.startswith("spotify:track:"):
+                    raise ValueError("Faixa não encontrada no catálogo.")
+                entry = spotify.read(
+                    "tracks/" + spotify.identifier(uri.rsplit(":", 1)[-1])
+                )
+                track = Track(
+                    uri=uri,
+                    title=entry.get("name", "Faixa sem título"),
+                    artists=entry.get("artists", []),
+                    album=(entry.get("album") or {}).get("name", ""),
+                    album_date=(entry.get("album") or {}).get("release_date", ""),
+                    duration_ms=entry.get("duration_ms", 0),
+                    language="und",
+                    genre_id=None,
+                    status="pending",
+                    reason="Importe esta faixa a partir da biblioteca para iniciar a classificação.",
+                    suggestions=[],
+                    isrc=(entry.get("external_ids") or {}).get("isrc", ""),
+                )
+            evidence = list(
+                session.scalars(select(Evidence).where(Evidence.track_uri == uri))
+            )
+        spotify_id = (
+            uri.rsplit(":", 1)[-1] if uri.startswith("spotify:track:") else None
+        )
+        if spotify_id:
+            spotify.identifier(spotify_id)
+        return render(
+            request,
+            "_music_popup.html",
+            track=track,
+            imported=imported,
+            evidence=evidence,
+            spotify_id=spotify_id,
+        )
 
+    @app.get("/analysis")
+    def analysis_page(request: Request):
+        return render(request, "analysis.html", stats=service.dashboard())
 
-@app.post("/enrich")
-def enrich():
-    return go(message="Enriquecimento iniciado. Pode continuar usando o painel." if start_enrichment()
-              else "O enriquecimento já está em andamento.")
+    @app.get("/insights")
+    def insights_page(request: Request):
+        return render(request, "insights.html", stats=service.dashboard())
 
+    def filtered_uris(form):
+        try:
+            filters = json.loads(form.get("filters", "{}"))
+        except ValueError:
+            raise ValueError("Filtros inválidos.") from None
+        if (
+            not isinstance(filters, dict)
+            or set(filters) - {"q", "status", "genre", "language", "source"}
+            or any(
+                not isinstance(value, str) or len(value) > 500
+                for value in filters.values()
+            )
+        ):
+            raise ValueError("Filtros inválidos.")
+        with database.session() as session:
+            return [
+                track.uri
+                for track in session.scalars(catalog_query(session, **filters))
+            ]
 
-@app.post("/enrich/retry")
-def enrich_retry():
-    with connect() as db:
-        db.execute("UPDATE tracks SET enrichment_state='pending' WHERE enrichment_state IN ('error','unmatched')")
-    return go(message="Pendências de enriquecimento prontas para nova tentativa.")
+    @app.post("/jobs/{kind}")
+    async def start_job(request: Request, kind: str):
+        form = await request.form()
+        if kind not in {"import", "classify"}:
+            raise ValueError(
+                "Use uma prévia confirmada para sincronizar playlists ou limpar curtidas."
+            )
+        service.require_idle()
+        selection = None
+        providers = (
+            form.getlist("providers") if form.get("providers_present") == "1" else None
+        )
+        scope = (
+            "filtered"
+            if form.get("all_filtered") == "1"
+            else form.get("scope", "defaults")
+        )
+        if scope == "sources":
+            with database.session() as session:
+                allowed = {
+                    item["id"]
+                    for item in get_setting(
+                        session, "available_playlists", {"items": []}
+                    )["items"]
+                } | {"liked"}
+            chosen = set(form.getlist("sources"))
+            if not chosen or not chosen <= allowed:
+                raise ValueError(
+                    "Selecione as curtidas ou playlists disponíveis. Atualize a lista se necessário."
+                )
+            selection = {
+                "liked": "liked" in chosen,
+                "playlists": sorted(chosen - {"liked"}),
+            }
+            with database.session() as session:
+                set_setting(session, "sources", selection)
+        elif scope == "filtered":
+            selection = {"uris": filtered_uris(form)}
+        elif scope == "selected_tracks":
+            selection = {"uris": form.getlist("uris")}
+            if not selection["uris"]:
+                raise ValueError("Selecione ao menos uma música.")
+        elif scope == "resume":
+            with database.session() as session:
+                previous = session.scalar(
+                    select(Job)
+                    .where(Job.kind.in_(["import", "classify"]))
+                    .order_by(Job.created_at.desc())
+                )
+                execution = (
+                    get_setting(session, "job:" + previous.id, {}) if previous else {}
+                )
+            selection = execution.get("selection")
+            providers = list(execution.get("providers", {})) or providers
+            if (
+                previous
+                and previous.kind == "import"
+                and execution.get("phase") == "import"
+            ):
+                kind = "import"
+        elif scope not in {"all", "defaults"}:
+            raise ValueError("Seleção de análise inválida.")
+        service.start(
+            kind,
+            force=form.get("force") == "1",
+            selection=selection,
+            providers=providers,
+        )
+        return redirect(
+            "/analysis", "Sessão iniciada. Acompanhe as faixas e fontes abaixo."
+        )
 
+    @app.post("/jobs/{job_id}/stop")
+    def stop_job(job_id: str):
+        service.request_stop(job_id)
+        return redirect(
+            "/analysis",
+            "Parada solicitada. As consultas já enviadas serão concluídas com segurança.",
+        )
 
-@app.get("/genres", response_class=HTMLResponse)
-def genres_page(request: Request):
-    with connect() as db:
-        genres = [dict(row) for row in db.execute("SELECT * FROM genres ORDER BY kind,name")]
-    return page(request, "genres.html", genres=genres)
+    @app.post("/jobs/{job_id}/sources/{provider}/stop")
+    def stop_source(job_id: str, provider: str):
+        service.stop_source(job_id, provider)
+        return redirect(
+            "/analysis", "Fonte pausada para esta sessão. As demais continuam."
+        )
 
+    @app.get("/tracks/export.csv")
+    def export_catalog(
+        q: str = "",
+        status: str = "",
+        genre: str = "",
+        language: str = "",
+        source: str = "",
+    ):
+        with database.session() as session:
+            report = catalog_csv(
+                session,
+                q=q,
+                status=status,
+                genre=genre,
+                language=language,
+                source=source,
+            )
+        return Response(
+            report,
+            media_type="text/csv",
+            headers={
+                "Content-Disposition": 'attachment; filename="spotgenrefi-catalogo.csv"'
+            },
+        )
 
-def _genre_fields(name, kind, parent_a, parent_b, dominant_parent, synonyms, db):
-    name = name.strip()
-    if not name or kind not in ("primary", "subgenre"):
-        raise ValueError("Informe nome e tipo de gênero válidos.")
-    all_genres = genre_map(db)
-    if kind == "primary":
-        parent_a = parent_b = dominant_parent = None
-    else:
-        if not parent_a or parent_a not in all_genres or all_genres[parent_a]["kind"] != "primary":
-            raise ValueError("Escolha um gênero principal de origem.")
-        if parent_b and (parent_b == parent_a or parent_b not in all_genres or all_genres[parent_b]["kind"] != "primary"):
-            raise ValueError("O segundo gênero de origem deve ser diferente e válido.")
-        if dominant_parent not in (parent_a, parent_b):
-            raise ValueError("Escolha qual origem domina o subgênero.")
-    aliases = [s.strip() for s in synonyms.split(",") if s.strip()]
-    return name, kind, parent_a or None, parent_b or None, dominant_parent, json.dumps(aliases, ensure_ascii=False)
+    @app.get("/tracks")
+    def tracks(
+        request: Request,
+        q: str = "",
+        status: str = "",
+        genre: str = "",
+        language: str = "",
+        page: int = 1,
+        source: str = "",
+    ):
+        page = max(page, 1)
+        with database.session() as session:
+            query = catalog_query(
+                session,
+                q=q,
+                status=status,
+                genre=genre,
+                language=language,
+                source=source,
+            )
+            total = session.scalar(select(func.count()).select_from(query.subquery()))
+            items = list(session.scalars(query.offset((page - 1) * 100).limit(100)))
+        return render(
+            request,
+            "tracks.html",
+            tracks=items,
+            total=total,
+            page=page,
+            q=q,
+            selected_status=status,
+            selected_genre=genre,
+            selected_language=language,
+            selected_source=source,
+            sources=service.library(),
+            catalog_filters={
+                "q": q,
+                "status": status,
+                "genre": genre,
+                "language": language,
+                "source": source,
+            },
+        )
 
-
-@app.post("/genres")
-def create_genre(name: str = Form(...), kind: str = Form(...), parent_a: str = Form(""),
-                 parent_b: str = Form(""), dominant_parent: str = Form(""), synonyms: str = Form("")):
-    try:
-        with connect() as db:
-            fields = _genre_fields(name, kind, parent_a, parent_b, dominant_parent, synonyms, db)
-            slug = slugify(name)
-            if not slug:
-                raise ValueError("O nome não gerou um identificador válido.")
-            db.execute("INSERT INTO genres(slug,name,kind,parent_a,parent_b,dominant_parent,synonyms_json) VALUES(?,?,?,?,?,?,?)",
-                       (slug, *fields))
-            audit(db, "genre_created", {"slug": slug})
-        return go("/genres", message=f"Gênero {name} criado.")
-    except (ValueError, sqlite3.IntegrityError) as exc:
-        return go("/genres", error=str(exc))
-
-
-@app.post("/genres/{slug}/update")
-def update_genre(slug: str, name: str = Form(...), kind: str = Form(...), parent_a: str = Form(""),
-                 parent_b: str = Form(""), dominant_parent: str = Form(""), synonyms: str = Form("")):
-    try:
-        with connect() as db:
-            existing = db.execute("SELECT * FROM genres WHERE slug=?", (slug,)).fetchone()
-            if not existing:
-                raise ValueError("Gênero não encontrado.")
-            if existing["kind"] != kind:
-                raise ValueError("O tipo de um gênero existente não pode mudar; crie outro gênero.")
-            fields = _genre_fields(name, kind, parent_a, parent_b, dominant_parent, synonyms, db)
-            db.execute("""UPDATE genres SET name=?,kind=?,parent_a=?,parent_b=?,dominant_parent=?,synonyms_json=?
-                WHERE slug=?""", (*fields, slug))
-            db.execute("UPDATE smart_playlists SET last_published_at=NULL")
-            audit(db, "genre_updated", {"slug": slug})
-        return go("/genres", message="Gênero atualizado.")
-    except (ValueError, sqlite3.IntegrityError) as exc:
-        return go("/genres", error=str(exc))
-
-
-@app.post("/genres/{slug}/playlist")
-def genre_playlist(slug: str):
-    with connect() as db:
-        genre = db.execute("SELECT * FROM genres WHERE slug=?", (slug,)).fetchone()
-        if not genre:
-            return go("/genres", error="Gênero não encontrado.")
-        db.execute("INSERT INTO smart_playlists(name,description,rule_json) VALUES(?,?,?)",
-                   (genre["name"], "Gerada pelo Vértice Music", json.dumps(all_membership_rule(slug))))
-    return go("/smart", message="Playlist inteligente criada como rascunho.")
-
-
-@app.get("/tracks", response_class=HTMLResponse)
-def tracks_page(request: Request, q: str = "", status: str = "", page_no: int = 1):
-    page_no = max(page_no, 1)
-    with connect() as db:
-        where = "EXISTS(SELECT 1 FROM sources s WHERE s.track_uri=t.spotify_uri)"
-        params = []
-        if q.strip():
-            where += " AND (t.name LIKE ? OR t.artist LIKE ?)"
-            params.extend([f"%{q.strip()}%"] * 2)
-        if status == "pending":
-            where += " AND (t.status='pending' OR t.primary_genre IS NULL OR t.region IS NULL OR t.language IS NULL)"
-        elif status == "confirmed":
-            where += " AND t.status IN ('confirmed','auto')"
-        count = db.execute(f"SELECT COUNT(*) FROM tracks t WHERE {where}", params).fetchone()[0]
-        rows = db.execute(f"SELECT t.* FROM tracks t WHERE {where} ORDER BY t.name COLLATE NOCASE LIMIT 50 OFFSET ?",
-                          (*params, (page_no - 1) * 50)).fetchall()
-    context = {"tracks": rows, "q": q, "status": status, "page_no": page_no, "count": count}
-    if request.headers.get("HX-Request"):
-        return page(request, "_track_table.html", **context)
-    return page(request, "tracks.html", **context)
-
-
-@app.get("/track", response_class=HTMLResponse)
-def track_page(request: Request, uri: str):
-    with connect() as db:
-        track = db.execute("SELECT * FROM tracks WHERE spotify_uri=?", (uri,)).fetchone()
-        if not track:
-            return go("/tracks", error="Faixa não encontrada.")
-        sources = db.execute("SELECT * FROM sources WHERE track_uri=? ORDER BY kind,source_name", (uri,)).fetchall()
-        genres = [dict(row) for row in db.execute("SELECT * FROM genres ORDER BY kind,name")]
-    return page(request, "track.html", track=track, sources=sources, genres=genres,
-                regions=REGIONS, versions=VERSION_TYPES)
-
-
-@app.post("/track/save")
-async def track_save(request: Request):
-    form = await request.form()
-    uri = str(form.get("uri") or "")
-    primary = str(form.get("primary_genre") or "")
-    secondary = [str(s) for s in form.getlist("secondary_genres")]
-    subgenres = [str(s) for s in form.getlist("subgenres")]
-    language = str(form.get("language") or "").strip().lower()
-    region = str(form.get("region") or "")
-    version = str(form.get("version_type") or "")
-    release_override = str(form.get("release_date_override") or "").strip()
-    excluded = int(form.get("publish_excluded") == "on")
-    try:
-        if region and region not in REGIONS or version and version not in VERSION_TYPES:
-            raise ValueError("Região ou versão inválida.")
-        if not valid_partial_date(release_override):
-            raise ValueError("Data deve estar no formato AAAA, AAAA-MM ou AAAA-MM-DD.")
-        with connect() as db:
-            if not db.execute("SELECT 1 FROM tracks WHERE spotify_uri=?", (uri,)).fetchone():
+    @app.get("/track/{uri:path}")
+    def track_detail(request: Request, uri: str):
+        with database.session() as session:
+            track = session.get(Track, uri)
+            if track is None:
                 raise ValueError("Faixa não encontrada.")
-            if primary:
-                validate_labels(primary, secondary, subgenres, genre_map(db))
-            elif secondary or subgenres:
-                raise ValueError("Escolha o gênero principal antes dos demais.")
-            status = "confirmed" if primary and language and region and version else "pending"
-            db.execute("""UPDATE tracks SET primary_genre=?,secondary_genres_json=?,subgenres_json=?,
-                language=?,region=?,version_type=?,release_date_override=?,publish_excluded=?,status=?
-                WHERE spotify_uri=?""",
-                (primary or None, json.dumps(secondary), json.dumps(subgenres), language or None, region or None,
-                 version or None, release_override or None, excluded, status, uri))
-            db.execute("UPDATE smart_playlists SET last_published_at=NULL")
-            audit(db, "track_labeled", {"uri": uri, "status": status})
-        return go("/track?" + urlencode({"uri": uri}), message="Classificação salva.")
-    except ValueError as exc:
-        return go("/track?" + urlencode({"uri": uri}), error=str(exc))
+            evidence = list(
+                session.scalars(select(Evidence).where(Evidence.track_uri == uri))
+            )
+            origins = list(
+                session.scalars(select(Origin).where(Origin.track_uri == uri))
+            )
+        return render(
+            request, "track.html", track=track, evidence=evidence, origins=origins
+        )
 
+    @app.post("/track/{uri:path}")
+    @local_edit
+    async def confirm_track(request: Request, uri: str):
+        form = await request.form()
+        service.confirm(
+            uri,
+            form.get("genre_id", ""),
+            form.get("language", ""),
+            form.get("manual_date", ""),
+            form.get("evidence_url", ""),
+        )
+        return redirect(
+            "/track/" + quote(uri, safe=""),
+            "Classificação confirmada e preservada para as próximas sessões.",
+        )
 
-@app.post("/track/accept")
-def track_accept(uri: str = Form(...)):
-    try:
-        with connect() as db:
-            track = db.execute("SELECT * FROM tracks WHERE spotify_uri=?", (uri,)).fetchone()
-            if not track or not track["suggested_primary"]:
-                raise ValueError("Não há sugestão para esta faixa.")
-            primary = track["suggested_primary"]
-            secondary = parse_json(track["suggested_secondaries_json"], [])
-            subgenres = parse_json(track["suggested_subgenres_json"], [])
-            validate_labels(primary, secondary, subgenres, genre_map(db))
-            status = "confirmed" if track["language"] and track["region"] and track["version_type"] else "pending"
-            db.execute("""UPDATE tracks SET primary_genre=?,secondary_genres_json=?,subgenres_json=?,status=?
-                WHERE spotify_uri=?""", (primary, json.dumps(secondary), json.dumps(subgenres), status, uri))
-            db.execute("UPDATE smart_playlists SET last_published_at=NULL")
-            audit(db, "suggestion_accepted", {"uri": uri})
-        return go("/track?" + urlencode({"uri": uri}), message="Sugestão aceita. Confira idioma e região.")
-    except ValueError as exc:
-        return go("/track?" + urlencode({"uri": uri}), error=str(exc))
+    @app.post("/tracks/language")
+    @local_edit
+    async def set_languages(request: Request):
+        form = await request.form()
+        service.set_languages(
+            filtered_uris(form)
+            if form.get("all_filtered") == "1"
+            else form.getlist("uris"),
+            form.get("language", ""),
+        )
+        return redirect(
+            "/tracks",
+            "Idioma aplicado às faixas em revisão. As evidências salvas foram reavaliadas.",
+        )
 
+    @app.get("/genres")
+    def genres_page(request: Request):
+        with database.session() as session:
+            proposals = list(
+                session.scalars(select(Proposal).where(Proposal.state == "pending"))
+            )
+        return render(request, "genres.html", proposals=proposals)
 
-@app.post("/train")
-def train():
-    with connect() as db:
-        result = run_classifier(db)
-        if "error" not in result:
-            db.execute("UPDATE smart_playlists SET last_published_at=NULL")
-    return go(message=result.get("error") or f"Modelo treinado: {result['suggested']} sugestões; {result['auto_accepted']} aceitações automáticas.")
+    @app.get("/genres/new")
+    def new_genre(request: Request):
+        return render(request, "genre.html", genre=None)
 
+    @app.get("/genres/{genre_id}")
+    def edit_genre(request: Request, genre_id: str):
+        with database.session() as session:
+            genre = session.get(Genre, genre_id)
+            if not genre:
+                raise ValueError("Gênero não encontrado.")
+        return render(request, "genre.html", genre=genre)
 
-@app.get("/smart", response_class=HTMLResponse)
-def smart_page(request: Request):
-    with connect() as db:
-        playlists = [dict(row) for row in db.execute("SELECT * FROM smart_playlists ORDER BY name")]
-        genres = [dict(row) for row in db.execute("SELECT * FROM genres ORDER BY kind,name")]
-    return page(request, "smart.html", playlists=playlists, genres=genres)
+    @app.post("/genres/save")
+    @local_edit
+    async def save_genre(request: Request):
+        service.require_idle()
+        form = await request.form()
+        key = form.get("id") or re.sub(
+            r"[^a-z0-9]+", "-", normalize(form.get("name", ""))
+        ).strip("-")
+        if not key:
+            raise ValueError("Informe um identificador válido.")
+        with database.session() as session:
+            genres = {item.id: item for item in session.scalars(select(Genre))}
+            genre = genres.get(key)
+            if genre and form.get("version") != str(genre.version):
+                raise ValueError(
+                    "O perfil mudou em outra página. Atualize antes de salvar."
+                )
+            if genre is None:
+                genre = Genre(id=key, version=0)
+                session.add(genre)
+            genre.name = form.get("name", "").strip()
+            genre.description = form.get("description", "").strip()
+            genre.languages = form.getlist("languages")
+            genre.aliases = sorted(
+                {
+                    normalize(item)
+                    for item in form.get("aliases", "").splitlines()
+                    if item.strip()
+                }
+            )
+            genre.parents = form.getlist("parents")
+            genre.dominant = form.get("dominant") or None
+            genre.archived = form.get("archived") == "1"
+            if genre.archived and any(
+                key in item.parents and not item.archived for item in genres.values()
+            ):
+                raise ValueError(
+                    "Arquive ou reconfigure os subgêneros ativos antes de arquivar esse pai."
+                )
+            validate_profile(genre, genres)
+            genre.version += 1
+            database.backup()
+            bump(session, taxonomy=True)
+        return redirect(
+            "/genres",
+            "Perfil salvo. As classificações automáticas serão reavaliadas na próxima análise.",
+        )
 
+    @app.post("/proposals/{proposal_id}/{action}")
+    @local_edit
+    async def proposal_action(request: Request, proposal_id: int, action: str):
+        service.require_idle()
+        form = await request.form()
+        if action not in ("approve", "dismiss"):
+            raise ValueError("Ação inválida.")
+        with database.session() as session:
+            proposal = session.get(Proposal, proposal_id)
+            if not proposal or proposal.state != "pending":
+                raise ValueError("Sugestão indisponível.")
+            if action == "approve":
+                if form.get("revision") != str(revision(session)["number"]):
+                    raise ValueError(
+                        "Confira novamente o impacto da sugestão antes de aprovar."
+                    )
+                genre = session.get(Genre, proposal.genre_id)
+                if genre.archived:
+                    raise ValueError("Reative o gênero antes de aprovar a sugestão.")
+                genre.aliases = sorted(set(genre.aliases) | {proposal.alias})
+                genre.version += 1
+                bump(session, taxonomy=True)
+            proposal.state = action
+        return redirect("/genres", "Sugestão processada.")
 
-@app.post("/smart")
-def create_smart(name: str = Form(...), description: str = Form(""), rule_json: str = Form(...)):
-    try:
-        rule = json.loads(rule_json)
-        validate_rule(rule)
-        with connect() as db:
-            cursor = db.execute("INSERT INTO smart_playlists(name,description,rule_json) VALUES(?,?,?)",
-                                (name.strip(), description.strip(), json.dumps(rule)))
-            audit(db, "smart_created", {"id": cursor.lastrowid})
-        return go("/smart", message="Regra criada.")
-    except (ValueError, json.JSONDecodeError) as exc:
-        return go("/smart", error=str(exc))
+    @app.get("/proposals/{proposal_id}")
+    @local_edit
+    def proposal_preview(request: Request, proposal_id: int):
+        proposal, changes, examples, current_revision = service.proposal_impact(
+            proposal_id
+        )
+        return render(
+            request,
+            "proposal.html",
+            proposal=proposal,
+            changes=changes,
+            examples=examples,
+            current_revision=current_revision,
+        )
 
+    @app.get("/playlists")
+    def playlists_page(request: Request):
+        with database.session() as session:
+            items = list(session.scalars(select(Playlist).order_by(Playlist.name)))
+        return render(request, "playlists.html", playlists=items)
 
-@app.get("/smart/{playlist_id}", response_class=HTMLResponse)
-def smart_detail(request: Request, playlist_id: int):
-    with connect() as db:
-        playlist = db.execute("SELECT * FROM smart_playlists WHERE id=?", (playlist_id,)).fetchone()
-        if not playlist:
-            return go("/smart", error="Playlist não encontrada.")
-        matches = preview_playlist(db, playlist)
-        genres = [dict(row) for row in db.execute("SELECT * FROM genres ORDER BY kind,name")]
-    return page(request, "smart_detail.html", playlist=playlist, matches=matches[:100], count=len(matches), genres=genres)
+    @app.get("/playlists/new")
+    def new_playlist(request: Request):
+        return render(
+            request,
+            "playlist.html",
+            playlist=None,
+            initial_rules={"mode": "all", "children": []},
+        )
 
-
-@app.post("/smart/{playlist_id}/update")
-def update_smart(playlist_id: int, name: str = Form(...), description: str = Form(""), rule_json: str = Form(...)):
-    try:
-        rule = json.loads(rule_json)
-        validate_rule(rule)
-        with connect() as db:
-            if not db.execute("SELECT 1 FROM smart_playlists WHERE id=?", (playlist_id,)).fetchone():
+    @app.get("/playlists/{playlist_id}")
+    def edit_playlist(request: Request, playlist_id: int):
+        with database.session() as session:
+            playlist = session.get(Playlist, playlist_id)
+            if playlist is None:
                 raise ValueError("Playlist não encontrada.")
-            db.execute("""UPDATE smart_playlists SET name=?,description=?,rule_json=?,last_published_at=NULL
-                WHERE id=?""", (name.strip(), description.strip(), json.dumps(rule), playlist_id))
-            audit(db, "smart_updated", {"id": playlist_id})
-        return go(f"/smart/{playlist_id}", message="Regra atualizada. Gere a playlist privada novamente antes de publicar.")
-    except (ValueError, json.JSONDecodeError) as exc:
-        return go(f"/smart/{playlist_id}", error=str(exc))
+        return render(
+            request, "playlist.html", playlist=playlist, initial_rules=playlist.rules
+        )
 
+    @app.post("/playlists/save")
+    @local_edit
+    async def save_playlist(request: Request):
+        service.require_idle()
+        form = await request.form()
+        try:
+            rules = json.loads(form.get("rules", "{}"))
+        except ValueError:
+            raise ValueError("As condições da playlist são inválidas.") from None
+        with database.session() as session:
+            genres = {item.id: item for item in session.scalars(select(Genre))}
+            validate_rules(rules, genres)
+            name = form.get("name", "").strip()
+            if not name or len(name) > 100:
+                raise ValueError("Informe um nome de até 100 caracteres.")
+            playlist = (
+                session.get(Playlist, int(form["id"]))
+                if form.get("id")
+                else Playlist(name=name, rules=rules)
+            )
+            if playlist is None:
+                raise ValueError("Playlist não encontrada.")
+            playlist.name, playlist.rules = name, rules
+            playlist.enabled = form.get("enabled") == "1"
+            session.add(playlist)
+            bump(session)
+        return redirect(
+            "/playlists", "Regras salvas. Prepare a prévia para conferir as mudanças."
+        )
 
-@app.post("/smart/{playlist_id}/private")
-def private_playlist(playlist_id: int):
-    if os.getenv("DEMO_MODE") == "1":
-        return go(f"/smart/{playlist_id}", error="A demonstração fictícia não altera Spotify.")
-    try:
-        count = publish_private(playlist_id)
-        return go(f"/smart/{playlist_id}", message=f"Playlist privada sincronizada com {count} faixas.")
-    except (ValueError, SpotifyError) as exc:
-        return go(f"/smart/{playlist_id}", error=str(exc))
+    @app.post("/preview/{kind}")
+    @local_edit
+    def prepare_preview(kind: str):
+        if kind not in ("sync", "cleanup"):
+            raise ValueError("Prévia desconhecida.")
+        preview_id = (
+            service.preview_sync() if kind == "sync" else service.preview_cleanup()
+        )
+        return redirect("/preview/" + preview_id)
 
+    @app.get("/preview/{preview_id}")
+    def preview_page(request: Request, preview_id: str):
+        with database.session() as session:
+            preview = session.get(Preview, preview_id)
+            if preview is None:
+                raise ValueError("Prévia não encontrada.")
+            tracks = {item.uri: item for item in session.scalars(select(Track))}
+        return render(request, "preview.html", preview=preview, tracks=tracks)
 
-@app.post("/smart/public-all")
-def public_all():
-    if os.getenv("DEMO_MODE") == "1":
-        return go(error="A demonstração fictícia não altera Spotify.")
-    try:
-        count = publish_all_public()
-        return go(message=f"{count} playlists agora estão públicas.")
-    except (ValueError, SpotifyError) as exc:
-        return go(error=str(exc))
+    @app.post("/execute/{preview_id}")
+    def execute_preview(preview_id: str):
+        with database.session() as session:
+            preview = session.get(Preview, preview_id)
+            if preview is None:
+                raise ValueError("Prévia não encontrada.")
+            kind = preview.kind
+        service.start(kind, preview_id=preview_id)
+        return redirect("/", "Operação confirmada. Acompanhe a execução pelo painel.")
 
+    @app.get("/cleanup")
+    def cleanup_page(request: Request):
+        return render(request, "cleanup.html")
 
-@app.post("/liked/trim")
-def trim():
-    if os.getenv("DEMO_MODE") == "1":
-        return go(error="A demonstração fictícia não altera Spotify.")
-    try:
-        count = trim_liked()
-        return go(message=f"{count} curtidas antigas removidas. Sincronize novamente as playlists privadas antes de publicar.")
-    except (ValueError, SpotifyError) as exc:
-        return go(error=str(exc))
+    @app.get("/settings")
+    def settings_page(request: Request):
+        with database.session() as session:
+            sources = get_setting(session, "sources", {"liked": True, "playlists": []})
+            available = get_setting(session, "available_playlists", {"items": []})[
+                "items"
+            ]
+        backups = sorted(
+            (settings.data_dir / "backups").glob("*.sqlite3"), reverse=True
+        )
+        checks = setup_checks(settings, spotify.connected, sources)
+        return render(
+            request,
+            "settings.html",
+            setup_checks=checks,
+            setup_remaining=sum(check.required and not check.ready for check in checks),
+            config=settings,
+            sources=sources,
+            available=available,
+            backups=backups,
+        )
+
+    def refresh_library_data():
+        profile = spotify.read("me")
+        items = spotify.available_playlists(profile)
+        liked = spotify.read("me/tracks", params={"limit": 1})
+        playlist_page = spotify.read("me/playlists", params={"limit": 1})
+        normalized = []
+        for item in items:
+            container = item.get("items") or item.get("tracks") or {}
+            normalized.append(
+                {
+                    "id": item["id"],
+                    "name": item["name"],
+                    "image": spotify_image(item.get("images")),
+                    "total": container.get("total")
+                    if isinstance(container, dict)
+                    else None,
+                }
+            )
+        with database.session() as session:
+            set_setting(
+                session, "available_playlists", {"items": normalized, "at": time.time()}
+            )
+            set_setting(session, "liked_total", {"total": liked.get("total")})
+            set_setting(
+                session, "playlist_total", {"total": playlist_page.get("total")}
+            )
+            account = get_setting(session, "account", {})
+            avatar = spotify_image(profile.get("images"))
+            set_setting(
+                session,
+                "account",
+                {
+                    **account,
+                    "id": profile["id"],
+                    "name": profile.get("display_name") or profile["id"],
+                    "image": avatar,
+                    "updated_at": datetime.now(ZoneInfo("America/Sao_Paulo")).strftime(
+                        "%d/%m/%Y %H:%M"
+                    ),
+                    "product": profile.get("product"),
+                },
+            )
+
+    @app.post("/account/refresh")
+    @local_edit
+    def refresh_account():
+        service.require_idle()
+        refresh_library_data()
+        return redirect("/", "Perfil, curtidas e playlists atualizados do Spotify.")
+
+    @app.post("/settings/refresh-playlists")
+    @local_edit
+    def refresh_playlists():
+        service.require_idle()
+        refresh_library_data()
+        return redirect("/library", "Playlists e curtidas atualizadas.")
+
+    @app.post("/settings/sources")
+    @local_edit
+    async def save_sources(request: Request):
+        service.require_idle()
+        form = await request.form()
+        with database.session() as session:
+            allowed = {
+                item["id"]
+                for item in get_setting(session, "available_playlists", {"items": []})[
+                    "items"
+                ]
+            }
+            selected = form.getlist("playlists")
+            if not set(selected) <= allowed:
+                raise ValueError("Atualize a lista de origens antes de salvar.")
+            if form.get("liked") != "1" and not selected:
+                raise ValueError("Selecione pelo menos uma origem.")
+            set_setting(
+                session,
+                "sources",
+                {"liked": form.get("liked") == "1", "playlists": selected},
+            )
+        return redirect("/settings", "Origens salvas para a próxima importação.")
+
+    @app.get("/auth/start")
+    @local_edit
+    def auth_start(request: Request):
+        service.require_idle()
+        callback = urlparse(settings.redirect_uri)
+        if not valid_callback(settings.redirect_uri):
+            raise ValueError(
+                "Configure uma URI de retorno HTTP local, por exemplo http://127.0.0.1:8000/auth/callback."
+            )
+        if request.headers.get("host") != callback.netloc:
+            return RedirectResponse(
+                f"{callback.scheme}://{callback.netloc}/auth/start", status_code=303
+            )
+        verifier, url = spotify.authorization()
+        state = secrets.token_urlsafe(32)
+        with database.session() as session:
+            set_setting(
+                session,
+                "oauth:" + request.state.session_id,
+                {"state": state, "verifier": verifier, "at": time.time()},
+            )
+        return RedirectResponse(
+            url + "&" + urlencode({"state": state}), status_code=303
+        )
+
+    @app.get(callback_path)
+    @local_edit
+    def auth_callback(request: Request, code: str = "", state: str = ""):
+        service.require_idle()
+        key = "oauth:" + request.state.session_id
+        with database.session() as session:
+            flow = get_setting(session, key)
+            if (
+                not flow
+                or not hmac.compare_digest(flow["state"], state)
+                or time.time() - flow["at"] > 600
+            ):
+                raise ValueError(
+                    "Autorização expirada ou inválida. Inicie a conexão novamente."
+                )
+            session.delete(session.get(Setting, key))
+        if not code:
+            raise ValueError("O Spotify não autorizou a conexão.")
+        previous = spotify.tokens.read()
+        try:
+            spotify.exchange(code, flow["verifier"])
+            me = spotify.read("me")
+            with database.session() as session:
+                account = get_setting(session, "account")
+                if account and account["id"] != me["id"]:
+                    raise ValueError(
+                        "Este catálogo pertence a outra conta. Use o fluxo de desconexão antes de trocar de conta."
+                    )
+                set_setting(
+                    session,
+                    "account",
+                    {"id": me["id"], "name": me.get("display_name", "Conta pessoal")},
+                )
+        except Exception:
+            if previous:
+                spotify.tokens.write(previous)
+            else:
+                spotify.tokens.clear()
+            raise
+        return redirect(
+            "/library",
+            "Conta conectada. Escolha as curtidas ou playlists para analisar.",
+        )
+
+    @app.post("/settings/backup")
+    @local_edit
+    def backup():
+        service.require_idle()
+        database.backup()
+        return redirect("/settings", "Backup local criado.")
+
+    @app.get("/backups/{name}")
+    def download_backup(name: str):
+        if (
+            Path(name).name != name
+            or not name.startswith("catalog-")
+            or not name.endswith(".sqlite3")
+        ):
+            raise ValueError("Backup inválido.")
+        path = settings.data_dir / "backups" / name
+        if not path.is_file():
+            raise ValueError("Backup não encontrado.")
+        return FileResponse(path, filename=name, media_type="application/octet-stream")
+
+    @app.post("/settings/restore")
+    @local_edit
+    async def restore(request: Request):
+        service.require_idle()
+        form = await request.form()
+        if form.get("confirm") != "RESTAURAR":
+            raise ValueError("Digite RESTAURAR para confirmar.")
+        database.restore(form.get("name", ""))
+        return redirect(
+            "/settings",
+            "Catálogo restaurado. Prepare uma nova prévia antes de sincronizar.",
+        )
+
+    @app.post("/settings/disconnect")
+    @local_edit
+    async def disconnect(request: Request):
+        service.require_idle()
+        form = await request.form()
+        if form.get("confirm") != "DESCONECTAR":
+            raise ValueError(
+                "Digite DESCONECTAR para confirmar a exclusão dos dados desta conexão."
+            )
+        with database.session() as session:
+            for model in (Evidence, Origin, Preview, Proposal, Job, Track):
+                session.execute(delete(model))
+            for playlist in session.scalars(select(Playlist)):
+                playlist.spotify_id, playlist.state = None, "pending"
+            for item in session.scalars(select(Setting)):
+                if item.key not in {"schema_version", "revision", "instance"}:
+                    session.delete(item)
+            bump(session)
+        spotify.tokens.clear()
+        for path in (settings.data_dir / "backups").glob("*.sqlite3"):
+            path.unlink()
+        return redirect(
+            "/settings",
+            "Conta desconectada e dados da conexão removidos. Seus perfis e regras ficam disponíveis.",
+        )
+
+    return app

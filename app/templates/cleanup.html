@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block title %}Curtidas{% endblock %}{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Seu catálogo permanece com você</p>
+    <h1>Organizar curtidas</h1>
+    <p class="lead">Conserve as 50 curtidas mais recentes e preserve o repertório no catálogo.</p>
+  </div>
+</div>
+<section class="panel narrow">
+  <h2>Condições para retirar uma curtida</h2>
+  <ul class="checklist">
+    <li>A faixa está salva no catálogo.</li>
+    <li>A classificação foi aceita automaticamente ou confirmada por você.</li>
+    <li>A faixa está presente em uma playlist gerenciada, conferida ao vivo.</li>
+    <li>A faixa está fora das 50 curtidas mais recentes.</li>
+  </ul>
+  <p>As músicas com impedimentos continuarão curtidas. Você verá as quantidades e as candidatas antes de confirmar qualquer retirada.</p>
+  <form method="post" action="/preview/cleanup">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button data-idle {% if busy or not connected %}disabled{% endif %}>Preparar prévia da limpeza</button>
+  </form>
+</section>
+{% endblock %}
