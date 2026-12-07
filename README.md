@@ -1,45 +1,111 @@
-# Vértice Music
+# SpotGenreFi
 
-Classificador pessoal de músicas e gerador de playlists inteligentes para Spotify. O projeto separa **sugestão automática**, **decisão do usuário** e **alterações na conta Spotify**. O [mapa visual de execução](docs/roadmap.html) está neste repositório.
+Catálogo pessoal do Spotify com classificação por faixa e playlists inteligentes. A interface segue a identidade visual da Vértice, com Inter nos títulos, fonte de sistema nos textos e verde em detalhes.
 
-## Começar
+## Iniciar com Docker
 
-Requisitos: Docker Desktop (Windows/macOS) ou Docker Engine + Compose (Linux) e uma conta Spotify Premium para a integração atual.
+Pré-requisitos: Docker com Compose e permissão para executar o Docker no seu computador.
 
-1. Crie um aplicativo **Web API** no [Spotify Developer Dashboard](https://developer.spotify.com/dashboard). Cadastre exatamente `http://127.0.0.1:8000/auth/callback` como Redirect URI. O fluxo usa Authorization Code com PKCE; `localhost` não é aceito pelo Spotify. [Documentação](https://developer.spotify.com/documentation/web-api/concepts/redirect_uri).
-2. Copie `.env.example` para `.env` e preencha `SPOTIFY_CLIENT_ID` e `MUSICBRAINZ_CONTACT` com um endereço de contato seu. O script de início também cria `.env` se ele não existir.
-3. Inicie o app:
+1. Copie `.env.example` para `.env` se você ainda não tiver um arquivo de configuração.
+2. Cadastre uma aplicação pessoal no [Spotify for Developers](https://developer.spotify.com/dashboard). O responsável pela integração precisa de Premium.
+3. Preencha `SPOTIFY_CLIENT_ID` e `SPOTIFY_REDIRECT_URI` no `.env`, utilizando a URI já cadastrada no Spotify. Para um aplicativo novo, o padrão é `http://127.0.0.1:8000/auth/callback`.
+4. Preencha `MUSICBRAINZ_CONTACT` com um contato válido. Obtenha uma chave do [Last.fm](https://www.last.fm/api/account/create) e preencha `LASTFM_API_KEY`.
+5. Execute `./run` no Linux ou `./run.ps1` no PowerShell.
+6. Abra [SpotGenreFi local](http://127.0.0.1:8000), conecte sua conta nas configurações e selecione as origens.
 
-   | Plataforma | Iniciar | Parar |
-   | --- | --- | --- |
-   | Windows PowerShell | `.\run.ps1` | `.\stop.ps1` |
-   | Linux/macOS | `./run` | `./stop` |
+O comando `./run` inicia o Docker em segundo plano e libera o terminal. `./stop` ou `./stop.ps1` encerra a aplicação. Os volumes do Docker conservam o catálogo e os backups entre sessões. A remoção dos volumes apaga esses dados.
 
-4. Abra <http://127.0.0.1:8000>. Conecte Spotify, cadastre sua taxonomia e sincronize a biblioteca. A interface continua acessível sem credenciais, mas não importa músicas até a conexão.
+## Iniciar com Python local
 
-No PowerShell que bloqueia scripts locais, use `powershell -ExecutionPolicy Bypass -File .\run.ps1`. Para ver logs: `docker compose logs -f web`. Testes: `docker compose run --rm web pytest -q`.
+Com Python 3.13 ou 3.14 instalado, execute `./run --local` no Linux ou `./run.ps1 -Local` no PowerShell. O comando prepara o ambiente `.venv`, garante as dependências e inicia a aplicação em segundo plano com seu `.env`. Para encerrar, use `./stop --local` ou `./stop.ps1 -Local`. Os logs ficam em `.runtime/server.log`. Uma segunda execução reutiliza a instância que já está rodando.
 
-### Demonstração sem conta Spotify
+Na configuração atual, abra [SpotGenreFi local](http://127.0.0.1:5173). O comando usa `SPOTGENREFI_PORT` e confere sua correspondência com a porta da callback.
 
-Use um volume separado com músicas fictícias: `docker compose -f compose.demo.yaml run --rm web python -m app.demo`, depois `docker compose -f compose.demo.yaml up --build -d` e abra <http://127.0.0.1:8001>. O modo de demonstração desativa conexão, importação e alterações na conta Spotify. Para parar: `docker compose -f compose.demo.yaml down`.
+Clique em **Conectar Spotify**, disponível no topo da interface e na página inicial. Após autorizar sua conta, abra **Biblioteca**, selecione as origens e use **Importar e analisar selecionadas**. O catálogo inicia vazio e recebe apenas dados importados da conta conectada.
 
-## Fluxo de trabalho
+O caminho de retorno é criado a partir de `SPOTIFY_REDIRECT_URI`. Por exemplo, para uma URI já cadastrada como `http://127.0.0.1:5173/api/auth/callback`, use esse valor e `SPOTGENREFI_PORT=5173`, acessando a aplicação em `http://127.0.0.1:5173`. O caminho escolhido precisa estar livre das demais páginas da aplicação. As credenciais são guardadas somente no volume local, com permissões restritas.
 
-1. **Importar:** curtidas e playlists próprias ou colaborativas; as classificações existentes são preservadas. Playlists apenas seguidas não entram no catálogo inicial porque o endpoint de itens retorna `403` fora das playlists próprias ou colaborativas. [Spotify Web API](https://developer.spotify.com/documentation/web-api/reference/get-playlists-items).
-2. **Definir gêneros:** cadastre principais e subgêneros. Em híbridos, escolha as duas origens e a dominante. Crie um rascunho de playlist para cada gênero que deseja publicar.
-3. **Enriquecer e revisar:** o MusicBrainz procura gravação, gêneros externos, data e idioma da obra. A região sugerida a partir do idioma é uma heurística, não uma afirmação de nacionalidade. Revise português de Portugal, espanhol da Espanha, músicas mistas e instrumentais.
-4. **Treinar:** confirme exemplos de pelo menos dois gêneros; o modelo local produz sugestões. A aceitação automática só é habilitada para um gênero quando a validação separada atingir a precisão exigida no código. Verifique as métricas e revise erros.
-5. **Simular:** crie regras com grupos E/OU. As prévias ordenam por lançamento da gravação (correção manual → MusicBrainz → álbum Spotify), mais recente primeiro.
-6. **Publicar em etapas:** após o catálogo ficar completo e cada gênero atribuído estar coberto por uma playlist, gere playlists privadas e confira no Spotify. Reduza as curtidas a 50 apenas depois de verificar que todas estão nessas playlists; o app cria um backup das URIs. Essa redução faz nova importação, então regenere as playlists privadas antes de torná-las públicas.
+Em **Configurações**, a seção **Preparação para a primeira sessão** indica os requisitos de importação e as fontes opcionais ainda sem configuração. Essa conferência é local; a autorização salva e a disponibilidade dos serviços são verificadas nas consultas.
 
-O app liga o servidor apenas a `127.0.0.1`. Tokens e o banco ficam em `data/`, fora do Git. Não publique `data/` nem `.env`. Para demonstrar o projeto no portfólio, use dados fictícios ou anonimizados.
+## Como usar uma sessão
 
-## Limites conhecidos
+1. Em **Biblioteca**, confira as playlists próprias ou colaborativas e as músicas curtidas. A lista é consultada na primeira abertura após conectar; use **Atualizar playlists e curtidas** quando quiser atualizar as origens.
+2. Selecione uma, várias ou todas as origens. **Selecionar tudo** inclui curtidas; **Selecionar todas as playlists** conserva a seleção das curtidas.
+3. Clique no nome de uma playlist para ver as músicas em um pop-up paginado. Clique numa faixa para abrir as abas **Classificação** e **Detalhes**, com botão **Ouvir no Spotify**.
+4. Use **Importar e analisar selecionadas**. Em **Análise**, acompanhe cada faixa e fonte em paralelo. **Parar sessão** interrompe o agendamento e aguarda as consultas já enviadas; **Parar esta fonte** pausa apenas o provedor escolhido.
+5. Expanda **Detalhes das consultas** para ver os últimos 200 eventos: destino sem parâmetros, faixa, resposta HTTP, esperas, novas tentativas e falhas. Chaves, tokens e letras ficam fora do log. O tempo de cada consulta em andamento aparece na tabela.
+6. Em **Músicas**, revise dúvidas ou selecione a página e todas as músicas do filtro atual, inclusive além da página visível. **Analisar selecionadas** aplica esse recorte. Confirmações manuais ficam preservadas.
+7. **Retomar última seleção**, em **Análise**, reutiliza evidências válidas e tenta consultas pendentes. Para consultar todo o catálogo, use **Analisar todas as músicas do catálogo**. O campo de nova consulta permite ignorar o cache quando necessário.
+8. Em **Playlists**, combine categorias, anos e idiomas e confirme a prévia antes de gravar no Spotify. **Limpar curtidas** é uma operação separada, com prévia e proteção das 50 mais recentes.
 
-- A Web API não disponibiliza letras completas neste fluxo. O idioma é buscado na obra do MusicBrainz quando possível; ausências exigem revisão. O serviço pede User-Agent identificável e, em média, no máximo uma chamada por segundo. [MusicBrainz API](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting).
-- Arquivos locais do Spotify aparecem no inventário, mas são excluídos da publicação por padrão, pois a Web API não pode adicioná-los a playlists. [Spotify Playlists](https://developer.spotify.com/documentation/web-api/concepts/playlists).
-- O backup de curtidas registra URIs e datas anteriores. Recurtir depois pode alterar a data de inclusão no Spotify; por isso a remoção exige verificação prévia.
-- O modelo aprende apenas com classificações confirmadas por você. Ele usa metadados e nomes de playlists localmente, com base na autorização específica informada para este projeto. O acordo não está armazenado neste repositório.
-- Uso inicial pessoal e não comercial. Uma oferta pública do aplicativo exigiria rever permissões, condições das fontes de dados, privacidade e infraestrutura.
+As origens não selecionadas ficam preservadas no catálogo. Falhas e paradas conservam os resultados já salvos. A visão geral apresenta o perfil da conta, os totais de curtidas e playlists, o catálogo, as pendências e o resumo da sessão; distribuições e métricas de revisão ficam em **Estatísticas**.
 
-Veja [especificação](docs/spec.md) e [arquitetura](docs/architecture.md).
+As fontes têm filas independentes: MusicBrainz com uma consulta por vez e intervalo mínimo de 1,1 segundo; Last.fm e LRCLIB com até quatro consultas simultâneas por padrão. `LASTFM_WORKERS` e `LRCLIB_WORKERS` aceitam de 1 a 8. Os intervalos locais, `Retry-After` e a pausa por limite continuam valendo ao aumentar os workers. As consultas passam pelo cliente real; a velocidade depende das respostas e limites dos provedores. Veja as regras oficiais de [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting) e [Last.fm](https://www.last.fm/api/tos).
+
+Para conferir os resultados em uma planilha, use **Exportar seleção em CSV** no catálogo. O relatório inclui todas as páginas da seleção atual, respeitando a busca e os filtros de gênero, classificação e idioma. Ele apresenta gênero principal, subgênero, sugestões, motivo, data e necessidade de revisão. O pai dominante determina o gênero principal dos subgêneros. A exportação utiliza somente o catálogo local e pode ser feita durante uma análise. O arquivo usa UTF-8 e separador ponto e vírgula; valores que uma planilha poderia interpretar como fórmulas recebem um apóstrofo inicial para permanecerem como texto.
+
+## Como funciona a classificação
+
+O perfil inicial contém 22 gêneros principais e 15 subgêneros. Os rótulos pertencem à gravação específica. Um subgênero herda apenas seu pai dominante para participação nas playlists.
+
+O motor compara informações específicas da faixa com os idiomas, termos equivalentes e relações configuradas em **Gêneros**. A descrição editorial serve como referência de revisão. As regras executáveis são os campos explícitos do perfil.
+
+Uma fonte específica pode sustentar a aceitação automática. Identidade incerta, estilos concorrentes e idioma insuficientemente identificado produzem sugestões para revisão. A cobertura real depende das informações encontradas nas fontes.
+
+O detector de idiomas trabalha localmente sobre a letra consultada no LRCLIB. Ele identifica português de forma geral. A confirmação da variante brasileira poderá ser solicitada. O catálogo permite definir o idioma em várias faixas selecionadas e reavaliar as evidências salvas. As classificações já confirmadas ficam preservadas.
+
+As letras ficam na memória da consulta. O banco conserva o idioma, contagens por idioma e a referência do registro, além de tags, datas e evidências dos demais provedores. Os resultados por fonte e por faixa são atualizados em novas consultas; o cache de análise é reutilizado por até 30 dias. Os limites de serviço e `Retry-After` são respeitados.
+
+As correções podem produzir sugestões de termos equivalentes quando duas ou mais faixas confirmadas sustentarem o mesmo vínculo. A tela de impacto permite conferir as faixas afetadas antes de aprovar o critério. A referência editorial da Novabrasil pode ser registrada por URL na revisão de uma faixa.
+
+As referências fornecidas durante o planejamento ficam em `app/taxonomy.py`. As duas faixas identificadas por URI preservam a confirmação explícita do usuário. As referências textuais por título e artista geram uma sugestão para confirmar a gravação encontrada no catálogo.
+
+O sistema apresenta o total classificado e o resultado entre as músicas automáticas revisadas. Esses números permitem acompanhar sua experiência com o catálogo.
+
+## Painéis e animações
+
+A página **Estatísticas** reúne cobertura de catalogação, gêneros principais mais presentes, distribuição de idiomas, resultado das revisões e últimas faixas classificadas. Os indicadores acompanham o progresso da sessão. O ranking conta cada gravação apenas no gênero principal dominante; o percentual de confirmações considera somente a amostra revisada.
+
+É possível buscar gêneros e subgêneros sem acentos e filtrar as categorias que já possuem músicas. A **Biblioteca** mostra as capas retornadas pelo Spotify e o cartão de coração das músicas curtidas. As playlists inteligentes têm capas vetoriais geradas localmente, busca por nome e filtros de regras ativas, pendentes e pausadas.
+
+Ondas pontilhadas, entradas suaves e contadores animados tomam como referência visual o [Sortify](https://www.sortify.fr/pt), conservando a marca, as fontes e as cores Vértice. O botão **Pausar animações** conserva sua preferência neste navegador. A preferência do sistema por movimento reduzido é respeitada. As animações decorativas param quando a aba fica oculta; os indicadores continuam disponíveis sem animações.
+
+## Spotify e dados pessoais
+
+- As gravações no Spotify ficam atrás da confirmação de uma prévia, protegida contra alterações do catálogo ou das playlists desde a preparação.
+- O aplicativo cria playlists com `public=false`. Essa configuração mantém a seleção fora do perfil público. O controle de acesso é ajustado no cliente Spotify.
+- Playlists gerenciadas retornam às regras e à ordem configuradas em cada sincronização. Mudanças permanentes devem ser feitas nos critérios do painel.
+- Datas de curtidas são consultadas ao vivo na limpeza. Uma futura curtida de uma música retirada receberá uma nova data no Spotify.
+- Backups contêm dados pessoais do catálogo. Você pode baixá-los e restaurá-los nas configurações. São conservadas as dez cópias mais recentes.
+- O fluxo **Desconectar e apagar dados** exclui credenciais, catálogo da conta, evidências e backups locais, conservando perfis e regras. Ele pede uma confirmação digitada.
+- O aplicativo envia título, artista, álbum, duração e identificadores necessários aos serviços de enriquecimento. O motor musical utiliza regras locais explicáveis. Metadados Spotify ficam fora de entradas de modelos de IA.
+
+Fontes e referências oficiais: [Spotify Developer Policy](https://developer.spotify.com/policy), [Playlists](https://developer.spotify.com/documentation/web-api/concepts/playlists), [MusicBrainz](https://musicbrainz.org/doc/About/Data_License), [Last.fm](https://www.last.fm/api/tos) e [LRCLIB](https://lrclib.net/docs).
+
+## Desenvolvimento
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m app
+```
+
+```sh
+python -m pytest -q
+node --check app/static/app.js
+node --check app/static/dashboard.mjs
+node --check app/static/workflow.mjs
+node --check app/static/modal.mjs
+node --test tests/presentation.test.mjs
+```
+
+O Python local precisa ser compatível com as dependências. A imagem Docker usa Python 3.13. O servidor utiliza um processo, com uma operação pesada por vez e progresso persistido. As rotas de leitura continuam disponíveis durante o processamento.
+
+Os módulos são organizados por responsabilidade. Comece por [especificação](docs/spec.md), [arquitetura](docs/architecture.md), `app/taxonomy.py` para os perfis iniciais e `app/domain.py` para regras e elegibilidade. As edições feitas pelo painel são preservadas no banco nas próximas inicializações.
+
+## Validação
+
+As verificações locais conferem a inicialização real com catálogo vazio, os perfis de gênero, as páginas, a configuração da callback e a proteção dos formulários. Os filtros JavaScript têm verificações independentes dos serviços. Consultas e gravações no Spotify utilizam o cliente real, após autorização da conta pelo painel.
+
+A conexão e as gravações em uma conta real precisam ser verificadas pelo usuário através dos fluxos de autorização e confirmação do painel. Os direitos sobre o conteúdo dos serviços consultados permanecem sujeitos aos respectivos termos.

@@ -1,32 +1,63 @@
-# Especificação de comportamento (SDD)
+# Especificação de comportamento
 
-## Objetivo e limites
+## Uso e catálogo
 
-Organizar a biblioteca pessoal do Spotify em playlists inteligentes de gêneros subjetivos, mantendo a decisão final do usuário. Entrada: curtidas e playlists próprias ou colaborativas da conta conectada. Saída: playlists geradas, primeiro privadas e depois públicas por ação explícita. Músicas de playlists apenas seguidas ficam fora da primeira versão.
+Aplicação web pessoal em Docker, acessível pelo computador local. Cada sessão é iniciada pelo usuário. O catálogo recebe curtidas e playlists próprias ou colaborativas selecionadas, com paginação completa antes de atualizar as origens numa transação.
 
-## Regras do domínio
+Uma URI representa uma entrada. Suas várias origens ficam associadas. URIs distintas permanecem separadas. A retirada de uma música das origens conserva o catálogo e as decisões.
 
-- Uma URI de faixa representa uma entrada distinta no catálogo. Remixes, gravações ao vivo e outras versões não são fundidos automaticamente. A mesma URI pode ter várias ocorrências de origem.
-- Cada faixa publicável deve ter exatamente um gênero principal, zero ou mais secundários explícitos, zero ou mais subgêneros, versão, idioma e região. `mul` marca idioma misto; `zxx` marca ausência de letra.
-- Um subgênero herda somente seu gênero principal dominante. O outro gênero de origem só recebe a faixa se for escolhido explicitamente como secundário.
-- Regiões são rótulos editoriais configurados pelo usuário; idioma da letra é um dado separado. A primeira sugestão automática usa a relação pt → brasileira, es → latina, en → internacional, mas pode ser corrigida.
-- A data da playlist usa correção manual, depois lançamento externo da gravação, depois lançamento do álbum. Data desconhecida vai ao fim. A faixa mais recente aparece no início.
-- Regras de playlist são árvores de grupos E/OU de até seis níveis, com condições para gênero, subgênero, região, idioma, lançamento, versão, curtida ou artista.
+## Classificação
 
-## Critérios de aceite
+Os 37 perfis aprovados estão definidos em `app/taxonomy.py`. São 22 gêneros principais e 15 subgêneros. Os perfis ficam editáveis e versionados no banco. A classificação é atribuída à gravação específica; cada faixa recebe um caminho de gênero principal e subgênero opcional.
 
-1. Importação interrompida antes da gravação não altera o snapshot anterior nem apaga classificações confirmadas.
-2. Reimportar a mesma biblioteca não duplica a faixa; suas ocorrências em playlists continuam identificáveis.
-3. A página de uma faixa mostra evidência externa, classificação sugerida e decisão confirmada separadamente.
-4. Classificador treina apenas com decisões confirmadas; métricas de validação aparecem antes de qualquer aceitação automática por classe.
-5. A geração privada é bloqueada enquanto houver faixa publicável pendente ou sem cobertura para algum gênero atribuído (principal, secundário ou subgênero). Atualizar regra ou catálogo invalida a sincronização anterior.
-6. Tornar playlists públicas exige que todas tenham sido geradas e sincronizadas como privadas após a última mudança.
-7. A remoção de curtidas refaz a leitura ao vivo, retém as 50 mais recentes por `added_at`, verifica a presença de todas as curtidas nas playlists privadas e grava backup antes do primeiro `DELETE`.
-8. Após a remoção, a importação inclui as playlists geradas como origem. Faixas antes apenas curtidas continuam no catálogo. A publicação pública requer nova sincronização privada para refletir regras que dependam de “curtida”.
+Subgêneros têm pais principais e um dominante. Funkrap tem Funk nacional e Rap nacional como pais, com Funk nacional dominante. Eletrofunk tem Funk nacional e Eletrônica nacional como pais, com Funk nacional dominante. Rock nacional herda MPB. Xote herda Forró. Piseiro/Pisadinha é principal independente. Eletronejo e Funknejo herdam Sertanejo.
 
-## Próximas tarefas de produto
+As condições executáveis de cada perfil são os idiomas, termos equivalentes específicos da faixa e a hierarquia. A ficha editorial acompanha a revisão. A aceitação automática exige correspondência confiável da gravação, evidência específica e resultado único. Um serviço pode sustentar a aceitação. Divergências e informações insuficientes ficam em revisão.
 
-- Substituir a taxonomia fictícia por sua lista real e validar casos de fronteira.
-- Medir acerto por gênero com exemplos reais; ajustar fontes e limiares somente a partir desses erros.
-- Testar o fluxo completo em sua conta Premium com um pequeno conjunto antes de catalogar a biblioteca inteira.
-- Adicionar uma fonte licenciada de letra ou áudio somente se a cobertura gratuita de idioma for insuficiente e houver permissão aplicável.
+O idioma predominante é obtido da letra externa, com análise local e maioria das palavras identificadas. Equilíbrio entre idiomas e variante regional portuguesa incerta ficam em revisão. O usuário pode confirmar idiomas em lote nas faixas ainda sem confirmação. Instrumental exige ausência de letra confirmada.
+
+Prioridades aprovadas são Soundtrack, eletrônica instrumental e demais instrumentais. Soundtrack é identificado pelo álbum e aceita qualquer idioma em trilhas de filmes, séries e jogos. Eletrônica instrumental recebe Eletrônica internacional e pode receber Dubstep, Trance ou Dance internacional. Outras gravações sem letra recebem Instrumental.
+
+Faixas em espanhol recebem Latina. As demais exigências de idioma e estilo estão nos perfis. MPB e Pop nacional têm referências editoriais próprias e permanecem separados. Geração e trajetória são apoio contextual. Pagode baiano fica em revisão. Modão acompanha o repertório clássico, inclusive regravações recentes, com referências e exceções sem ano rígido.
+
+Decisões confirmadas ficam preservadas. Uma correção individual altera a faixa. Padrões encontrados nas correções podem gerar propostas de termos equivalentes, sujeitas à conferência do impacto e aprovação.
+
+## Playlists
+
+O editor visual aceita grupos todas/qualquer e condições de gênero, subgênero, intervalo inclusivo de anos e idioma. Categorias herdadas consideram somente o pai dominante. Uma faixa aparece uma vez por playlist.
+
+O usuário escolhe quais categorias e regras viram playlists. A geração inclui faixas com classificação aceita, conservando pendências para revisão. As faixas são ordenadas pela data da gravação, da mais recente para a mais antiga. A correção manual tem prioridade, seguida da data externa da gravação e da data provisória do álbum. Datas desconhecidas ficam no fim.
+
+A sincronização exige prévia e confirmação. Mudanças no catálogo, regras ou estado remoto invalidam a prévia. As gravações são verificadas após a execução. Uma resposta incerta produz operação interrompida, que pode ser retomada por nova prévia. O identificador da aplicação na descrição permite reencontrar uma playlist criada numa resposta incerta.
+
+As playlists são criadas fora do perfil público. O acesso privado é ajustado no cliente Spotify. Edições diretas de conteúdo e ordem nas playlists gerenciadas são recompostas conforme as regras na sincronização seguinte.
+
+## Curtidas e manutenção
+
+A limpeza é solicitada pelo painel, com prévia. As 50 curtidas mais recentes por `added_at` ficam protegidas. Para retirar uma curtida antiga, a faixa deve ter classificação válida e presença verificada numa playlist gerenciada. O estado é consultado novamente antes da execução e a proteção é refeita antes de cada lote. Os dados do catálogo ficam preservados.
+
+O progresso é salvo por faixa e etapa. Falhas de fonte permitem continuar o restante. Limites de serviço pausam as consultas afetadas. A retomada reutiliza as evidências válidas e refaz consultas com falha. Backups são criados antes de operações em lote, com restauração pelo painel e retenção de dez cópias. Categorias com vínculos são arquivadas.
+
+O painel apresenta contagens únicas do catálogo, distribuição por categoria e pai dominante, novas classificações na sessão, pendências, falhas e resultado das decisões automáticas conferidas pelo usuário.
+
+As configurações apresentam uma conferência local dos requisitos de importação, distinguindo fontes opcionais. O retorno OAuth utiliza a rota local definida em `SPOTIFY_REDIRECT_URI`, com formato válido e sem conflito com as demais páginas da aplicação. A porta publicada deve corresponder à URI já cadastrada no Spotify. A conferência de preenchimento não certifica a disponibilidade de serviços nem a validade remota das credenciais.
+
+O catálogo permite exportar para CSV toda a seleção filtrada, além da página visível. O relatório conserva a identidade por URI, distingue gênero principal e subgênero segundo o pai dominante, indica sugestões, justificativas, datas e necessidade de revisão. A exportação é uma leitura local, sem consultas ou gravações no Spotify, e protege textos contra interpretação como fórmulas em planilhas.
+
+## Painéis visuais
+
+A página Estatísticas apresenta cobertura de classificação, ranking de até seis gêneros principais, distribuição de todos os idiomas e cinco classificações aceitas mais recentes. O ranking e as novas classificações da sessão não duplicam faixas que pertencem a um subgênero. Categorias arquivadas e decisões automáticas desatualizadas ficam fora das classificações aceitas. A concordância nas revisões usa apenas as decisões efetivamente conferidas; sem revisão, o percentual permanece ausente.
+
+Gêneros podem ser buscados por nome ou subgênero e filtrados pela presença de músicas. As playlists têm busca por nome e filtros de ativas, pendentes e pausadas. As buscas ignoram diferenças de acentos e maiúsculas. Pendentes incluem regras ativas que ainda não estão sincronizadas.
+
+O movimento decorativo é independente do progresso real. O equalizador de sessão só se anima enquanto há um trabalho em andamento. A interface permite pausar as animações, respeita movimento reduzido e pausa decoração quando a aba está oculta. As preferências de apresentação ficam no navegador.
+
+## Fluxo por origem e acompanhamento
+
+A visão geral apresenta o perfil da conta, totais reais de curtidas e playlists, quantidade no catálogo, pendências, cobertura de classificação e resumo da sessão. Metadados ainda não consultados aparecem sem valor, até a atualização da conta. Biblioteca mostra curtidas e playlists com capas reais, cartão de coração para curtidas e quantidades remotas e locais. As listas de músicas e fichas de faixa abrem em pop-ups; as fichas têm abas e link para ouvir no Spotify. Inspecionar uma lista não importa suas músicas. As listas usam páginas de até 50 entradas.
+
+A importação e análise podem abranger uma, várias ou todas as origens. Selecionar playlists não inclui obrigatoriamente as curtidas. A importação substitui somente os vínculos das origens consultadas e conserva os demais. No catálogo é possível selecionar a página ou todas as músicas do filtro atual para análise ou confirmação de idioma, preservando as decisões confirmadas.
+
+Consultas independentes usam filas por fonte, janela limitada de faixas e controle de frequência por requisição, inclusive nas tentativas. MusicBrainz mantém uma requisição a cada 1,1 segundo e um worker; Last.fm e LRCLIB têm workers configuráveis e intervalos locais. Limites pausam a fonte afetada. O usuário pode parar a sessão ou uma fonte individual; respostas já em andamento são aguardadas e resultados concluídos ficam salvos. Uma importação parada antes da transação não substitui os vínculos antigos.
+
+A página Análise mostra faixa, artista, fonte, estado e duração das consultas em andamento. O painel expansível conserva os últimos 200 eventos com destino sem parâmetros, resposta HTTP, espera, tentativa e erro. Não conserva letras, chaves nem tokens. O processo da aplicação pode rodar em segundo plano, com log local próprio, separado desse acompanhamento de consulta.
