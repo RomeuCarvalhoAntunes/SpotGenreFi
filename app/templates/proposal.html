@@ -1,59 +1,94 @@
 {% extends "base.html" %}{% block title %}Impacto do critério{% endblock %}{% block content %}
 <a href="/genres" class="back-link">Voltar aos gêneros</a>
 <div class="page-heading">
-  <div>
-    <p class="eyebrow">Confira o efeito antes de aprovar</p>
-    <h1>Ajuste de critério</h1>
-    <p class="lead">Adicionar “{{ proposal.alias }}” aos termos de {{ genre_map[proposal.genre_id].name }}.</p>
-  </div>
+    <div>
+        <p class="eyebrow">Confira o efeito antes de aprovar</p>
+        <h1>Ajuste de critério</h1>
+        <p class="lead">Adicionar “{{ proposal.alias }}” aos termos de {{ genre_map[proposal.genre_id].name }}.</p>
+    </div>
 </div>
 <section class="panel">
-  <h2>Suas referências</h2>
-  <p>Estas decisões confirmadas sustentam a sugestão.</p>
-  {% for track in examples if track %}
-    <p>
-      <a href="/track/{{ track.uri|urlquote }}">{{ track.title }}</a> · {{ track.artist_names }}
-    </p>
-  {% endfor %}
+    <h2>Suas referências</h2>
+    <p>Estas decisões confirmadas sustentam a sugestão.</p>
+    {% for track in examples if track %}
+        <p>
+            <a href="/track/{{ track.uri|urlquote }}">{{ track.title }}</a> · {{ track.artist_names }}
+        </p>
+    {% endfor %}
 </section>
 <section class="panel section">
-  <h2>Faixas que usam essa evidência</h2>
-  <p>{{ changes|length }} faixas automáticas ou pendentes serão reavaliadas. Abaixo está o resultado previsto com as evidências salvas.</p>
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Faixa</th>
-          <th>Classificação atual</th>
-          <th>Resultado previsto</th>
-          <th>Estado previsto</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for item in changes %}
-          <tr>
-            <td>
-              <a href="/track/{{ item.uri|urlquote }}">{{ item.title }}</a>
-            </td>
-            <td>{{ genre_map[item.before].name if item.before in genre_map else 'Pendente' }}</td>
-            <td>{{ genre_map[item.after].name if item.after in genre_map else 'Revisão' }}</td>
-            <td>{{ statuses[item.state] }}</td>
-          </tr>
-        {% else %}
-          <tr>
-            <td colspan="4">As evidências atuais sustentam apenas as referências já confirmadas.</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+    <h2>Validação antes da aprovação</h2>
+    {% if trial %}
+        <p>Amostra {{ trial.sample_id }} · 20 faixas separadas das referências · {{ 'avaliação atual' if trial_valid else 'avaliação desatualizada' }}.</p>
+        <p>Os rótulos e idiomas revisados não entram na predição. As abstenções permanecem no denominador da cobertura; a taxa de acerto entre automáticas usa somente as decisões automáticas.</p>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Medida</th>
+                        <th>Critérios atuais</th>
+                        <th>Com este critério</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for key,label in [('automatic','Cobertura automática'),('abstentions','Abstenções'),('errors','Erros conhecidos entre automáticas'),('primary_correct','Gênero principal correto entre automáticas'),('language_correct','Idioma correto entre automáticas'),('full_correct','Gênero completo e idioma corretos entre automáticas')] %}
+                        <tr><td>{{ label }}</td>{% for result in [trial.baseline,trial.candidate] %}<td>{{ result[key] }}/{{ result.total if key in ['automatic','abstentions'] else result.automatic }}</td>{% endfor %}</tr>{% endfor %}
+                    <tr>
+                        <td>Subgênero correto (inclui abstenções)</td>
+                        <td>{{ trial.baseline.subgenre_correct }}/{{ trial.baseline.subgenre_total }}</td>
+                        <td>{{ trial.candidate.subgenre_correct }}/{{ trial.candidate.subgenre_total }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <p>Referências positivas: {{ trial.candidate.support.positives|length }} · créditos principais distintos: {{ trial.candidate.support.distinct_artists }} · conflitos: {{ trial.candidate.support.conflicts|length }}.</p>
+        <p>{{ 'Elegível para sua aprovação: houve automação e nenhum erro conhecido.' if trial_valid and trial.eligible else 'Aprovação indisponível: exige avaliação atual, suporte nas referências e pelo menos um resultado automático sem erros na validação.' }} Estes resultados descrevem somente esta amostra, não garantem precisão no restante da biblioteca.</p>
+        <details><summary>Comparação das 20 gravações</summary><div class="table-wrap"><table><thead><tr><th>Faixa / sua referência</th><th>Atual</th><th>Candidato</th></tr></thead><tbody>{% for row in trial.details %}<tr><td>{{ row.after.title }}<small>{{ genre_map[row.after.expected].name if row.after.expected in genre_map else row.after.expected }} · {{ languages.get(row.after.expected_language,row.after.expected_language) }}</small></td>{% for value in [row.before,row.after] %}<td>{{ genre_map[value.predicted].name if value.predicted in genre_map else 'Abstenção' }} · {{ languages.get(value.language,value.language) }}<small>{{ value.reason }}</small></td>{% endfor %}</tr>{% endfor %}</tbody></table></div></details>
+    {% else %}<p>Este critério ainda não foi comparado com uma amostra revisada. A aprovação ficará disponível somente após uma avaliação com automação e sem erros conhecidos.</p>{% endif %}
+    <a class="button secondary"
+       href="/calibration{{ '/' ~ trial.sample_id if trial else '' }}">{{ 'Voltar à amostra e avaliar novamente' if trial else 'Preparar calibração' }}</a>
+</section>
+<section class="panel section">
+    <h2>Faixas que usam essa evidência</h2>
+    <p>{{ changes|length }} faixas automáticas ou pendentes serão reavaliadas. Abaixo está o resultado previsto com as evidências salvas.</p>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Faixa</th>
+                    <th>Classificação atual</th>
+                    <th>Resultado previsto</th>
+                    <th>Estado previsto</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in changes %}
+                    <tr>
+                        <td>
+                            <a href="/track/{{ item.uri|urlquote }}">{{ item.title }}</a>
+                        </td>
+                        <td>{{ genre_map[item.before].name if item.before in genre_map else 'Pendente' }}</td>
+                        <td>{{ genre_map[item.after].name if item.after in genre_map else 'Revisão' }}</td>
+                        <td>{{ statuses[item.state] }}</td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="4">As evidências atuais sustentam apenas as referências já confirmadas.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </section>
 <form class="panel section confirmation"
       method="post"
       action="/proposals/{{ proposal.id }}/approve">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <input type="hidden" name="revision" value="{{ current_revision }}">
-  <p>O ajuste será usado na próxima análise. Suas decisões confirmadas continuarão preservadas.</p>
-  <button data-idle {% if busy %}disabled{% endif %}>Aprovar ajuste de critério</button>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="revision" value="{{ current_revision }}">
+    <input type="hidden" name="trial_id" value="{{ trial.id if trial else '' }}">
+    <p>O ajuste será usado na próxima análise. Suas decisões confirmadas continuarão preservadas.</p>
+    <button data-idle
+            data-blocked="{{ '1' if not trial or not trial_valid or not trial.eligible else '0' }}"
+            {% if busy or not trial or not trial_valid or not trial.eligible %}disabled{% endif %}>Aprovar ajuste de critério</button>
 </form>
 {% endblock %}

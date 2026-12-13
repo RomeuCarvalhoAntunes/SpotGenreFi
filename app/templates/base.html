@@ -24,7 +24,7 @@
       <a href="/" class="product">SpotGenreFi<span>Sua biblioteca, seu repertório.</span>
       </a>
       <nav aria-label="Navegação principal">
-        {% for path, label, symbol in [('/', 'Visão geral', '◫'), ('/library', 'Biblioteca', '▤'), ('/tracks', 'Músicas', '≡'), ('/analysis', 'Análise', '◌'), ('/insights', 'Estatísticas', '◫'), ('/genres', 'Gêneros', '◇'), ('/playlists', 'Playlists', '♫'), ('/cleanup', 'Limpar curtidas', '♡'), ('/settings', 'Configurações', '⚙')] %}
+        {% for path, label, symbol in [('/', 'Visão geral', '◫'), ('/library', 'Biblioteca', '▤'), ('/tracks', 'Músicas', '≡'), ('/analysis', 'Análise', '◌'), ('/calibration', 'Calibração', '◎'), ('/insights', 'Estatísticas', '◫'), ('/genres', 'Gêneros', '◇'), ('/playlists', 'Playlists', '♫'), ('/cleanup', 'Limpar curtidas', '♡'), ('/settings', 'Configurações', '⚙')] %}
           <a href="{{ path }}"
              {% if request.url.path == path or (path != '/' and request.url.path.startswith(path)) %}aria-current="page"{% endif %}>
             <span aria-hidden="true">{{ symbol }}</span>{{ label }}</a>

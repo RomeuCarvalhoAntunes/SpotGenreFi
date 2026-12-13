@@ -28,6 +28,8 @@ from sqlalchemy.exc import IntegrityError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.catalog import CLASSIFICATION_LABELS, catalog_csv, catalog_query
+from app.calibration import Calibration
+from app.routes_calibration import calibration_routes
 from app.routes_review import review_routes
 from app.config import Settings
 from app.db import Database, bump, get_setting, revision, set_setting
@@ -76,6 +78,7 @@ def create_app(settings=None):
     database = Database(settings.data_dir)
     spotify = Spotify(settings)
     service = Service(database, spotify, Enricher(settings))
+    calibration = Calibration(service)
 
     def local_edit(function):
         # A mesma trava protege edições locais, prévias e operações em segundo plano.
@@ -698,22 +701,14 @@ def create_app(settings=None):
         form = await request.form()
         if action not in ("approve", "dismiss"):
             raise ValueError("Ação inválida.")
-        with database.session() as session:
-            proposal = session.get(Proposal, proposal_id)
-            if not proposal or proposal.state != "pending":
-                raise ValueError("Sugestão indisponível.")
-            if action == "approve":
-                if form.get("revision") != str(revision(session)["number"]):
-                    raise ValueError(
-                        "Confira novamente o impacto da sugestão antes de aprovar."
-                    )
-                genre = session.get(Genre, proposal.genre_id)
-                if genre.archived:
-                    raise ValueError("Reative o gênero antes de aprovar a sugestão.")
-                genre.aliases = sorted(set(genre.aliases) | {proposal.alias})
-                genre.version += 1
-                bump(session, taxonomy=True)
-            proposal.state = action
+        if action == "approve":
+            calibration.approve(proposal_id, form.get("revision"), form.get("trial_id"))
+        else:
+            with database.session() as session:
+                proposal = session.get(Proposal, proposal_id)
+                if not proposal or proposal.state != "pending":
+                    raise ValueError("Sugestão indisponível.")
+                proposal.state = "dismiss"
         return redirect("/genres", "Sugestão processada.")
 
     @app.get("/proposals/{proposal_id}")
@@ -722,9 +717,13 @@ def create_app(settings=None):
         proposal, changes, examples, current_revision = service.proposal_impact(
             proposal_id
         )
+        with database.session() as session:
+            trial, trial_valid = calibration.latest(session, proposal_id)
         return render(
             request,
             "proposal.html",
+            trial=trial,
+            trial_valid=trial_valid,
             proposal=proposal,
             changes=changes,
             examples=examples,
@@ -1062,4 +1061,5 @@ def create_app(settings=None):
         )
 
     app.include_router(review_routes(service, render, redirect, local_edit))
+    app.include_router(calibration_routes(calibration, render, redirect, local_edit))
     return app

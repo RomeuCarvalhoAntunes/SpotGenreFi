@@ -562,7 +562,6 @@ class Service:
                     )
                 else:
                     existing.url = evidence_url
-            self._suggest_rules(session)
             bump(session)
 
     def proposal_impact(self, proposal_id):
@@ -635,37 +634,6 @@ class Service:
             self.classify_one(uri)
         with self.db.session() as session:
             bump(session)
-
-    def _suggest_rules(self, session):
-        confirmed = list(
-            session.scalars(select(Track).where(Track.status == "confirmed"))
-        )
-        decisions = {track.uri: track.genre_id for track in confirmed}
-        by_alias = defaultdict(lambda: defaultdict(set))
-        for item in session.scalars(select(Evidence)):
-            if (
-                item.track_uri in decisions
-                and item.payload.get("matched")
-                and not item.error
-            ):
-                for alias in item.payload.get("tags", []):
-                    by_alias[normalize(alias)][decisions[item.track_uri]].add(
-                        item.track_uri
-                    )
-        assigned = {
-            normalize(alias)
-            for genre in session.scalars(select(Genre))
-            for alias in genre.aliases
-        }
-        existing = {proposal.alias for proposal in session.scalars(select(Proposal))}
-        for alias, groups in by_alias.items():
-            if alias in assigned or alias in existing or len(groups) != 1:
-                continue
-            genre_id, examples = next(iter(groups.items()))
-            if len(examples) >= 2:
-                session.add(
-                    Proposal(alias=alias, genre_id=genre_id, examples=sorted(examples))
-                )
 
     def marker(self, session, playlist):
         return f"[SpotGenreFi:{get_setting(session, 'instance')['id']}:{playlist.id}]"
