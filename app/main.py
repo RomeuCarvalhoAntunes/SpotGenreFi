@@ -28,6 +28,7 @@ from sqlalchemy.exc import IntegrityError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.catalog import CLASSIFICATION_LABELS, catalog_csv, catalog_query
+from app.routes_review import review_routes
 from app.config import Settings
 from app.db import Database, bump, get_setting, revision, set_setting
 from app.domain import LANGUAGES, validate_profile, validate_rules
@@ -1060,4 +1061,5 @@ def create_app(settings=None):
             "Conta desconectada e dados da conexão removidos. Seus perfis e regras ficam disponíveis.",
         )
 
+    app.include_router(review_routes(service, render, redirect, local_edit))
     return app

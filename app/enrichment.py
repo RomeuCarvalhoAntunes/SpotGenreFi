@@ -45,31 +45,66 @@ def analyze_lyrics(text):
     }
 
 
+def words(value):
+    return re.sub(r"[^a-z0-9]+", " ", normalize(value)).strip()
+
+
+def title_identity(title):
+    # Créditos no final podem mudar de campo entre serviços. O nome da versão fica.
+    match = re.search(
+        r"\s*[\[(\-]?\s*\b(?:feat\.?|ft\.?|featuring)\s+(.+?)[\])]?$", title, re.I
+    )
+    return words(title[: match.start()] if match else title), words(
+        match[1]
+    ) if match else ""
+
+
 def version_terms(title):
-    words = normalize(title)
+    value = " " + title_identity(title)[0] + " "
     return {
-        term
-        for term in (
-            "live",
-            "ao vivo",
-            "remix",
-            "instrumental",
-            "acoustic",
-            "acustico",
-            "remaster",
-        )
-        if term in words
+        canonical
+        for canonical, variants in {
+            "live": ("live", "ao vivo"),
+            "remix": ("remix",),
+            "cover": ("cover",),
+            "instrumental": ("instrumental",),
+            "acoustic": ("acoustic", "acustico"),
+            "remaster": ("remaster", "remastered", "remasterizado"),
+        }.items()
+        if any(" " + variant + " " in value for variant in variants)
     }
 
 
 def same_recording(track, title, artists, duration=None):
-    if normalize(track.title) != normalize(title) or version_terms(
-        track.title
-    ) != version_terms(title):
+    expected_title, expected_credits = title_identity(track.title)
+    actual_title, actual_credits = title_identity(title)
+    if (
+        not expected_title
+        or expected_title != actual_title
+        or version_terms(track.title) != version_terms(title)
+    ):
         return False
-    expected = {normalize(artist["name"]) for artist in track.artists}
-    actual = {normalize(name) for name in artists}
-    if not expected or not actual or not expected <= actual:
+    expected = [words(artist["name"]) for artist in track.artists if artist.get("name")]
+    actual = [words(name) for name in artists if name]
+    if not expected or not actual:
+        return False
+    # A identidade principal precisa ser explícita, mesmo em créditos agrupados.
+    parts = [
+        words(part)
+        for name in artists
+        for part in re.split(
+            r"\s+(?:feat\.?|ft\.?|featuring|with)\s+|[,;&]", name, flags=re.I
+        )
+    ]
+    if expected[0] not in actual + parts:
+        return False
+    credits = " " + " ".join(actual + parts + [actual_credits]) + " "
+    if not all(
+        name in actual + parts or " " + name + " " in credits for name in expected
+    ):
+        return False
+    # Um crédito explícito divergente também indica outra gravação.
+    if expected_credits and actual_credits and expected_credits != actual_credits:
         return False
     if (
         duration is not None
