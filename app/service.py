@@ -52,7 +52,7 @@ class Service:
         self.progress_lock = threading.RLock()
         self.running_job = None
         self.execution = {}
-        self.edit_owner = ContextVar("spotgenrefi_edit", default=False)
+        self.edit_owner = ContextVar("genrefi_edit", default=False)
         with self.db.session() as session:
             if not get_setting(session, "instance"):
                 set_setting(session, "instance", {"id": uuid.uuid4().hex})
@@ -636,7 +636,7 @@ class Service:
             bump(session)
 
     def marker(self, session, playlist):
-        return f"[SpotGenreFi:{get_setting(session, 'instance')['id']}:{playlist.id}]"
+        return f"[GenreFi:{get_setting(session, 'instance')['id']}:{playlist.id}]"
 
     def _remote(self, session, playlist):
         if not playlist.spotify_id:

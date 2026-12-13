@@ -41,7 +41,7 @@ flowchart LR
 | `main.py` | Rotas, validação das requisições e renderização |
 | `templates/` e `static/` | Interface Vértice, editor visual e progresso |
 
-`dashboard.css` concentra a apresentação dos painéis. `dashboard.mjs` atualiza gráficos e contadores a partir do evento local `spotgenrefi:progress`, emitido pela consulta já existente. `presentation.mjs` contém as regras testáveis de busca, filtros e fase de sessão. Os dados iniciais são renderizados no servidor; gráficos e links permanecem disponíveis sem JavaScript. Animações são decorativas, com pausa persistida no navegador e suporte à preferência de movimento reduzido.
+`dashboard.css` concentra a apresentação dos painéis. `dashboard.mjs` atualiza gráficos e contadores a partir do evento local `genrefi:progress`, emitido pela consulta já existente. `presentation.mjs` contém as regras testáveis de busca, filtros e fase de sessão. Os dados iniciais são renderizados no servidor; gráficos e links permanecem disponíveis sem JavaScript. Animações são decorativas, com pausa persistida no navegador e suporte à preferência de movimento reduzido.
 
 ## Estado e consistência
 

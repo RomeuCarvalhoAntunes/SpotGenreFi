@@ -28,6 +28,8 @@ def test_real_application_starts_empty_and_exposes_connection(tmp_path):
         ):
             response = client.get(path)
             assert response.status_code == 200
+            assert "GenreFi" in response.text
+            assert "SpotGenreFi" not in response.text
             assert 'href="/auth/start"' in response.text
             assert "Conectar Spotify" in response.text
         stats = client.get("/api/progress").json()

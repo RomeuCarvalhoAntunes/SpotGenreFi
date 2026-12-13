@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf }}">
-    <title>{% block title %}SpotGenreFi{% endblock %} · Vértice</title>
+    <title>{% block title %}GenreFi{% endblock %} · Vértice</title>
     <link rel="icon" href="/static/brand/favicon.png">
     <link rel="stylesheet" href="/static/style.css">
     <link rel="stylesheet" href="/static/dashboard.css">
@@ -21,7 +21,7 @@
              src="/static/brand/vertice-symbol.svg"
              alt="Símbolo da Vértice">
       </a>
-      <a href="/" class="product">SpotGenreFi<span>Sua biblioteca, seu repertório.</span>
+      <a href="/" class="product">GenreFi<span>Sua biblioteca, seu repertório.</span>
       </a>
       <nav aria-label="Navegação principal">
         {% for path, label, symbol in [('/', 'Visão geral', '◫'), ('/library', 'Biblioteca', '▤'), ('/tracks', 'Músicas', '≡'), ('/analysis', 'Análise', '◌'), ('/calibration', 'Calibração', '◎'), ('/insights', 'Estatísticas', '◫'), ('/genres', 'Gêneros', '◇'), ('/playlists', 'Playlists', '♫'), ('/cleanup', 'Limpar curtidas', '♡'), ('/settings', 'Configurações', '⚙')] %}
@@ -36,7 +36,7 @@
           </span>{{ 'Spotify conectado' if connected else 'Spotify desconectado' }}
         </div>
         <button type="button" class="theme-button" id="theme-toggle">Alternar tema</button>
-        <span class="version">SpotGenreFi · versão 1</span>
+        <span class="version">GenreFi · versão 1</span>
       </div>
     </aside>
     <dialog id="detail-dialog" aria-labelledby="detail-dialog-title">
@@ -68,7 +68,7 @@
         {% block content %}{% endblock %}
       </main>
       <footer>
-        Vértice Software Factory<span>SpotGenreFi · uso pessoal</span>
+        Vértice Software Factory<span>GenreFi · uso pessoal</span>
       </footer>
     </div>
   </body>

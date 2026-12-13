@@ -1,1 +1,1 @@
-"""SpotGenreFi — catálogo pessoal e playlists inteligentes."""
+"""GenreFi — catálogo pessoal e playlists inteligentes."""

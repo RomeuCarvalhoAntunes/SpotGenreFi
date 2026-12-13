@@ -6,7 +6,6 @@ import hashlib
 import hmac
 import json
 import inspect
-import os
 from pathlib import Path
 import secrets
 import re
@@ -31,7 +30,7 @@ from app.catalog import CLASSIFICATION_LABELS, catalog_csv, catalog_query
 from app.calibration import Calibration
 from app.routes_calibration import calibration_routes
 from app.routes_review import review_routes
-from app.config import Settings
+from app.config import Settings, app_env
 from app.db import Database, bump, get_setting, revision, set_setting
 from app.domain import LANGUAGES, validate_profile, validate_rules
 from app.evidence import OUTCOMES, fresh
@@ -128,7 +127,7 @@ def create_app(settings=None):
             database.engine.dispose()
 
     app = FastAPI(
-        title="SpotGenreFi",
+        title="GenreFi",
         dependencies=[Depends(csrf_guard)],
         lifespan=lifespan,
         docs_url=None,
@@ -224,7 +223,7 @@ def create_app(settings=None):
         return {
             "status": "ok",
             "version": 1,
-            "runtime_id": os.getenv("SPOTGENREFI_RUNTIME_ID", ""),
+            "runtime_id": app_env("RUNTIME_ID"),
         }
 
     @app.get("/", response_class=HTMLResponse)
@@ -519,7 +518,7 @@ def create_app(settings=None):
             report,
             media_type="text/csv",
             headers={
-                "Content-Disposition": 'attachment; filename="spotgenrefi-catalogo.csv"'
+                "Content-Disposition": 'attachment; filename="genrefi-catalogo.csv"'
             },
         )
 

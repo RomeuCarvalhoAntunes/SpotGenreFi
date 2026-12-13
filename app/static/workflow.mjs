@@ -34,7 +34,7 @@ function elapsed() {
   });
 }
 setInterval(elapsed, 1000);
-document.addEventListener('spotgenrefi:progress', (event) => {
+document.addEventListener('genrefi:progress', (event) => {
   const { job, execution = {}, busy } = event.detail;
   const stop = document.querySelector('#stop-job-form');
   if (stop && job) {

@@ -1,12 +1,11 @@
 """Inicia a aplicação pessoal com as configurações do .env."""
 
 import argparse
-import os
 from urllib.parse import urlparse
 
 import uvicorn
 
-from app.config import Settings
+from app.config import Settings, app_env
 from app.setup import valid_callback
 
 
@@ -17,18 +16,18 @@ def local_port(settings):
         )
     callback_port = urlparse(settings.redirect_uri).port or 80
     try:
-        port = int(os.getenv("SPOTGENREFI_PORT") or callback_port)
+        port = int(app_env("PORT") or callback_port)
     except ValueError:
-        raise ValueError("SPOTGENREFI_PORT precisa ser uma porta numérica.") from None
+        raise ValueError("GENREFI_PORT precisa ser uma porta numérica.") from None
     if not 1 <= port <= 65535 or port != callback_port:
         raise ValueError(
-            "SPOTGENREFI_PORT precisa corresponder à porta de SPOTIFY_REDIRECT_URI."
+            "GENREFI_PORT precisa corresponder à porta de SPOTIFY_REDIRECT_URI."
         )
     return port
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Servidor local SpotGenreFi")
+    parser = argparse.ArgumentParser(description="Servidor local GenreFi")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--background", action="store_true", help="Iniciar em segundo plano"

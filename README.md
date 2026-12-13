@@ -1,4 +1,4 @@
-# SpotGenreFi
+# GenreFi
 
 Catálogo pessoal do Spotify com classificação por faixa e playlists inteligentes. A interface segue a identidade visual da Vértice, com Inter nos títulos, fonte de sistema nos textos e verde em detalhes.
 
@@ -13,7 +13,7 @@ Pré-requisitos: Docker com Compose e permissão para executar o Docker no seu c
 3. Preencha `SPOTIFY_CLIENT_ID` e `SPOTIFY_REDIRECT_URI` no `.env`, utilizando a URI já cadastrada no Spotify. Para um aplicativo novo, o padrão é `http://127.0.0.1:8000/auth/callback`.
 4. Preencha `MUSICBRAINZ_CONTACT` com um contato válido. Obtenha uma chave do [Last.fm](https://www.last.fm/api/account/create) e preencha `LASTFM_API_KEY`.
 5. Execute `./run` no Linux ou `./run.ps1` no PowerShell.
-6. Abra [SpotGenreFi local](http://127.0.0.1:8000), conecte sua conta nas configurações e selecione as origens.
+6. Abra [GenreFi local](http://127.0.0.1:8000), conecte sua conta nas configurações e selecione as origens.
 
 O comando `./run` inicia o Docker em segundo plano e libera o terminal. `./stop` ou `./stop.ps1` encerra a aplicação. Os volumes do Docker conservam o catálogo e os backups entre sessões. A remoção dos volumes apaga esses dados.
 
@@ -21,13 +21,21 @@ O comando `./run` inicia o Docker em segundo plano e libera o terminal. `./stop`
 
 Com Python 3.13 ou 3.14 instalado, execute `./run --local` no Linux ou `./run.ps1 -Local` no PowerShell. O comando prepara o ambiente `.venv`, garante as dependências e inicia a aplicação em segundo plano com seu `.env`. Para encerrar, use `./stop --local` ou `./stop.ps1 -Local`. Os logs ficam em `.runtime/server.log`. Uma segunda execução reutiliza a instância que já está rodando.
 
-Na configuração atual, abra [SpotGenreFi local](http://127.0.0.1:5173). O comando usa `SPOTGENREFI_PORT` e confere sua correspondência com a porta da callback.
+Na configuração atual, abra [GenreFi local](http://127.0.0.1:5173). O comando usa `GENREFI_PORT` e confere sua correspondência com a porta da callback.
 
 Clique em **Conectar Spotify**, disponível no topo da interface e na página inicial. Após autorizar sua conta, abra **Biblioteca**, selecione as origens e use **Importar e analisar selecionadas**. O catálogo inicia vazio e recebe apenas dados importados da conta conectada.
 
-O caminho de retorno é criado a partir de `SPOTIFY_REDIRECT_URI`. Por exemplo, para uma URI já cadastrada como `http://127.0.0.1:5173/api/auth/callback`, use esse valor e `SPOTGENREFI_PORT=5173`, acessando a aplicação em `http://127.0.0.1:5173`. O caminho escolhido precisa estar livre das demais páginas da aplicação. As credenciais são guardadas somente no volume local, com permissões restritas.
+O caminho de retorno é criado a partir de `SPOTIFY_REDIRECT_URI`. Por exemplo, para uma URI já cadastrada como `http://127.0.0.1:5173/api/auth/callback`, use esse valor e `GENREFI_PORT=5173`, acessando a aplicação em `http://127.0.0.1:5173`. O caminho escolhido precisa estar livre das demais páginas da aplicação. As credenciais são guardadas somente no volume local, com permissões restritas.
 
 Em **Configurações**, a seção **Preparação para a primeira sessão** indica os requisitos de importação e as fontes opcionais ainda sem configuração. Essa conferência é local; a autorização salva e a disponibilidade dos serviços são verificadas nas consultas.
+
+## Atualização do nome
+
+O aplicativo agora se chama **GenreFi**. O `.env.example` usa `GENREFI_DATA_DIR` e `GENREFI_PORT`; as variáveis anteriores `SPOTGENREFI_*` continuam aceitas como alternativa, sem precisar editar credenciais ou a callback. Quando ambos os nomes estiverem preenchidos, `GENREFI_*` tem prioridade.
+
+O catálogo e o volume Docker mantêm suas localizações. Preferências de tema e animações e os identificadores antigos das playlists continuam reconhecidos. A renomeação não dispara gravações no Spotify.
+
+O MVP continuará com MusicBrainz, Last.fm e LRCLIB, conforme a decisão de validar primeiro o fluxo completo. A execução permanece local: Python vinculado a `127.0.0.1` e Docker publicado apenas nessa interface. As consultas aos provedores e ao Spotify continuam usando a internet. As pendências de adequação dos serviços ficam registradas em [Spotify em 2026](docs/spotify-2026.md) para revisão após a validação do MVP.
 
 ## Como usar uma sessão
 

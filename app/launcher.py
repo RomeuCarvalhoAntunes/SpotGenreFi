@@ -66,9 +66,7 @@ class LocalServer:
         self.directory.chmod(0o700)
         previous = self._state()
         if previous and self._owned_process(previous):
-            print(
-                f"SpotGenreFi já está em execução: http://127.0.0.1:{previous['port']}"
-            )
+            print(f"GenreFi já está em execução: http://127.0.0.1:{previous['port']}")
             return previous
         with socket.socket() as connection:
             connection.settimeout(0.5)
@@ -79,9 +77,9 @@ class LocalServer:
         runtime_id = uuid.uuid4().hex
         environment = {
             **os.environ,
-            "SPOTGENREFI_RUNTIME_ID": runtime_id,
-            "SPOTGENREFI_PORT": str(port),
-            "SPOTGENREFI_DATA_DIR": str(settings.data_dir.resolve()),
+            "GENREFI_RUNTIME_ID": runtime_id,
+            "GENREFI_PORT": str(port),
+            "GENREFI_DATA_DIR": str(settings.data_dir.resolve()),
             "SPOTIFY_CLIENT_ID": settings.spotify_client_id,
             "SPOTIFY_REDIRECT_URI": settings.redirect_uri,
             "LASTFM_API_KEY": settings.lastfm_key,
@@ -122,7 +120,7 @@ class LocalServer:
                     f"A aplicação não iniciou. Consulte o log em {self.log_path}."
                 )
             if self._health(state):
-                print(f"SpotGenreFi iniciado em segundo plano: http://127.0.0.1:{port}")
+                print(f"GenreFi iniciado em segundo plano: http://127.0.0.1:{port}")
                 print(f"Log: {self.log_path}")
                 return state
             time.sleep(0.1)
@@ -149,7 +147,7 @@ class LocalServer:
                 if self.process and self.process.pid == state["pid"]:
                     self.process.wait(timeout=5)
                 self.state_path.unlink(missing_ok=True)
-                print("SpotGenreFi local encerrado.")
+                print("GenreFi local encerrado.")
                 return
             time.sleep(0.1)
         raise ValueError(

@@ -5,7 +5,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const counters = new WeakMap();
 const motionButtons = [...document.querySelectorAll('[data-motion-toggle]')];
 let motionPreference = 'running';
-try { motionPreference = localStorage.getItem('spotgenrefi-motion') || 'running'; } catch { /* Preferência da sessão. */ }
+try { motionPreference = localStorage.getItem('genrefi-motion') || localStorage.getItem('spotgenrefi-motion') || 'running'; } catch { /* Preferência da sessão. */ }
 
 function motionAllowed() {
   return !reducedMotion.matches && motionPreference !== 'paused' && !document.hidden;
@@ -34,7 +34,7 @@ function applyMotion() {
 
 motionButtons.forEach((button) => button.addEventListener('click', () => {
   motionPreference = motionPreference === 'paused' ? 'running' : 'paused';
-  try { localStorage.setItem('spotgenrefi-motion', motionPreference); } catch { /* Preferência da sessão. */ }
+  try { localStorage.setItem('genrefi-motion', motionPreference); } catch { /* Preferência da sessão. */ }
   applyMotion();
 }));
 reducedMotion.addEventListener('change', applyMotion);
@@ -192,7 +192,7 @@ function updatePlaylists(items) {
   filterPlaylists();
 }
 
-document.addEventListener('spotgenrefi:progress', (event) => {
+document.addEventListener('genrefi:progress', (event) => {
   const data = event.detail;
   document.querySelectorAll('[data-stat]').forEach((node) => number(node, data[node.dataset.stat]));
   const insights = data.insights;

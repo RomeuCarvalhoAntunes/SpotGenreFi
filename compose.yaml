@@ -2,12 +2,12 @@ services:
   app:
     build: .
     ports:
-      - "127.0.0.1:${SPOTGENREFI_PORT:-8000}:8000"
+      - "127.0.0.1:${GENREFI_PORT:-${SPOTGENREFI_PORT:-8000}}:8000"
     env_file:
       - path: .env
         required: false
     environment:
-      SPOTGENREFI_DATA_DIR: /app/data
+      GENREFI_DATA_DIR: /app/data
     volumes:
       - catalog:/app/data
     init: true

@@ -170,7 +170,7 @@ class Enricher:
         self.http = httpx.Client(
             timeout=25,
             headers={
-                "User-Agent": f"SpotGenreFi/1.0 ({settings.contact or 'personal local catalog'})",
+                "User-Agent": f"GenreFi/1.0 ({settings.contact or 'personal local catalog'})",
             },
         )
         self.cancel_event = threading.Event()

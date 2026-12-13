@@ -29,6 +29,15 @@ def same_account(stored, current):
     return bool(stored.get("id") and stored["id"] == current.get("id"))
 
 
+def managed_markers(marker):
+    """Reconheça marcas antigas para recuperar playlists sem criar duplicatas."""
+    if marker.startswith("[GenreFi:"):
+        return (marker, marker.replace("[GenreFi:", "[SpotGenreFi:", 1))
+    if marker.startswith("[SpotGenreFi:"):
+        return (marker.replace("[SpotGenreFi:", "[GenreFi:", 1), marker)
+    return (marker,)
+
+
 def spotify_image(images):
     for image in images or []:
         value = image.get("url") if isinstance(image, dict) else None
@@ -288,7 +297,10 @@ class Spotify:
         return [
             playlist
             for playlist in self.pages("me/playlists?limit=50")
-            if marker in (playlist.get("description") or "")
+            if any(
+                value in (playlist.get("description") or "")
+                for value in managed_markers(marker)
+            )
         ]
 
     def create_playlist(self, name, marker):
@@ -298,7 +310,7 @@ class Spotify:
             json={
                 "name": name,
                 "public": False,
-                "description": f"Gerenciada pelo SpotGenreFi. {marker}",
+                "description": f"Gerenciada pelo GenreFi. {marker}",
             },
         )["id"]
 

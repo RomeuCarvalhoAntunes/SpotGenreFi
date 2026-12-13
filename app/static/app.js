@@ -1,7 +1,7 @@
 const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
 const themeButton = document.querySelector('#theme-toggle');
 try {
-  const preference = localStorage.getItem('spotgenrefi-theme');
+  const preference = localStorage.getItem('genrefi-theme') || localStorage.getItem('spotgenrefi-theme');
   const theme = preference || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   document.documentElement.dataset.theme = theme;
 } catch {
@@ -10,7 +10,7 @@ try {
 themeButton?.addEventListener('click', () => {
   const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = theme;
-  try { localStorage.setItem('spotgenrefi-theme', theme); } catch { /* Preferência limitada à sessão. */ }
+  try { localStorage.setItem('genrefi-theme', theme); } catch { /* Preferência limitada à sessão. */ }
 });
 
 document.querySelector('#select-all')?.addEventListener('change', (event) => {
@@ -28,7 +28,7 @@ async function refreshProgress() {
     const response = await fetch('/api/progress', { headers: { Accept: 'application/json' } });
     if (!response.ok) return;
     const data = await response.json();
-    const unhandled = document.dispatchEvent(new CustomEvent('spotgenrefi:progress', { detail: data, cancelable: true }));
+    const unhandled = document.dispatchEvent(new CustomEvent('genrefi:progress', { detail: data, cancelable: true }));
     if (unhandled) document.querySelectorAll('[data-stat]').forEach((element) => {
       element.textContent = data[element.dataset.stat]?.toLocaleString('pt-BR') ?? '—';
     });
