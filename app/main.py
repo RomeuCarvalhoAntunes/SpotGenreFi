@@ -31,9 +31,14 @@ from app.catalog import CLASSIFICATION_LABELS, catalog_csv, catalog_query
 from app.config import Settings
 from app.db import Database, bump, get_setting, revision, set_setting
 from app.domain import LANGUAGES, validate_profile, validate_rules
+from app.evidence import OUTCOMES, fresh
 from app.enrichment import Enricher
 from app.models import (
     Evidence,
+    SourceAttempt,
+    CalibrationSample,
+    CalibrationItem,
+    RuleTrial,
     Genre,
     Job,
     Origin,
@@ -169,6 +174,8 @@ def create_app(settings=None):
             "genre_map": {genre.id: genre for genre in genres},
             "languages": LANGUAGES,
             "statuses": STATUS,
+            "outcomes": OUTCOMES,
+            "evidence_fresh": fresh,
             "connected": spotify.connected,
             "taxonomy_revision": taxonomy_version,
             "busy": service.work_lock.locked() and not service.edit_owner.get(),
@@ -369,7 +376,12 @@ def create_app(settings=None):
 
     @app.get("/analysis")
     def analysis_page(request: Request):
-        return render(request, "analysis.html", stats=service.dashboard())
+        return render(
+            request,
+            "analysis.html",
+            stats=service.dashboard(),
+            provider_health=service.provider_health(),
+        )
 
     @app.get("/insights")
     def insights_page(request: Request):
@@ -398,7 +410,7 @@ def create_app(settings=None):
     @app.post("/jobs/{kind}")
     async def start_job(request: Request, kind: str):
         form = await request.form()
-        if kind not in {"import", "classify"}:
+        if kind not in {"import", "classify", "diagnose"}:
             raise ValueError(
                 "Use uma prévia confirmada para sincronizar playlists ou limpar curtidas."
             )
@@ -559,11 +571,24 @@ def create_app(settings=None):
             evidence = list(
                 session.scalars(select(Evidence).where(Evidence.track_uri == uri))
             )
+            attempts = list(
+                session.scalars(
+                    select(SourceAttempt)
+                    .where(SourceAttempt.track_uri == uri)
+                    .order_by(SourceAttempt.id.desc())
+                    .limit(30)
+                )
+            )
             origins = list(
                 session.scalars(select(Origin).where(Origin.track_uri == uri))
             )
         return render(
-            request, "track.html", track=track, evidence=evidence, origins=origins
+            request,
+            "track.html",
+            track=track,
+            evidence=evidence,
+            origins=origins,
+            attempts=attempts,
         )
 
     @app.post("/track/{uri:path}")
@@ -1008,7 +1033,18 @@ def create_app(settings=None):
                 "Digite DESCONECTAR para confirmar a exclusão dos dados desta conexão."
             )
         with database.session() as session:
-            for model in (Evidence, Origin, Preview, Proposal, Job, Track):
+            for model in (
+                RuleTrial,
+                CalibrationItem,
+                CalibrationSample,
+                SourceAttempt,
+                Evidence,
+                Origin,
+                Preview,
+                Proposal,
+                Job,
+                Track,
+            ):
                 session.execute(delete(model))
             for playlist in session.scalars(select(Playlist)):
                 playlist.spotify_id, playlist.state = None, "pending"

@@ -10,9 +10,9 @@ from urllib.parse import quote
 
 import httpx
 
-from app.spotify import RemoteError, RateLimited
 from app.taxonomy import normalize
 from app.jobs import RequestGate, check_stop
+from app.evidence import SourceError
 
 
 @lru_cache(maxsize=1)
@@ -80,6 +80,55 @@ def same_recording(track, title, artists, duration=None):
     return True
 
 
+def decode_reply(provider, status, data):
+    code = (
+        data.get("error") if provider == "lastfm" and isinstance(data, dict) else None
+    )
+    code = int(code) if str(code).isdigit() else None
+    if provider == "lastfm" and code:
+        if code == 7 or (
+            code == 6 and "not found" in str(data.get("message", "")).lower()
+        ):
+            return None
+        outcome = {
+            4: "authorization",
+            9: "authorization",
+            10: "authorization",
+            26: "authorization",
+            29: "rate_limit",
+            11: "unavailable",
+            16: "unavailable",
+        }.get(code, "invalid_response")
+        message = {
+            "authorization": "Last.fm rejeitou a chave ou a autorização. Confira sua chave e o acesso à API.",
+            "rate_limit": "Last.fm limitou as consultas. Aguarde para tentar novamente.",
+            "unavailable": "Last.fm está temporariamente indisponível.",
+            "invalid_response": "Last.fm recusou a consulta. Confira a identidade e os parâmetros da faixa.",
+        }[outcome]
+        raise SourceError(outcome, message, status, code)
+    if status == 404:
+        return None
+    if status in (401, 403):
+        raise SourceError(
+            "authorization", "A fonte rejeitou a autorização ou o acesso à API.", status
+        )
+    if status == 429:
+        raise SourceError(
+            "rate_limit", "A fonte atingiu seu limite de consultas.", status
+        )
+    if status >= 500:
+        raise SourceError(
+            "unavailable", "A fonte está temporariamente indisponível.", status
+        )
+    if status != 200 or not isinstance(data, dict):
+        raise SourceError(
+            "invalid_response",
+            "A fonte devolveu uma resposta incompatível com a consulta.",
+            status,
+        )
+    return data
+
+
 class Enricher:
     def __init__(self, settings):
         self.settings = settings
@@ -101,67 +150,73 @@ class Enricher:
         }
 
     def request(self, url, params=None):
-        gate = self.gates[urlparse(url).hostname]
-        source_name = {
+        host = urlparse(url).hostname
+        gate = self.gates[host]
+        provider = {
             "musicbrainz.org": "musicbrainz",
             "ws.audioscrobbler.com": "lastfm",
             "lrclib.net": "lrclib",
-        }[urlparse(url).hostname]
+        }[host]
         for attempt in range(3):
             report = getattr(self.context, "report", None) or (
                 lambda state, message: None
             )
-            gate.wait(self.cancel_event, self.provider_events[source_name], report)
-            report("request", f"GET {urlparse(url).hostname}{urlparse(url).path}")
+            gate.wait(self.cancel_event, self.provider_events[provider], report)
+            report("request", f"GET {host}{urlparse(url).path}")
+            metadata = getattr(self.context, "metadata", None)
+            if metadata is None:
+                metadata = self.context.metadata = {}
+            metadata["requests"] = metadata.get("requests", 0) + 1
             started = time.monotonic()
             try:
                 response = self.http.get(url, params=params)
             except httpx.HTTPError:
-                report("retry", "Falha de comunicação. Preparando nova tentativa.")
                 if attempt == 2:
-                    raise RemoteError(
-                        "Consulta indisponível. Retome para tentar novamente."
+                    raise SourceError(
+                        "unavailable",
+                        "Falha de comunicação com a fonte; retome para tentar novamente.",
                     ) from None
+                report("retry", "Falha de comunicação. Preparando nova tentativa.")
                 self.cancel_event.wait(2**attempt)
                 check_stop(self.cancel_event)
                 continue
+            metadata["http_status"] = response.status_code
+            try:
+                data = response.json()
+            except ValueError:
+                data = None
+            if (
+                provider == "lastfm"
+                and isinstance(data, dict)
+                and str(data.get("error")).isdigit()
+            ):
+                metadata["service_code"] = str(data["error"])
             report(
                 "response",
                 f"HTTP {response.status_code} · {time.monotonic() - started:.1f}s",
             )
-            if response.status_code == 404:
-                return None
-            if response.status_code in (429, 503):
+            try:
+                return decode_reply(provider, response.status_code, data)
+            except SourceError as error:
+                if error.outcome not in {"rate_limit", "unavailable"} or attempt == 2:
+                    raise
                 try:
                     delay = max(1, float(response.headers.get("Retry-After", "5")))
                 except ValueError:
                     delay = 5
+                if delay > 60:
+                    raise error
                 gate.defer(delay)
-                report("waiting", f"Limite da fonte. Nova tentativa em {delay:.0f}s.")
-                if delay > 60 or attempt == 2:
-                    raise RateLimited(
-                        "Fonte temporariamente limitada. Retome a consulta mais tarde."
-                    )
+                report("waiting", f"{str(error)} Nova tentativa em {delay:.0f}s.")
                 self.cancel_event.wait(delay)
                 check_stop(self.cancel_event)
-                continue
-            if response.status_code != 200:
-                raise RemoteError(f"Fonte respondeu {response.status_code}.")
-            try:
-                data = response.json()
-            except ValueError:
-                raise RemoteError(
-                    "A fonte devolveu uma resposta incompatível."
-                ) from None
-            if not isinstance(data, dict):
-                raise RemoteError("A fonte devolveu uma estrutura incompatível.")
-            return data
-        raise RemoteError("Fonte indisponível.")
+        raise SourceError("unavailable", "Fonte indisponível.")
 
     def musicbrainz(self, track):
         if not self.settings.contact:
-            raise RemoteError(
-                "Configure MUSICBRAINZ_CONTACT para identificar as consultas."
+            raise SourceError(
+                "configuration",
+                "Configure MUSICBRAINZ_CONTACT para identificar as consultas.",
             )
 
         def escape(value):
@@ -209,7 +264,10 @@ class Enricher:
 
     def lastfm(self, track):
         if not self.settings.lastfm_key:
-            raise RemoteError("Configure LASTFM_API_KEY para consultar tags por faixa.")
+            raise SourceError(
+                "configuration",
+                "Configure LASTFM_API_KEY para consultar tags por faixa.",
+            )
         artist = track.artists[0]["name"] if track.artists else ""
         data = (
             self.request(
@@ -225,12 +283,6 @@ class Enricher:
             )
             or {}
         )
-        if data.get("error") == 29:
-            raise RateLimited(
-                "Last.fm limitou as consultas. A fonte foi pausada nesta sessão."
-            )
-        if data.get("error"):
-            raise RemoteError("Last.fm não disponibilizou informações desta faixa.")
         item = data.get("track", {})
         duration = int(item.get("duration", 0) or 0) or None
         matched = same_recording(

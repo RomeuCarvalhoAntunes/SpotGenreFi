@@ -63,7 +63,7 @@ async function refreshProgress() {
     document.querySelectorAll('[data-idle]').forEach((button) => {
       const action = button.form?.getAttribute('action') || '';
       const requiresConnection = action === '/jobs/import' || action.startsWith('/preview/') || action === '/settings/refresh-playlists';
-      button.disabled = data.busy || (requiresConnection && document.body.dataset.connected !== '1');
+      button.disabled = data.busy || button.dataset.blocked === '1' || (requiresConnection && document.body.dataset.connected !== '1');
     });
   } catch {
     const global = document.getElementById('global-job');

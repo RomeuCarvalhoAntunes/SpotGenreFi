@@ -15,10 +15,10 @@ from sqlalchemy import delete, select
 from app.classifier import classify
 from app.analysis import Analyzer, PROVIDERS
 from app.jobs import OperationStopped, check_stop
+from app.evidence import fresh, latest_attempts, OUTCOMES, FAILURES
 from app.insights import dashboard_insights
 from app.db import bump, get_setting, revision, set_setting
 from app.domain import (
-    ACCEPTED,
     catalogued,
     eligible,
     memberships,
@@ -28,6 +28,7 @@ from app.domain import (
 )
 from app.models import (
     Evidence,
+    SourceAttempt,
     Genre,
     Job,
     Origin,
@@ -37,7 +38,6 @@ from app.models import (
     Track,
     utcnow,
 )
-from app.spotify import RateLimited, RemoteError
 from app.taxonomy import normalize
 
 
@@ -77,7 +77,7 @@ class Service:
             self.work_lock.release()
 
     def start(self, kind, preview_id=None, force=False, selection=None, providers=None):
-        if kind not in {"import", "classify", "sync", "cleanup"}:
+        if kind not in {"import", "classify", "diagnose", "sync", "cleanup"}:
             raise ValueError("Operação desconhecida.")
         if providers is not None and (
             not providers or not set(providers) <= set(PROVIDERS)
@@ -134,6 +134,26 @@ class Service:
                 self.enrich_and_classify(job_id, force, scope, providers)
             elif kind == "classify":
                 self.enrich_and_classify(job_id, force, selection, providers)
+            elif kind == "diagnose":
+                with self.db.session() as session:
+                    track = session.scalar(
+                        select(Track)
+                        .where(Track.local.is_(False))
+                        .order_by(Track.isrc.desc(), Track.uri)
+                        .limit(1)
+                    )
+                if track is None:
+                    raise ValueError(
+                        "Importe ao menos uma faixa real para verificar as fontes."
+                    )
+                Analyzer(
+                    self,
+                    job_id,
+                    True,
+                    {"uris": [track.uri]},
+                    providers,
+                    diagnostic=True,
+                ).run()
             elif kind == "sync":
                 self.execute_sync(preview_id, job_id)
             elif kind == "cleanup":
@@ -398,7 +418,7 @@ class Service:
             )
             for item in evidence:
                 candidate_date = item.payload.get("recording_date", "")
-                if item.payload.get("matched") and candidate_date:
+                if fresh(item) and item.payload.get("matched") and candidate_date:
                     try:
                         validate_date(candidate_date)
                         track.recording_date = candidate_date
@@ -416,6 +436,27 @@ class Service:
             )
             track.classification_revision = revision(session)["taxonomy"]
             track.classified_at = utcnow()
+
+    def provider_health(self):
+        with self.db.session() as session:
+            latest = []
+            for provider in PROVIDERS:
+                item = session.scalar(
+                    select(SourceAttempt)
+                    .where(SourceAttempt.provider == provider)
+                    .order_by(SourceAttempt.id.desc())
+                    .limit(1)
+                )
+                latest.append(
+                    {
+                        "provider": provider,
+                        "attempt": item,
+                        "label": OUTCOMES.get(item.outcome, "Não verificada")
+                        if item
+                        else "Não verificada",
+                    }
+                )
+            return latest
 
     def library(self):
         with self.db.session() as session:
@@ -557,7 +598,7 @@ class Service:
                     proposal.alias
                     in {normalize(tag) for tag in item.payload.get("tags", [])}
                     for item in evidence
-                    if item.payload.get("matched") and not item.error
+                    if item.payload.get("matched") and fresh(item)
                 ):
                     continue
                 decision = classify(track, evidence, genres)
@@ -933,9 +974,9 @@ class Service:
             audited = Counter(
                 track.review_result for track in tracks if track.review_result
             )
-            evidence_errors = session.scalars(
-                select(Evidence).where(Evidence.error != "")
-            ).all()
+            evidence_errors = [
+                item for item in latest_attempts(session) if item.outcome in FAILURES
+            ]
             playlists = list(session.scalars(select(Playlist)))
             account = get_setting(session, "account", {})
             available = get_setting(session, "available_playlists")

@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 import re
 
 from app.domain import eligible
+from app.evidence import fresh
 from app.taxonomy import REFERENCES, normalize
 
 
@@ -38,9 +39,7 @@ def classify(track, evidence, genres):
         ):
             textual_reference = reference
     payloads = [
-        item.payload
-        for item in evidence
-        if not item.error and item.payload.get("matched")
+        item.payload for item in evidence if fresh(item) and item.payload.get("matched")
     ]
     language_values = {
         item["language"]

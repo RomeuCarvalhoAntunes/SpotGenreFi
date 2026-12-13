@@ -5,10 +5,20 @@ import sqlite3
 import threading
 import uuid
 
-from sqlalchemy import create_engine, event, select
+from sqlalchemy import create_engine, event, select, update
 from sqlalchemy.orm import sessionmaker
 
-from app.models import Base, Genre, Job, Playlist, Preview, Setting, utcnow
+from app.models import (
+    Base,
+    Evidence,
+    Genre,
+    Job,
+    Playlist,
+    Preview,
+    Setting,
+    SourceAttempt,
+    utcnow,
+)
 from app.taxonomy import PROFILES
 
 
@@ -25,7 +35,7 @@ class Database:
         event.listen(self.engine, "connect", self._configure)
         self.sessions = sessionmaker(self.engine, expire_on_commit=False)
         self.operation_lock = threading.RLock()
-        Base.metadata.create_all(self.engine)
+        self._prepare_schema()
         self.path.chmod(0o600)
         with self.session() as session:
             for profile in PROFILES:
@@ -49,7 +59,7 @@ class Database:
                     genre.parents = profile.parents
                     genre.dominant = profile.dominant
             if not session.get(Setting, "schema_version"):
-                session.add(Setting(key="schema_version", value={"number": 1}))
+                session.add(Setting(key="schema_version", value={"number": 2}))
             if not session.get(Setting, "revision"):
                 session.add(Setting(key="revision", value={"number": 1, "taxonomy": 1}))
             for job in session.scalars(select(Job).where(Job.state == "running")):
@@ -59,6 +69,50 @@ class Database:
                 select(Playlist).where(Playlist.state == "syncing")
             ):
                 playlist.state = "interrupted"
+
+    def _prepare_schema(self, backup=True):
+        previous = None
+        if self.path.is_file() and self.path.stat().st_size:
+            with closing(sqlite3.connect(self.path)) as source:
+                try:
+                    row = source.execute(
+                        "SELECT value FROM settings WHERE key='schema_version'"
+                    ).fetchone()
+                except sqlite3.DatabaseError:
+                    raise ValueError(
+                        "Catálogo sem versão compatível. Preserve o arquivo e confira sua origem."
+                    ) from None
+                previous = json.loads(row[0]).get("number") if row else None
+                if previous not in (1, 2):
+                    raise ValueError("Versão de catálogo incompatível.")
+        if previous == 1 and backup:
+            self.backup()
+        with self.engine.begin() as connection:
+            connection.exec_driver_sql("BEGIN IMMEDIATE")
+            Base.metadata.create_all(connection)
+            if previous == 1:
+                # Não invente um código HTTP para falhas antigas que não o registraram.
+                rows = connection.execute(
+                    select(Evidence).where(Evidence.error != "")
+                ).mappings()
+                for row in rows:
+                    connection.execute(
+                        SourceAttempt.__table__.insert().values(
+                            track_uri=row["track_uri"],
+                            provider=row["provider"],
+                            outcome="unknown",
+                            started_at=row["fetched_at"],
+                            finished_at=row["fetched_at"],
+                            message="Falha anterior sem código registrado.",
+                            duration_ms=0,
+                            request_count=0,
+                        )
+                    )
+                connection.execute(
+                    update(Setting)
+                    .where(Setting.key == "schema_version")
+                    .values(value={"number": 2})
+                )
 
     @staticmethod
     def _configure(connection, _):
@@ -128,7 +182,7 @@ class Database:
                 version = source.execute(
                     "SELECT value FROM settings WHERE key='schema_version'"
                 ).fetchone()
-                if not version or json.loads(version[0]).get("number") != 1:
+                if not version or json.loads(version[0]).get("number") not in (1, 2):
                     raise ValueError("Versão de backup incompatível.")
                 # A cópia de segurança anterior à restauração pode expirar o arquivo
                 # escolhido. Preserve seu conteúdo antes de aplicar a retenção.
@@ -138,6 +192,7 @@ class Database:
                 self.engine.dispose()
                 with closing(sqlite3.connect(self.path)) as target:
                     snapshot.backup(target)
+                self._prepare_schema(backup=False)
                 with self.session() as session:
                     for playlist in session.scalars(select(Playlist)):
                         playlist.state = "pending"
