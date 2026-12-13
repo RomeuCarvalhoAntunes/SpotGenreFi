@@ -32,6 +32,9 @@ flowchart LR
 | `insights.py` | Indicadores dos painéis, ranking sem duplicação e amostra de revisão |
 | `classifier.py` | Decisões explicáveis a partir das evidências por faixa |
 | `spotify.py` | OAuth PKCE, renovação, leitura e gravação separadas |
+| `evidence.py` | Validade de evidências, resultados tipados e histórico de consultas |
+| `calibration.py` | Amostras 30/20, propostas, avaliação contrafactual e aprovação validada |
+| `routes_review.py` e `routes_calibration.py` | Fluxos de revisão de idioma e calibração, com CSRF e trava compartilhados |
 | `enrichment.py` | Correspondência conservadora de gravações e consultas externas |
 | `service.py` | Importação, controle da sessão, revisão, prévias e recuperação |
 | `analysis.py` e `jobs.py` | Filas por provedor, limitação de frequência, parada cooperativa e evidências por faixa |
@@ -60,6 +63,17 @@ Logs de acesso ficam desativados no comando de produção para evitar registrar 
 
 ## Evolução
 
-A versão inicial do esquema é 1. Uma evolução de estrutura deve incluir migração explícita e backup antes da aplicação. Os perfis persistidos preservam as edições do usuário. Cada ajuste muda a versão da taxonomia e invalida prévias anteriores.
+O esquema atual é 2. A migração de 1 para 2 cria histórico de consultas, amostras, rótulos e avaliações dentro de uma transação, após backup. Falhas antigas ganham categoria desconhecida sem inferir códigos HTTP. A restauração aceita versões 1 e 2 e migra backups antigos; versões futuras são rejeitadas. Os perfis persistidos preservam as edições do usuário. Cada ajuste muda a versão da taxonomia e invalida prévias anteriores.
 
 `workflow.mjs` controla seleção de origens, seleção de todas as músicas filtradas e o acompanhamento de consultas. `modal.mjs` abre playlists e faixas em um diálogo com navegação interna, abas acessíveis e links diretos para o Spotify. As listas remotas usam paginação de 50 músicas por consulta; a leitura do pop-up não importa faixas para o catálogo.
+
+
+## Avaliação de critérios
+
+`CalibrationSample` fixa 50 gravações reais, excluindo as referências de `taxonomy.py`. `CalibrationItem` guarda 30 referências e 20 gravações de validação. Somente referências geram aliases; identidade de artista não é evidência de gênero. Os rótulos editoriais da amostra não alteram `Track`.
+
+`RuleTrial` guarda resultados atuais e candidatos, decisões por faixa e revisões de catálogo e rótulos. A predição usa cópias dos perfis e ignora decisões e idiomas manuais. O caminho de aprovação antigo também passa pela validação: revisão atual, prazo de 30 minutos, suporte independente nas referências, automação e nenhum erro conhecido na validação. A aprovação recalcula os resultados e o suporte, faz backup e altera apenas o perfil e suas revisões.
+
+`SourceAttempt` separa resultado da consulta de `Evidence`. Diagnósticos registram tentativas sem substituir evidências. Falhas e ausência de resultado novo preservam correspondências positivas anteriores; o classificador exige validade de até 30 dias para evidências externas.
+
+A revisão de [termos Spotify de dezembro](spotify-2026.md) registra restrições e pendências de adequação. Funcionalidade implementada e permissão contratual são questões distintas; o desenvolvimento com IA não deve inspecionar conteúdo da conta real.

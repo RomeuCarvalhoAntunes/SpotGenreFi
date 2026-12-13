@@ -61,3 +61,14 @@ A importação e análise podem abranger uma, várias ou todas as origens. Selec
 Consultas independentes usam filas por fonte, janela limitada de faixas e controle de frequência por requisição, inclusive nas tentativas. MusicBrainz mantém uma requisição a cada 1,1 segundo e um worker; Last.fm e LRCLIB têm workers configuráveis e intervalos locais. Limites pausam a fonte afetada. O usuário pode parar a sessão ou uma fonte individual; respostas já em andamento são aguardadas e resultados concluídos ficam salvos. Uma importação parada antes da transação não substitui os vínculos antigos.
 
 A página Análise mostra faixa, artista, fonte, estado e duração das consultas em andamento. O painel expansível conserva os últimos 200 eventos com destino sem parâmetros, resposta HTTP, espera, tentativa e erro. Não conserva letras, chaves nem tokens. O processo da aplicação pode rodar em segundo plano, com log local próprio, separado desse acompanhamento de consulta.
+
+
+## Calibração e diagnóstico
+
+O diagnóstico é uma operação explícita sobre uma gravação do catálogo por provedor, sem mudar classificação ou evidências. Tentativas ficam registradas com estado, HTTP e código conhecido, tempo e número de requisições, sem letras ou credenciais. Erros não apagam evidências positivas; os provedores externos têm validade de 30 dias.
+
+Português genérico exige confirmação da variante brasileira em uma fila própria, com seleção em lote, prévia de efeito e validação da revisão do catálogo. Faixas confirmadas e idiomas desconhecidos não entram nessa fila.
+
+Uma amostra tem 50 gravações revisadas pelo usuário, com composição substituível antes do início: 30 referências propõem critérios e 20 validam resultados. Referências fixas do projeto ficam fora. Propostas exigem ao menos duas gravações com créditos principais distintos, sem conflito nas referências. A avaliação não usa os rótulos para predizer nem muda decisões do catálogo. A aprovação manual exige uma avaliação atual, ao menos um resultado automático e nenhum erro conhecido nas 20 gravações; cobertura, abstenções e acertos têm denominadores explícitos. Sem esses requisitos, os critérios atuais permanecem.
+
+A atualização do esquema inclui backup antes da migração e mantém restauração de backups anteriores. As implicações da política publicada em dezembro de 2026 estão documentadas em [Spotify em 2026](spotify-2026.md); a implementação não afirma autorização para enriquecimento, análise ou uso do nome atual sob a política atualizada.

@@ -2,6 +2,8 @@
 
 Catálogo pessoal do Spotify com classificação por faixa e playlists inteligentes. A interface segue a identidade visual da Vértice, com Inter nos títulos, fonte de sistema nos textos e verde em detalhes.
 
+A revisão das mudanças de dezembro de 2026 e dos impactos sobre nome, letras, classificação e retenção está em [Spotify em 2026](docs/spotify-2026.md). A entrega funcional não atesta conformidade com a política atualizada.
+
 ## Iniciar com Docker
 
 Pré-requisitos: Docker com Compose e permissão para executar o Docker no seu computador.
@@ -29,7 +31,7 @@ Em **Configurações**, a seção **Preparação para a primeira sessão** indic
 
 ## Como usar uma sessão
 
-1. Em **Biblioteca**, confira as playlists próprias ou colaborativas e as músicas curtidas. A lista é consultada na primeira abertura após conectar; use **Atualizar playlists e curtidas** quando quiser atualizar as origens.
+1. Em **Biblioteca**, confira as playlists disponíveis à sua conta e as músicas curtidas. A lista é consultada na primeira abertura após conectar; use **Atualizar playlists e curtidas** quando quiser atualizar as origens.
 2. Selecione uma, várias ou todas as origens. **Selecionar tudo** inclui curtidas; **Selecionar todas as playlists** conserva a seleção das curtidas.
 3. Clique no nome de uma playlist para ver as músicas em um pop-up paginado. Clique numa faixa para abrir as abas **Classificação** e **Detalhes**, com botão **Ouvir no Spotify**.
 4. Use **Importar e analisar selecionadas**. Em **Análise**, acompanhe cada faixa e fonte em paralelo. **Parar sessão** interrompe o agendamento e aguarda as consultas já enviadas; **Parar esta fonte** pausa apenas o provedor escolhido.
@@ -56,11 +58,31 @@ O detector de idiomas trabalha localmente sobre a letra consultada no LRCLIB. El
 
 As letras ficam na memória da consulta. O banco conserva o idioma, contagens por idioma e a referência do registro, além de tags, datas e evidências dos demais provedores. Os resultados por fonte e por faixa são atualizados em novas consultas; o cache de análise é reutilizado por até 30 dias. Os limites de serviço e `Retry-After` são respeitados.
 
-As correções podem produzir sugestões de termos equivalentes quando duas ou mais faixas confirmadas sustentarem o mesmo vínculo. A tela de impacto permite conferir as faixas afetadas antes de aprovar o critério. A referência editorial da Novabrasil pode ser registrada por URL na revisão de uma faixa.
+Novos critérios são propostos a partir das referências revisadas em **Calibração** e exigem avaliação separada antes da aprovação. A tela de impacto mostra o efeito previsto e a comparação entre os critérios atuais e o candidato. A referência editorial da Novabrasil pode ser registrada por URL na revisão de uma faixa.
 
 As referências fornecidas durante o planejamento ficam em `app/taxonomy.py`. As duas faixas identificadas por URI preservam a confirmação explícita do usuário. As referências textuais por título e artista geram uma sugestão para confirmar a gravação encontrada no catálogo.
 
 O sistema apresenta o total classificado e o resultado entre as músicas automáticas revisadas. Esses números permitem acompanhar sua experiência com o catálogo.
+
+## Diagnóstico e revisão de idioma
+
+Em **Análise → Diagnóstico das fontes → Verificar fontes**, selecione os provedores. A operação consulta uma única gravação real por fonte, podendo fazer tentativas limitadas; não muda evidências nem classificações. O status salvo distingue configuração incompleta, autorização rejeitada, limite, indisponibilidade, resposta incompatível, correspondência e ausência de correspondência. Recarregue após concluir. A revisão de uma faixa mostra as últimas 30 consultas, com data, duração, número de requisições, HTTP e código da fonte quando disponíveis. Falhas antigas migradas não recebem códigos inventados.
+
+Falhas e ausência de nova correspondência preservam a última evidência positiva. O motor só a utiliza enquanto estiver válida, por até 30 dias para os provedores externos. Fontes com falha de configuração, autorização, limite ou indisponibilidade ficam pausadas naquela sessão. É possível retomar posteriormente.
+
+Em **Músicas → Confirmar português brasileiro em lote**, selecione faixas ou toda a fila de português com variante incerta. Confira a prévia e confirme. Faixas sem idioma identificado e classificações manuais ficam fora dessa fila. A confirmação altera o idioma e reavalia as evidências, sem garantir uma classificação musical. A prévia expira em 30 minutos e fica inválida se o catálogo mudar.
+
+## Calibração com suas referências
+
+1. Abra **Calibração** e selecione 50 gravações do catálogo. Referências fixas do projeto não participam da medição. São necessárias ao menos 50 gravações elegíveis.
+2. Confira as cinco páginas e substitua entradas, se necessário, pela URI de outra gravação importada. Depois confirme a composição e inicie a revisão.
+3. Defina gênero ou subgênero e idioma para cada gravação. Os rótulos ficam na amostra; classificações do catálogo permanecem preservadas. É possível corrigir os rótulos mais tarde, invalidando avaliações anteriores.
+4. Depois das 50 revisões, use **Propor critérios das 30 referências**. Um termo precisa aparecer em pelo menos duas gravações, com créditos principais distintos e sem classificações conflitantes nas referências. Nomes de artistas não viram critérios de gênero.
+5. Compare cada candidato nas **20 faixas de validação**. Elas não geram os critérios. A comparação ignora os rótulos e idiomas manuais ao predizer; não modifica as gravações do catálogo.
+6. Confira cobertura, abstenções, erros e acertos de gênero principal, subgênero e idioma, com seus denominadores. Só há elegibilidade para aprovação com suporte nas referências, pelo menos uma classificação automática e zero erros conhecidos na validação. Isso descreve a amostra e não garante a precisão nas demais músicas.
+7. A aprovação exige sua ação na tela de impacto e uma avaliação atual, válida por 30 minutos. Mudanças no catálogo, nos perfis ou nos rótulos exigem nova avaliação. Sem aprovação, os critérios atuais continuam ativos. Critérios aprovados entram na próxima análise; decisões manuais não são sobrescritas.
+
+A migração do esquema 1 para 2 faz backup antes de adicionar histórico e calibração. Backups da versão 1 continuam restauráveis e são migrados durante a restauração. Faça a atualização com a aplicação ociosa e reinicie o processo para carregar o novo código.
 
 ## Painéis e animações
 
