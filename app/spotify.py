@@ -23,6 +23,12 @@ class RateLimited(RemoteError):
     pass
 
 
+def same_account(stored, current):
+    if stored.get("account_id") and current.get("account_id"):
+        return stored["account_id"] == current["account_id"]
+    return bool(stored.get("id") and stored["id"] == current.get("id"))
+
+
 def spotify_image(images):
     for image in images or []:
         value = image.get("url") if isinstance(image, dict) else None
@@ -117,11 +123,13 @@ class Spotify:
             raise RemoteError(
                 "A conexão não foi concluída. Confira a URI de retorno e tente novamente."
             )
-        self._save_token(response.json())
+        self._save_token(response.json(), authorization=True)
 
-    def _save_token(self, token):
+    def _save_token(self, token, authorization=False):
         data = self.tokens.read()
         data.update(token)
+        if authorization:
+            data["authorized_at"] = time.time()
         data["expires_at"] = time.time() + token.get("expires_in", 3600) - 60
         if not data.get("refresh_token"):
             raise RemoteError(
@@ -144,6 +152,16 @@ class Spotify:
                     },
                 )
                 if response.status_code != 200:
+                    try:
+                        rejected = response.json()
+                    except ValueError:
+                        rejected = {}
+                    if (
+                        response.status_code == 400
+                        and isinstance(rejected, dict)
+                        and rejected.get("error") == "invalid_grant"
+                    ):
+                        self.tokens.clear()
                     raise RemoteError(
                         "A autorização expirou ou foi revogada. Conecte novamente para retomar."
                     )
@@ -240,13 +258,9 @@ class Spotify:
     def saved_tracks(self):
         return self.pages("me/tracks?limit=50")
 
-    def available_playlists(self, profile=None):
-        me = profile or self.read("me")
-        return [
-            item
-            for item in self.pages("me/playlists?limit=50")
-            if item.get("owner", {}).get("id") == me["id"] or item.get("collaborative")
-        ]
+    def available_playlists(self):
+        # Personal permite ler playlists acessíveis de outros proprietários.
+        return self.pages("me/playlists?limit=50")
 
     @staticmethod
     def identifier(value):

@@ -53,7 +53,7 @@ from app.models import (
 )
 from app.service import Service
 from app.setup import setup_checks, valid_callback
-from app.spotify import Spotify, spotify_image
+from app.spotify import Spotify, spotify_image, same_account
 from app.taxonomy import normalize
 
 ROOT = Path(__file__).parent
@@ -842,7 +842,7 @@ def create_app(settings=None):
 
     def refresh_library_data():
         profile = spotify.read("me")
-        items = spotify.available_playlists(profile)
+        items = spotify.available_playlists()
         liked = spotify.read("me/tracks", params={"limit": 1})
         playlist_page = spotify.read("me/playlists", params={"limit": 1})
         normalized = []
@@ -874,6 +874,7 @@ def create_app(settings=None):
                 {
                     **account,
                     "id": profile["id"],
+                    "account_id": profile.get("account_id"),
                     "name": profile.get("display_name") or profile["id"],
                     "image": avatar,
                     "updated_at": datetime.now(ZoneInfo("America/Sao_Paulo")).strftime(
@@ -970,14 +971,18 @@ def create_app(settings=None):
             me = spotify.read("me")
             with database.session() as session:
                 account = get_setting(session, "account")
-                if account and account["id"] != me["id"]:
+                if account and not same_account(account, me):
                     raise ValueError(
                         "Este catálogo pertence a outra conta. Use o fluxo de desconexão antes de trocar de conta."
                     )
                 set_setting(
                     session,
                     "account",
-                    {"id": me["id"], "name": me.get("display_name", "Conta pessoal")},
+                    {
+                        "id": me["id"],
+                        "account_id": me.get("account_id"),
+                        "name": me.get("display_name", "Conta pessoal"),
+                    },
                 )
         except Exception:
             if previous:
