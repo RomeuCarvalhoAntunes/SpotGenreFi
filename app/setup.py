@@ -33,6 +33,7 @@ def valid_callback(uri):
             "/health",
             "/api/progress",
             "/auth/start",
+            "/auth/disconnect",
         )
         available_path = (
             bool(re.fullmatch(r"/[A-Za-z0-9_/-]+", parsed.path))

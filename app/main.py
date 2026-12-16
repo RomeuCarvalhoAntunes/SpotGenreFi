@@ -1054,6 +1054,21 @@ def create_app(settings=None):
             "Catálogo restaurado. Prepare uma nova prévia antes de sincronizar.",
         )
 
+    @app.post("/auth/disconnect")
+    @local_edit
+    def disconnect_session():
+        service.require_idle()
+        spotify.tokens.clear()
+        with database.session() as session:
+            for item in session.scalars(
+                select(Setting).where(Setting.key.startswith("oauth:"))
+            ):
+                session.delete(item)
+        return redirect(
+            "/",
+            "Spotify desconectado neste aplicativo. Conecte novamente para repetir o fluxo; o catálogo foi preservado.",
+        )
+
     @app.post("/settings/disconnect")
     @local_edit
     async def disconnect(request: Request):

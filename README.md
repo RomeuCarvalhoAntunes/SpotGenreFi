@@ -66,7 +66,7 @@ Uma fonte específica pode sustentar a aceitação automática. Identidade incer
 
 O detector de idiomas trabalha localmente sobre a letra consultada no LRCLIB. Ele identifica português de forma geral. A confirmação da variante brasileira poderá ser solicitada. O catálogo permite definir o idioma em várias faixas selecionadas e reavaliar as evidências salvas. As classificações já confirmadas ficam preservadas.
 
-As letras ficam na memória da consulta. O banco conserva o idioma, contagens por idioma e a referência do registro, além de tags, datas e evidências dos demais provedores. Os resultados por fonte e por faixa são atualizados em novas consultas; o cache de análise é reutilizado por até 30 dias. Os limites de serviço e `Retry-After` são respeitados.
+As letras ficam na memória da consulta. O banco conserva o idioma, contagens por idioma e a referência do registro, além de tags, datas e evidências dos demais provedores. Os resultados por fonte e por faixa são atualizados em novas consultas; resultados positivos são reutilizados enquanto corresponderem à identidade da gravação, sem vencimento automático; respostas sem correspondência ficam em cache por até 30 dias. Os limites de serviço e `Retry-After` são respeitados.
 
 Novos critérios são propostos a partir das referências revisadas em **Calibração** e exigem avaliação separada antes da aprovação. A tela de impacto mostra o efeito previsto e a comparação entre os critérios atuais e o candidato. A referência editorial da Novabrasil pode ser registrada por URL na revisão de uma faixa.
 
@@ -78,7 +78,7 @@ O sistema apresenta o total classificado e o resultado entre as músicas automá
 
 Em **Análise → Diagnóstico das fontes → Verificar fontes**, selecione os provedores. A operação consulta uma única gravação real por fonte, podendo fazer tentativas limitadas; não muda evidências nem classificações. O status salvo distingue configuração incompleta, autorização rejeitada, limite, indisponibilidade, resposta incompatível, correspondência e ausência de correspondência. Recarregue após concluir. A revisão de uma faixa mostra as últimas 30 consultas, com data, duração, número de requisições, HTTP e código da fonte quando disponíveis. Falhas antigas migradas não recebem códigos inventados.
 
-Falhas e ausência de nova correspondência preservam a última evidência positiva. O motor só a utiliza enquanto estiver válida, por até 30 dias para os provedores externos. Fontes com falha de configuração, autorização, limite ou indisponibilidade ficam pausadas naquela sessão. É possível retomar posteriormente.
+Falhas e ausência de nova correspondência preservam a última evidência positiva. O motor só a utiliza enquanto estiver válida, sem vencimento para resultados positivos dos provedores externos, desde que a identidade da gravação continue a mesma. Fontes com falha de configuração, autorização, limite ou indisponibilidade ficam pausadas naquela sessão. É possível retomar posteriormente.
 
 Em **Músicas → Confirmar português brasileiro em lote**, selecione faixas ou toda a fila de português com variante incerta. Confira a prévia e confirme. Faixas sem idioma identificado e classificações manuais ficam fora dessa fila. A confirmação altera o idioma e reavalia as evidências, sem garantir uma classificação musical. A prévia expira em 30 minutos e fica inválida se o catálogo mudar.
 
@@ -141,3 +141,18 @@ Os módulos são organizados por responsabilidade. Comece por [especificação](
 As verificações locais conferem a inicialização real com catálogo vazio, os perfis de gênero, as páginas, a configuração da callback e a proteção dos formulários. Os filtros JavaScript têm verificações independentes dos serviços. Consultas e gravações no Spotify utilizam o cliente real, após autorização da conta pelo painel.
 
 A conexão e as gravações em uma conta real precisam ser verificadas pelo usuário através dos fluxos de autorização e confirmação do painel. Os direitos sobre o conteúdo dos serviços consultados permanecem sujeitos aos respectivos termos.
+
+
+Para repetir somente a conexão, use **Configurações → Desconectar Spotify e manter catálogo**. Isso remove a autorização local e os fluxos OAuth pendentes, preservando músicas, evidências, decisões e backups. O fluxo separado **Desconectar e apagar dados** continua disponível para excluir os dados da conexão.
+
+## Consultas, metadados e seleção global
+
+Resultados positivos de um provedor são reutilizados sem nova consulta por prazo. A identidade inclui URI, título, créditos, ISRC e duração; alterações nesses dados invalidam o resultado daquele provedor. Uma falha posterior não apaga evidências válidas anteriores. O campo de nova consulta continua disponível para atualização explícita. Respostas antigas sem correspondência são reavaliadas uma vez para aproveitar as novas buscas.
+
+MusicBrainz tenta ISRC e, na ausência de correspondência segura, título e crédito principal. Uma gravação identificada recebe consulta específica de tags e gêneros. LRCLIB tenta o registro exato e depois pesquisa alternativas, sempre conferindo créditos, versão e duração; letras divergentes não são escolhidas arbitrariamente. Last.fm continua dependendo das permissões e da assinatura exigida pelo provedor.
+
+A importação completa dados ausentes em lotes de até 50 faixas no Spotify. Valores ausentes ou nulos não substituem campos já conhecidos. Capas de álbuns são exibidas no catálogo e nas listas das origens; a ausência de capa usa um símbolo neutro. Gênero e idioma manuais continuam preservados.
+
+**Selecionar todas as playlists** inclui todas as disponíveis na importação, inclusive fora da busca da tela. A seleção das curtidas é independente; **Selecionar tudo** também inclui curtidas. Uma playlist rejeitada com 403 ou ausente com 404 é informada no resumo e não impede a leitura das demais; seus vínculos anteriores permanecem intactos.
+
+A dashboard distingue faixas únicas por URI, presenças nas origens, faixas compartilhadas e repetições. Possíveis duplicatas são URIs distintas com o mesmo ISRC e tipo de versão; não são unidas ou apagadas. Esses indicadores cobrem o catálogo importado, enquanto curtidas e playlists da conta usam a última atualização do perfil.
