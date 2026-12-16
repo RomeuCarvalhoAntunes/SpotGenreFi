@@ -1,6 +1,8 @@
+{% from "_album_thumb.html" import album_thumb %}
 <div data-modal-content data-popup-title="{{ track.title }}">
   <div class="page-heading">
     <div>
+      {{ album_thumb(cover, track.title) }}
       <p class="eyebrow">{{ track.artist_names }}</p>
       <h2>{{ track.title }}</h2>
       <p>{{ track.album }}</p>
@@ -69,7 +71,7 @@
       </dd>
       <dt>Duração</dt>
       <dd>
-        {{ track.duration_ms // 60000 }}:{{ '%02d'|format((track.duration_ms // 1000) % 60) }}
+        {% if track.duration_ms %}{{ track.duration_ms // 60000 }}:{{ '%02d'|format((track.duration_ms // 1000) % 60) }}{% else %}Não informada{% endif %}
       </dd>
       <dt>ISRC</dt>
       <dd>

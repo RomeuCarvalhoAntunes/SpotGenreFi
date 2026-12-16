@@ -42,6 +42,7 @@
             </form>
         </div>
     </section>
+    {% if stats.execution.get('import_summary') and stats.execution.import_summary.skipped %}<section class="notice section"><div><strong>{{ stats.execution.import_summary.completed }} origens importadas; {{ stats.execution.import_summary.skipped|length }} sem acesso.</strong><p>As outras origens continuam na análise e os dados anteriores das origens sem acesso foram preservados.</p><details><summary>Ver origens sem acesso</summary>{% for item in stats.execution.import_summary.skipped %}<p>{{ item.name }} · HTTP {{ item.http_status }}</p>{% endfor %}</details></div></section>{% endif %}
     <section class="section" aria-labelledby="live-title">
         <div class="section-heading">
             <h2 id="live-title">Consultas em andamento</h2>

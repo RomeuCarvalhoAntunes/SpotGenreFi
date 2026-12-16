@@ -65,7 +65,7 @@ A página Análise mostra faixa, artista, fonte, estado e duração das consulta
 
 ## Calibração e diagnóstico
 
-O diagnóstico é uma operação explícita sobre uma gravação do catálogo por provedor, sem mudar classificação ou evidências. Tentativas ficam registradas com estado, HTTP e código conhecido, tempo e número de requisições, sem letras ou credenciais. Erros não apagam evidências positivas; os provedores externos têm validade de 30 dias.
+O diagnóstico é uma operação explícita sobre uma gravação do catálogo por provedor, sem mudar classificação ou evidências. Tentativas ficam registradas com estado, HTTP e código conhecido, tempo e número de requisições, sem letras ou credenciais. Erros não apagam evidências positivas; evidências positivas dos provedores externos são reutilizadas enquanto a identidade da gravação permanecer válida.
 
 Português genérico exige confirmação da variante brasileira em uma fila própria, com seleção em lote, prévia de efeito e validação da revisão do catálogo. Faixas confirmadas e idiomas desconhecidos não entram nessa fila.
 

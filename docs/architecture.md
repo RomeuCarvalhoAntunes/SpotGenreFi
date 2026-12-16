@@ -74,6 +74,6 @@ O esquema atual é 2. A migração de 1 para 2 cria histórico de consultas, amo
 
 `RuleTrial` guarda resultados atuais e candidatos, decisões por faixa e revisões de catálogo e rótulos. A predição usa cópias dos perfis e ignora decisões e idiomas manuais. O caminho de aprovação antigo também passa pela validação: revisão atual, prazo de 30 minutos, suporte independente nas referências, automação e nenhum erro conhecido na validação. A aprovação recalcula os resultados e o suporte, faz backup e altera apenas o perfil e suas revisões.
 
-`SourceAttempt` separa resultado da consulta de `Evidence`. Diagnósticos registram tentativas sem substituir evidências. Falhas e ausência de resultado novo preservam correspondências positivas anteriores; o classificador exige validade de até 30 dias para evidências externas.
+`SourceAttempt` separa resultado da consulta de `Evidence`. Diagnósticos registram tentativas sem substituir evidências. Falhas e ausência de resultado novo preservam correspondências positivas anteriores; o classificador reutiliza resultados positivos da mesma identidade de gravação, sem vencimento automático.
 
 A revisão de [termos Spotify de dezembro](spotify-2026.md) registra restrições e pendências de adequação. Funcionalidade implementada e permissão contratual são questões distintas; o desenvolvimento com IA não deve inspecionar conteúdo da conta real.

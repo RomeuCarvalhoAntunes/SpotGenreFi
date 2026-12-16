@@ -23,6 +23,7 @@
   <form method="post" action="/jobs/import" id="source-selection-form">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="scope" value="sources">
+    <input type="hidden" name="source_mode" value="selected" data-source-mode>
     <div class="dashboard-toolbar">
       <div class="actions">
         <button type="button" class="secondary" data-select-sources="all">Selecionar tudo</button>
@@ -35,25 +36,26 @@
       </label>
     </div>
     <p class="filter-summary" data-source-selection-count role="status">Selecione as origens abaixo.</p>
-    <div class="source-grid">
+    <div class="source-grid library-sources">
       {% for item in sources %}
         <article class="panel source-card"
                  data-source-card
                  data-source-name="{{ item.name }}">
 <a class="source-cover" href="/library/source/{{ item.id|urlquote }}" data-modal-url="/library/source/{{ item.id|urlquote }}" aria-label="Abrir {{ item.name }}">{% if item.id == 'liked' %}<img src="/static/brand/liked-songs.svg" alt="Músicas curtidas" loading="lazy">{% elif item.image %}<img src="{{ item.image }}" alt="Capa de {{ item.name }}" loading="lazy">{% else %}<span class="source-cover-fallback" aria-hidden="true">♫</span>{% endif %}</a>
 
-          <label class="check source-title">
+          <div class="source-card-tools"><label class="check source-title">
             <input type="checkbox"
                    name="sources"
                    value="{{ item.id }}"
+                   aria-label="Selecionar {{ item.name }}"
                    {% if item.selected %}checked{% endif %}
                    {% if item.unavailable %}disabled{% endif %}>
-            <span>Selecionar origem</span>
+            <span>Selecionar</span>
           </label>
-          <span class="badge muted">{{ 'Curtidas' if item.id == 'liked' else 'Playlist' }}</span>
+          <span class="badge muted">{{ 'Curtidas' if item.id == 'liked' else 'Playlist' }}</span></div>
           <h2>
             <a href="/library/source/{{ item.id|urlquote }}"
-               data-modal-url="/library/source/{{ item.id|urlquote }}">{{ item.name }}</a>
+               data-modal-url="/library/source/{{ item.id|urlquote }}" title="{{ item.name }}">{{ item.name }}</a>
           </h2>
           <dl class="source-counts">
             <div>

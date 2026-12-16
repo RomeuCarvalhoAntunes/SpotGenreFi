@@ -1,0 +1,3 @@
+{% macro album_thumb(url, title) -%}
+{% if url %}<img class="album-thumb" src="{{ url }}" alt="Capa do álbum de {{ title }}" loading="lazy" width="40" height="40">{% else %}<span class="album-thumb album-placeholder" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg></span>{% endif %}
+{%- endmacro %}

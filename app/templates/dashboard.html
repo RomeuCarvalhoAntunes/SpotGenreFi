@@ -18,7 +18,11 @@
 {% if connected %}<form method="post" action="/account/refresh"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary" data-idle {% if busy %}disabled{% endif %}>Atualizar dados da conta</button></form>{% endif %}
 </section>
 <section class="metrics account-metrics section" aria-label="Resumo da conta">
-{% for key,label,href in [('spotify_liked','Músicas curtidas','/library'),('spotify_playlists','Playlists na conta','/library'),('total','Músicas no catálogo','/tracks'),('pending','Para revisar','/tracks?status=review')] %}<a class="metric" href="{{ href }}"><span>{{ label }}</span><strong data-stat="{{ key }}">{{ stats[key] if stats[key] is not none else '—' }}</strong></a>{% endfor %}
+{% for key,label,href in [('spotify_liked','Músicas curtidas no Spotify','/library'),('spotify_playlists','Playlists na conta','/library'),('unique_tracks','Faixas únicas importadas','/tracks'),('pending','Para revisar','/tracks?status=review')] %}<a class="metric" href="{{ href }}"><span>{{ label }}</span><strong data-stat="{{ key }}">{{ stats[key] if stats[key] is not none else '—' }}</strong></a>{% endfor %}
+</section>
+<section class="panel section library-overview"><div class="section-heading"><h2>Organização da biblioteca importada</h2><span class="badge muted"><b data-stat="imported_sources">{{ stats.imported_sources }}</b> origens</span></div>
+<div class="metrics library-counts">{% for key,label in [('source_entries','Presenças nas origens'),('shared_tracks','Em mais de uma origem'),('repeated_within_sources','Repetições na mesma origem'),('possible_duplicates','Possíveis duplicatas')] %}<div class="metric"><span>{{ label }}</span><strong data-stat="{{ key }}">{{ stats[key] if stats[key] is not none else '—' }}</strong></div>{% endfor %}</div>
+<p class="form-help">Faixas únicas são contadas por URI. Uma música pode estar em várias playlists e nas curtidas. Repetições dentro de cada playlist passam a ser contadas na próxima importação. Possíveis duplicatas são URIs diferentes com o mesmo ISRC e tipo de versão; nenhuma gravação é unida ou removida. Os números cobrem as origens importadas, não toda a conta antes da importação.</p>
 </section>
 <div class="catalog-coverage"><span><b data-stat="accepted">{{ stats.accepted }}</b> de <b data-stat="total">{{ stats.total }}</b> músicas catalogadas com classificação aceita</span><a href="/insights">Ver estatísticas</a></div>
   <section class="panel" aria-labelledby="current-session-title">

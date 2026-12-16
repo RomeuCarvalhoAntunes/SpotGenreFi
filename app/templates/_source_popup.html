@@ -1,3 +1,4 @@
+{% from "_album_thumb.html" import album_thumb %}
 <div data-modal-content data-popup-title="{{ source.name }}">
   <div class="page-heading">
     <div>
@@ -27,10 +28,10 @@
       <tbody>
         {% for item in rows %}
           <tr>
-            <td>
+            <td><div class="track-with-cover">{{ album_thumb(item.image, item.title) }}
               <a href="/music-details?uri={{ item.uri|urlquote }}"
                  data-modal-url="/music-details?uri={{ item.uri|urlquote }}">{{ item.title }}</a>
-            </td>
+            </div></td>
             <td>{{ item.artists }}</td>
             <td>{{ item.album }}</td>
             <td>{{ 'Importada' if item.catalogued else 'Ainda não importada' }}</td>

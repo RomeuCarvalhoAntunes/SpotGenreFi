@@ -1,3 +1,4 @@
+{% from "_album_thumb.html" import album_thumb %}
 {% extends "base.html" %}{% block title %}Catálogo{% endblock %}
 {% block content %}
 <a class="back-link" href="/review/portuguese">Confirmar português brasileiro em lote</a>
@@ -117,7 +118,7 @@
                        value="{{ track.uri }}"
                        aria-label="Selecionar {{ track.title }}">
               </td>
-              <td>
+              <td><div class="track-with-cover">{{ album_thumb(covers.get(track.uri, ''), track.title) }}<div>
                 <a class="track-title"
                    href="/music-details?uri={{ track.uri|urlquote }}"
                    data-modal-url="/music-details?uri={{ track.uri|urlquote }}">{{ track.title }}</a>
@@ -125,7 +126,7 @@
                 {% if track.local or not track.playable %}
                   <span class="table-secondary">Disponibilidade pendente no Spotify</span>
                 {% endif %}
-              </td>
+              </div></div></td>
               <td>
                 {% if track.genre_id in genre_map %}{{ genre_map[track.genre_id].name }}{% elif track.suggestions %}
                   <span class="muted">
