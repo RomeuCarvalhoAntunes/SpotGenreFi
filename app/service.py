@@ -12,7 +12,8 @@ from types import SimpleNamespace
 from sqlalchemy import delete, select
 
 from app.classifier import classify
-from app.analysis import Analyzer, PROVIDERS
+from app.analysis import Analyzer
+from app.providers import PROVIDERS, PROVIDER_NAMES, resolve_providers
 from app.jobs import OperationStopped, check_stop
 from app.evidence import fresh, latest_attempts, OUTCOMES, FAILURES
 from app.insights import dashboard_insights
@@ -94,8 +95,10 @@ class Service:
             self.execution = {}
             self.running_job = None
         self.cancel_event.clear()
-        for event in self.enricher.provider_events.values():
-            event.clear()
+        self.enricher.reset_sources()
+        with self.enricher.discogs_lock:
+            self.enricher.discogs_cache.clear()
+            self.enricher.discogs_search_cache.clear()
 
     def cleanup_disconnected(self):
         if self.spotify.connected:
@@ -136,16 +139,12 @@ class Service:
     def start(self, kind, preview_id=None, force=False, selection=None, providers=None):
         if kind not in {"import", "classify", "diagnose", "sync", "cleanup"}:
             raise ValueError("Operação desconhecida.")
-        if providers is not None and (
-            not providers or not set(providers) <= set(PROVIDERS)
-        ):
-            raise ValueError("Selecione ao menos uma fonte de análise válida.")
+        providers = resolve_providers(providers)
         if not self.work_lock.acquire(blocking=False):
             raise ValueError("Já existe uma operação em andamento.")
         job_id = uuid.uuid4().hex
         self.cancel_event.clear()
-        for event in self.enricher.provider_events.values():
-            event.clear()
+        self.enricher.reset_sources()
         self.running_job = job_id
         self.execution = {
             "selection": selection,
@@ -528,6 +527,7 @@ class Service:
                 latest.append(
                     {
                         "provider": provider,
+                        "name": PROVIDER_NAMES[provider],
                         "attempt": item,
                         "label": OUTCOMES.get(item.outcome, "Não verificada")
                         if item

@@ -5,6 +5,7 @@ import re
 
 from app.domain import eligible
 from app.evidence import fresh
+from app.providers import recording_tags
 from app.taxonomy import REFERENCES, normalize
 
 
@@ -77,7 +78,14 @@ def classify(track, evidence, genres):
         return Decision(
             "suggested", language, reason="Evidências conflitantes sobre a gravação."
         )
-    tags = {normalize(tag) for item in payloads for tag in item.get("tags", [])}
+    tags = {normalize(tag) for item in payloads for tag in recording_tags(item)}
+    album_tags = {
+        normalize(tag)
+        for item in payloads
+        if item.get("scope") == "release"
+        for tag in item.get("album_tags", [])
+        if isinstance(tag, str)
+    }
     if "pagode baiano" in tags:
         return Decision(
             "suggested",
@@ -87,6 +95,14 @@ def classify(track, evidence, genres):
         )
     candidates = set()
     unsupported = set()
+    contextual = {
+        genre.id
+        for genre in active.values()
+        if {normalize(alias) for alias in genre.aliases} & album_tags
+        and (eligible(genre, language) or language in ("und", "mul", "pt"))
+    }
+    for genre_id in list(contextual):
+        contextual.difference_update(active[genre_id].parents)
     for genre in active.values():
         if {normalize(alias) for alias in genre.aliases} & tags:
             if eligible(genre, language):
@@ -115,7 +131,7 @@ def classify(track, evidence, genres):
         return Decision(
             "suggested",
             language,
-            candidates=sorted(candidates | unsupported),
+            candidates=sorted(candidates | unsupported | contextual),
             reason="Confirme o idioma predominante e, para português, a variante brasileira.",
         )
     if len(candidates) == 1:
@@ -137,6 +153,10 @@ def classify(track, evidence, genres):
     return Decision(
         "suggested",
         language,
-        candidates=sorted(unsupported),
-        reason="Faltam evidências específicas de um gênero elegível para esta faixa.",
+        candidates=sorted(unsupported | contextual),
+        reason=(
+            "Os estilos do lançamento são apenas contexto; confirme o gênero desta faixa."
+            if contextual
+            else "Faltam evidências específicas de um gênero elegível para esta faixa."
+        ),
     )

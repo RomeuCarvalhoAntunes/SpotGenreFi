@@ -88,11 +88,13 @@ def inputs(session):
 
 
 def tags_for(evidence, track=None):
+    from app.providers import recording_tags
+
     return {
         normalize(tag)
         for item in evidence
         if fresh(item, track=track) and item.payload.get("matched")
-        for tag in item.payload.get("tags", [])
+        for tag in recording_tags(item.payload)
         if isinstance(tag, str) and tag.strip()
     }
 

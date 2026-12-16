@@ -59,15 +59,22 @@
       <dd>
         {{ 'Chave configurada' if config.lastfm_key else 'Configure LASTFM_API_KEY no .env' }}
       </dd>
+      <dt>ListenBrainz</dt>
+      <dd>Consulta pública em lote, após verificar a gravação no MusicBrainz. Não precisa de chave.</dd>
+      <dt>Discogs</dt>
+      <dd>{{ 'Token configurado' if config.discogs_token else 'Configure DISCOGS_TOKEN no .env' }} · estilos do lançamento para revisão.</dd>
       <dt>LRCLIB</dt>
       <dd>
         Consulta pública de letras e indicação de instrumentais
       </dd>
     </dl>
-    <p class="form-help">As letras são processadas na análise. O catálogo guarda o idioma e as referências.</p>
+    <p class="form-help">As letras são processadas na análise. O catálogo guarda o idioma e as referências. O cache exibido do Discogs vale até seis horas.</p>
+    <p class="form-help">This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.</p>
     <div class="source-links">
       <a href="https://musicbrainz.org" target="_blank" rel="noreferrer">MusicBrainz</a>
       <a href="https://www.last.fm" target="_blank" rel="noreferrer">Powered by Last.fm</a>
+      <a href="https://listenbrainz.org" target="_blank" rel="noreferrer">ListenBrainz</a>
+      <a href="https://www.discogs.com" target="_blank" rel="noreferrer">Data provided by Discogs</a>
       <a href="https://lrclib.net" target="_blank" rel="noreferrer">LRCLIB</a>
     </div>
   </section>

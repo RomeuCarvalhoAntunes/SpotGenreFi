@@ -1,6 +1,6 @@
 """Consultas por gravação. Letras permanecem somente na memória da análise."""
 
-from collections import Counter
+from collections import Counter, OrderedDict
 from functools import lru_cache
 import re
 import time
@@ -13,6 +13,8 @@ import httpx
 from app.taxonomy import normalize
 from app.jobs import RequestGate, check_stop
 from app.evidence import SourceError
+from app.providers import PROVIDERS, LISTENBRAINZ_BATCH_SIZE, PROVIDER_HOSTS
+from app.models import utcnow
 
 
 @lru_cache(maxsize=1)
@@ -240,23 +242,28 @@ class Enricher:
         )
         self.cancel_event = threading.Event()
         self.context = threading.local()
-        self.provider_events = {
-            name: threading.Event() for name in ("musicbrainz", "lastfm", "lrclib")
-        }
+        self.provider_events = {name: threading.Event() for name in PROVIDERS}
         self.gates = {
             "musicbrainz.org": RequestGate(1.1),
             "ws.audioscrobbler.com": RequestGate(0.5),
             "lrclib.net": RequestGate(0.25),
+            "api.listenbrainz.org": RequestGate(1.1),
+            "api.discogs.com": RequestGate(1.1),
         }
+        self.discogs_cache = OrderedDict()
+        self.discogs_search_cache = OrderedDict()
+        self.discogs_lock = threading.RLock()
+
+    def reset_sources(self):
+        for event in self.provider_events.values():
+            event.clear()
 
     def request(self, url, params=None, collection=False):
         host = urlparse(url).hostname
         gate = self.gates[host]
-        provider = {
-            "musicbrainz.org": "musicbrainz",
-            "ws.audioscrobbler.com": "lastfm",
-            "lrclib.net": "lrclib",
-        }[host]
+        provider = next(
+            name for name, domain in PROVIDER_HOSTS.items() if domain == host
+        )
         for attempt in range(3):
             report = getattr(self.context, "report", None) or (
                 lambda state, message: None
@@ -269,7 +276,12 @@ class Enricher:
             metadata["requests"] = metadata.get("requests", 0) + 1
             started = time.monotonic()
             try:
-                response = self.http.get(url, params=params)
+                headers = (
+                    {"Authorization": f"Discogs token={self.settings.discogs_token}"}
+                    if provider == "discogs" and self.settings.discogs_token
+                    else {}
+                )
+                response = self.http.get(url, params=params, headers=headers)
             except httpx.HTTPError:
                 if attempt == 2:
                     raise SourceError(
@@ -281,6 +293,11 @@ class Enricher:
                 check_stop(self.cancel_event)
                 continue
             metadata["http_status"] = response.status_code
+            if (
+                provider == "discogs"
+                and response.headers.get("X-Discogs-Ratelimit-Remaining") == "0"
+            ):
+                gate.defer(60)
             try:
                 data = response.json()
             except ValueError:
@@ -387,11 +404,161 @@ class Enricher:
         )
         return {
             "matched": True,
+            "scope": "recording",
+            "source_family": "musicbrainz",
             "tags": tags,
             "recording_date": details.get("first-release-date")
             or recording.get("first-release-date", ""),
             "recording_id": identity,
         }, "https://musicbrainz.org/recording/" + identity
+
+    def listenbrainz_many(self, recording_ids):
+        """Uma consulta por lote, usando somente MBIDs já verificados pelo MusicBrainz."""
+        from app.catalog_sources import valid_mbid, listenbrainz_payload
+
+        identities = list(dict.fromkeys(recording_ids))
+        if (
+            not identities
+            or len(identities) > LISTENBRAINZ_BATCH_SIZE
+            or not all(map(valid_mbid, identities))
+        ):
+            raise ValueError("Lote de gravações ListenBrainz inválido.")
+        data = (
+            self.request(
+                "https://api.listenbrainz.org/1/metadata/recording/",
+                {"recording_mbids": ",".join(identities), "inc": "tag"},
+            )
+            or {}
+        )
+        return {
+            identity: (
+                listenbrainz_payload(identity, data),
+                "https://musicbrainz.org/recording/" + identity,
+            )
+            for identity in identities
+        }
+
+    def discogs_release(self, identity):
+        # A trava evita consultas duplicadas do mesmo lançamento entre workers.
+        with self.discogs_lock:
+            check_stop(self.cancel_event)
+            if self.provider_events["discogs"].is_set():
+                from app.jobs import SourceStopped
+
+                raise SourceStopped()
+            cached = self.discogs_cache.get(identity)
+            if cached and time.monotonic() - cached[0] < 21600:
+                self.discogs_cache.move_to_end(identity)
+                report = getattr(self.context, "report", None)
+                if report:
+                    report(
+                        "cached", "Detalhes do lançamento reutilizados nesta execução."
+                    )
+                return cached[1]
+            data = self.request(f"https://api.discogs.com/releases/{identity}")
+            if data is None:
+                return None
+            if data.get("id") != identity or not isinstance(
+                data.get("tracklist"), list
+            ):
+                raise SourceError(
+                    "invalid_response", "Discogs devolveu um lançamento incompatível."
+                )
+            for field in ("genres", "styles"):
+                if not isinstance(data.get(field, []), list) or not all(
+                    isinstance(tag, str) for tag in data.get(field, [])
+                ):
+                    raise SourceError(
+                        "invalid_response", "Discogs devolveu estilos incompatíveis."
+                    )
+            # Não conservar imagens, dados de usuários ou do marketplace.
+            release = {
+                field: data[field]
+                for field in ("id", "title", "artists", "tracklist", "genres", "styles")
+                if field in data
+            }
+            release["_fetched_at"] = utcnow()
+            self.discogs_cache[identity] = (time.monotonic(), release)
+            if len(self.discogs_cache) > 256:
+                self.discogs_cache.popitem(last=False)
+            return release
+
+    def discogs(self, track):
+        from app.catalog_sources import discogs_payload
+
+        if not self.settings.discogs_token:
+            raise SourceError(
+                "configuration",
+                "Configure DISCOGS_TOKEN no .env para pesquisar lançamentos.",
+            )
+        if not track.album or not track.title or not track.artists:
+            return {
+                "matched": False,
+                "reason": "Álbum, título ou créditos ausentes.",
+            }, "https://www.discogs.com"
+        releases = self.discogs_album(track)
+        payload, url = discogs_payload(track, releases)
+        return payload, url
+
+    def discogs_album(self, track):
+        # Uma pesquisa por álbum e crédito principal serve para todas as suas faixas.
+        key = (words(track.album), artist_words(track.artists[0]["name"]))
+        with self.discogs_lock:
+            check_stop(self.cancel_event)
+            if self.provider_events["discogs"].is_set():
+                from app.jobs import SourceStopped
+
+                raise SourceStopped()
+            cached = self.discogs_search_cache.get(key)
+            if cached and time.monotonic() - cached[0] < 21600:
+                self.discogs_search_cache.move_to_end(key)
+                report = getattr(self.context, "report", None)
+                if report:
+                    report(
+                        "cached",
+                        "Busca e detalhes do álbum reutilizados nesta execução.",
+                    )
+                return cached[1]
+            releases = self.discogs_album_search(track)
+            self.discogs_search_cache[key] = (time.monotonic(), releases)
+            if len(self.discogs_search_cache) > 256:
+                self.discogs_search_cache.popitem(last=False)
+            return releases
+
+    def discogs_album_search(self, track):
+        data = (
+            self.request(
+                "https://api.discogs.com/database/search",
+                {
+                    "type": "release",
+                    "artist": track.artists[0]["name"],
+                    "release_title": track.album,
+                    "per_page": 5,
+                    "page": 1,
+                },
+            )
+            or {}
+        )
+        if not isinstance(data.get("results"), list):
+            raise SourceError(
+                "invalid_response", "Discogs devolveu uma busca incompatível."
+            )
+        identities = list(
+            dict.fromkeys(
+                item["id"]
+                for item in data["results"][:5]
+                if isinstance(item, dict)
+                and item.get("type") == "release"
+                and type(item.get("id")) is int
+                and item["id"] > 0
+            )
+        )
+        releases = []
+        for identity in identities:
+            data = self.discogs_release(identity)
+            if data:
+                releases.append(data)
+        return releases
 
     def lastfm(self, track):
         if not self.settings.lastfm_key:

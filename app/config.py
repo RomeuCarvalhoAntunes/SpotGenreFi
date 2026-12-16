@@ -19,6 +19,8 @@ class Settings:
     contact: str = ""
     lastfm_workers: int = 4
     lrclib_workers: int = 4
+    discogs_token: str = ""
+    discogs_workers: int = 2
 
     @classmethod
     def from_env(cls):
@@ -31,4 +33,6 @@ class Settings:
             contact=os.getenv("MUSICBRAINZ_CONTACT", ""),
             lastfm_workers=max(1, min(8, int(os.getenv("LASTFM_WORKERS", "4")))),
             lrclib_workers=max(1, min(8, int(os.getenv("LRCLIB_WORKERS", "4")))),
+            discogs_token=os.getenv("DISCOGS_TOKEN", ""),
+            discogs_workers=max(1, min(4, int(os.getenv("DISCOGS_WORKERS", "2")))),
         )

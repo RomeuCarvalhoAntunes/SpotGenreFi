@@ -141,6 +141,9 @@ def create_app(settings=None):
     )
     app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
     templates = Jinja2Templates(directory=ROOT / "templates")
+    from app.providers import PROVIDER_NAMES
+
+    templates.env.globals["provider_names"] = PROVIDER_NAMES
     templates.env.filters["urlquote"] = lambda value: quote(str(value), safe="")
     templates.env.filters["pretty"] = lambda value: json.dumps(
         value, ensure_ascii=False, indent=2
@@ -493,7 +496,8 @@ def create_app(settings=None):
                     get_setting(session, "job:" + previous.id, {}) if previous else {}
                 )
             selection = execution.get("selection")
-            providers = list(execution.get("providers", {})) or providers
+            if providers is None:
+                providers = list(execution.get("providers", {})) or None
             if (
                 previous
                 and previous.kind == "import"

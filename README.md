@@ -11,7 +11,7 @@ Pré-requisitos: Docker com Compose e permissão para executar o Docker no seu c
 1. Copie `.env.example` para `.env` se você ainda não tiver um arquivo de configuração.
 2. Cadastre uma aplicação pessoal no [Spotify for Developers](https://developer.spotify.com/dashboard). O responsável pela integração precisa de Premium.
 3. Preencha `SPOTIFY_CLIENT_ID` e `SPOTIFY_REDIRECT_URI` no `.env`, utilizando a URI já cadastrada no Spotify. Para um aplicativo novo, o padrão é `http://127.0.0.1:8000/auth/callback`.
-4. Preencha `MUSICBRAINZ_CONTACT` com um contato válido. Obtenha uma chave do [Last.fm](https://www.last.fm/api/account/create) e preencha `LASTFM_API_KEY`.
+4. Preencha `MUSICBRAINZ_CONTACT` com um contato válido. ListenBrainz não precisa de chave. Para Discogs, gere um token pessoal em [Configurações → Desenvolvedores](https://www.discogs.com/settings/developers) e preencha `DISCOGS_TOKEN`. Last.fm é opcional: `LASTFM_API_KEY` requer Pro na conta proprietária da chave.
 5. Execute `./run` no Linux ou `./run.ps1` no PowerShell.
 6. Abra [GenreFi local](http://127.0.0.1:8000), conecte sua conta nas configurações e selecione as origens.
 
@@ -35,7 +35,7 @@ O aplicativo agora se chama **GenreFi**. O `.env.example` usa `GENREFI_DATA_DIR`
 
 O catálogo e o volume Docker mantêm suas localizações. Preferências de tema e animações e os identificadores antigos das playlists continuam reconhecidos. A renomeação não dispara gravações no Spotify.
 
-O MVP continuará com MusicBrainz, Last.fm e LRCLIB, conforme a decisão de validar primeiro o fluxo completo. A execução permanece local: Python vinculado a `127.0.0.1` e Docker publicado apenas nessa interface. As consultas aos provedores e ao Spotify continuam usando a internet. As pendências de adequação dos serviços ficam registradas em [Spotify em 2026](docs/spotify-2026.md) para revisão após a validação do MVP.
+O MVP utiliza MusicBrainz, ListenBrainz, Discogs, Last.fm e LRCLIB, conforme a decisão de validar primeiro o fluxo completo. A execução permanece local: Python vinculado a `127.0.0.1` e Docker publicado apenas nessa interface. As consultas aos provedores e ao Spotify continuam usando a internet. As pendências de adequação dos serviços ficam registradas em [Spotify em 2026](docs/spotify-2026.md) para revisão após a validação do MVP.
 
 ## Como usar uma sessão
 
@@ -50,11 +50,21 @@ O MVP continuará com MusicBrainz, Last.fm e LRCLIB, conforme a decisão de vali
 
 As origens não selecionadas ficam preservadas no catálogo. Falhas e paradas conservam os resultados já salvos. A visão geral apresenta o perfil da conta, os totais de curtidas e playlists, o catálogo, as pendências e o resumo da sessão; distribuições e métricas de revisão ficam em **Estatísticas**.
 
-As fontes têm filas independentes: MusicBrainz com uma consulta por vez e intervalo mínimo de 1,1 segundo; Last.fm e LRCLIB com até quatro consultas simultâneas por padrão. `LASTFM_WORKERS` e `LRCLIB_WORKERS` aceitam de 1 a 8. Os intervalos locais, `Retry-After` e a pausa por limite continuam valendo ao aumentar os workers. As consultas passam pelo cliente real; a velocidade depende das respostas e limites dos provedores. Veja as regras oficiais de [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting) e [Last.fm](https://www.last.fm/api/tos).
+As fontes têm filas independentes: MusicBrainz com uma consulta por vez e intervalo mínimo de 1,1 segundo; Last.fm e LRCLIB com até quatro consultas simultâneas por padrão. ListenBrainz consulta até 12 gravações por lote, após a identificação no MusicBrainz. Discogs permite dois workers por padrão (`DISCOGS_WORKERS`, de 1 a 4), com intervalo mínimo de 1,1 segundo e reutilização da busca e dos detalhes do álbum por até seis horas. `LASTFM_WORKERS` e `LRCLIB_WORKERS` aceitam de 1 a 8. Os intervalos locais, `Retry-After` e a pausa por limite continuam valendo ao aumentar os workers. As consultas passam pelo cliente real; a velocidade depende das respostas e limites dos provedores. Veja as regras oficiais de [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting) e [Last.fm](https://www.last.fm/api/tos).
 
 Desde 1º de dezembro de 2026, as consultas de metadados do Last.fm exigem Pro na conta proprietária da chave. O código 33 é apresentado como restrição de acesso, com pausa da fonte durante a sessão. As demais fontes continuam funcionando. Veja o [anúncio do Last.fm](https://support.last.fm/t/api-update-pro-will-not-be-required-to-use-scrobbling-methods/121188).
 
 Para conferir os resultados em uma planilha, use **Exportar seleção em CSV** no catálogo. O relatório inclui todas as páginas da seleção atual, respeitando a busca e os filtros de gênero, classificação e idioma. Ele apresenta gênero principal, subgênero, sugestões, motivo, data e necessidade de revisão. O pai dominante determina o gênero principal dos subgêneros. A exportação utiliza somente o catálogo local e pode ser feita durante uma análise. O arquivo usa UTF-8 e separador ponto e vírgula; valores que uma planilha poderia interpretar como fórmulas recebem um apóstrofo inicial para permanecerem como texto.
+
+## ListenBrainz e Discogs
+
+Em **Análise**, as duas fontes têm seleção, progresso por faixa, parada independente e diagnóstico. Selecionar ListenBrainz inclui MusicBrainz para verificar a identidade da gravação. A consulta em lote usa somente tags da gravação; tags de artistas e de álbuns não entram como gênero da faixa. As duas fontes usam a mesma base e não contam como confirmações independentes. Uma requisição compartilhada é contabilizada uma única vez no histórico do lote.
+
+Discogs pesquisa até cinco edições de um álbum por crédito principal, verifica título da faixa, créditos, versão e duração quando disponível, e só aceita contexto quando as edições correspondentes concordam nos estilos. Dados do álbum podem sugerir gêneros para revisão, mas nunca aceitam automaticamente uma classificação nem alimentam critérios da calibração. As confirmações manuais são preservadas. Ao adicionar novas fontes, uma faixa já classificada também pode ser consultada se faltar evidência dessas fontes.
+
+O token Discogs é enviado somente ao servidor Discogs, no cabeçalho de autorização. Não aparece no navegador, nos logs ou no histórico de consultas. O aplicativo não conserva imagens ou dados de marketplace desse serviço. Os dados Discogs expirados ficam ocultos na revisão até atualização; as demais fontes mantêm suas próprias regras de cache. A disponibilidade de estilos depende da cobertura dos catálogos e não garante substituição completa do Last.fm.
+
+This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.
 
 ## Como funciona a classificação
 
@@ -66,7 +76,7 @@ Uma fonte específica pode sustentar a aceitação automática. Identidade incer
 
 O detector de idiomas trabalha localmente sobre a letra consultada no LRCLIB. Ele identifica português de forma geral. A confirmação da variante brasileira poderá ser solicitada. O catálogo permite definir o idioma em várias faixas selecionadas e reavaliar as evidências salvas. As classificações já confirmadas ficam preservadas.
 
-As letras ficam na memória da consulta. O banco conserva o idioma, contagens por idioma e a referência do registro, além de tags, datas e evidências dos demais provedores. Os resultados por fonte e por faixa são atualizados em novas consultas; resultados positivos são reutilizados enquanto corresponderem à identidade da gravação, sem vencimento automático; respostas sem correspondência ficam em cache por até 30 dias. Os limites de serviço e `Retry-After` são respeitados.
+As letras ficam na memória da consulta. O banco conserva o idioma, contagens por idioma e a referência do registro, além de tags, datas e evidências dos demais provedores. Os resultados por fonte e por faixa são atualizados em novas consultas; resultados positivos de MusicBrainz, ListenBrainz, Last.fm e LRCLIB são reutilizados enquanto corresponderem à identidade da gravação, sem vencimento automático; respostas sem correspondência dessas fontes ficam em cache por até 30 dias. Discogs tem validade de até seis horas para exibição e uso do contexto do lançamento. Alterar o álbum invalida o contexto Discogs. Uma dependência ausente no MusicBrainz não impede uma nova tentativa no ListenBrainz. Os limites de serviço e `Retry-After` são respeitados.
 
 Novos critérios são propostos a partir das referências revisadas em **Calibração** e exigem avaliação separada antes da aprovação. A tela de impacto mostra o efeito previsto e a comparação entre os critérios atuais e o candidato. A referência editorial da Novabrasil pode ser registrada por URL na revisão de uma faixa.
 
@@ -112,7 +122,7 @@ Ondas pontilhadas, entradas suaves e contadores animados tomam como referência 
 - O fluxo **Desconectar e apagar dados** exclui credenciais, catálogo da conta, evidências e backups locais, conservando apenas os perfis de gêneros. Ele pede uma confirmação digitada.
 - O aplicativo envia título, artista, álbum, duração e identificadores necessários aos serviços de enriquecimento. O motor musical utiliza regras locais explicáveis. Metadados Spotify ficam fora de entradas de modelos de IA.
 
-Fontes e referências oficiais: [Spotify Developer Policy](https://developer.spotify.com/policy), [Playlists](https://developer.spotify.com/documentation/web-api/concepts/playlists), [MusicBrainz](https://musicbrainz.org/doc/About/Data_License), [Last.fm](https://www.last.fm/api/tos) e [LRCLIB](https://lrclib.net/docs).
+Fontes e referências oficiais: [Spotify Developer Policy](https://developer.spotify.com/policy), [Playlists](https://developer.spotify.com/documentation/web-api/concepts/playlists), [MusicBrainz](https://musicbrainz.org/doc/About/Data_License), [ListenBrainz](https://listenbrainz.readthedocs.io/en/latest/users/api/metadata.html), [Discogs](https://support.discogs.com/hc/en-us/articles/360009334593-API-Terms-of-Use), [Last.fm](https://www.last.fm/api/tos) e [LRCLIB](https://lrclib.net/docs).
 
 ## Desenvolvimento
 

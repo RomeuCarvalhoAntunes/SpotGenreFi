@@ -95,6 +95,18 @@ def setup_checks(settings, connected, sources):
             "Last.fm",
             bool(settings.lastfm_key.strip()),
             False,
-            "Preencha LASTFM_API_KEY para ampliar as evidências específicas das faixas.",
+            "Opcional: preencha LASTFM_API_KEY; a conta proprietária da chave precisa de Last.fm Pro.",
+        ),
+        SetupCheck(
+            "ListenBrainz",
+            bool(settings.contact.strip()),
+            False,
+            "Sem chave. Usa a identidade verificada no MusicBrainz; configure MUSICBRAINZ_CONTACT.",
+        ),
+        SetupCheck(
+            "Discogs",
+            bool(settings.discogs_token.strip()),
+            False,
+            "Preencha DISCOGS_TOKEN com seu token pessoal para consultar estilos dos lançamentos.",
         ),
     ]

@@ -84,6 +84,8 @@ class LocalServer:
             "SPOTIFY_REDIRECT_URI": settings.redirect_uri,
             "LASTFM_API_KEY": settings.lastfm_key,
             "MUSICBRAINZ_CONTACT": settings.contact,
+            "DISCOGS_TOKEN": settings.discogs_token,
+            "DISCOGS_WORKERS": str(settings.discogs_workers),
         }
         options = (
             {

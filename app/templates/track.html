@@ -64,16 +64,22 @@
         {% for item in evidence %}
             <article class="evidence">
                 <div class="section-heading">
-                    <h3>{{ item.provider }}</h3>
+                    <h3>{{ provider_names.get(item.provider, item.provider) }}</h3>
                     {% if item.url %}
-                        <a href="{{ item.url }}" target="_blank" rel="noreferrer">Consultar fonte</a>
+                        <a href="{{ item.url }}" target="_blank" rel="noreferrer">{{ 'Data provided by Discogs' if item.provider == 'discogs' else 'Consultar fonte' }}</a>
                     {% endif %}
                 </div>
                 <small>Consultada em {{ item.fetched_at[:10] }} · {{ 'Válida' if evidence_fresh(item) else 'Expirada ou indisponível; não usada na classificação' }}</small>
                 {% if item.error %}
                     <p class="error-text">{{ item.error }}</p>
+                {% elif item.provider == 'discogs' and not evidence_fresh(item, track=track) %}
+                    <p>Os dados do Discogs aguardam atualização. A fonte exige dados exibidos com até seis horas.</p>
                 {% else %}
                     <dl>
+                        {% if item.payload.album_tags %}
+                            <dt>Estilos do lançamento · contexto para revisão</dt>
+                            <dd>{{ item.payload.album_tags|join(", ") }}</dd>
+                        {% endif %}
                         {% if item.payload.tags %}
                             <dt>Estilos documentados</dt>
                             <dd>

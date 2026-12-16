@@ -7,8 +7,8 @@ from sqlalchemy import func, select
 from app.models import Evidence, SourceAttempt, utcnow
 from app.spotify import RemoteError
 from app.track_data import recording_key
+from app.providers import PROVIDERS
 
-PROVIDERS = ("musicbrainz", "lastfm", "lrclib")
 OUTCOMES = {
     "matched": "Evidência encontrada",
     "no_match": "Sem correspondência",
@@ -33,6 +33,8 @@ class SourceError(RemoteError):
 def fresh(item, now=None, track=None):
     if item.error:
         return False
+    if item.payload.get("dependency_missing"):
+        return False
     if item.provider not in PROVIDERS:
         return True
     if (
@@ -41,13 +43,30 @@ def fresh(item, now=None, track=None):
         and item.payload["_identity"] != recording_key(track)
     ):
         return False
-    if item.payload.get("matched"):
+    if (
+        item.provider == "discogs"
+        and track is not None
+        and item.payload.get("_album", getattr(track, "album", ""))
+        != getattr(track, "album", "")
+    ):
+        return False
+    if item.payload.get("matched") and item.provider != "discogs":
         return True
     try:
-        stamp = datetime.fromisoformat(item.fetched_at)
+        stamp = datetime.fromisoformat(
+            (
+                item.payload.get("source_fetched_at")
+                if item.provider == "discogs"
+                else None
+            )
+            or item.fetched_at
+        )
         if stamp.tzinfo is None:
             stamp = stamp.replace(tzinfo=timezone.utc)
-        return stamp >= (now or datetime.now(timezone.utc)) - timedelta(days=30)
+        lifetime = (
+            timedelta(hours=6) if item.provider == "discogs" else timedelta(days=30)
+        )
+        return stamp >= (now or datetime.now(timezone.utc)) - lifetime
     except (ValueError, TypeError):
         return False
 
