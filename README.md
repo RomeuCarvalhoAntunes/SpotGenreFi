@@ -102,6 +102,10 @@ As referências fornecidas durante o planejamento ficam em `app/taxonomy.py`. As
 
 O sistema apresenta o total classificado e o resultado entre as músicas automáticas revisadas. Esses números permitem acompanhar sua experiência com o catálogo.
 
+## Resumo da sessão completa
+
+Ao concluir uma importação/análise, o sistema publica **Ver resumo dos resultados** na tela Análise. O relatório reúne seleção e músicas processadas, classificações e pendências, requisições efetivas, evidências reaproveitadas, falhas e respostas por fonte. Tags de gravação são separadas do contexto de álbum e artista; ausência de resposta não cria tags. Os números de evidência válida incluem os dados anteriores reutilizados e são calculados no instante da geração. Títulos, artistas, letras e credenciais não são copiados para o resumo agregado. Desconectar e apagar os dados também apaga os relatórios.
+
 ## Diagnóstico e revisão de idioma
 
 Em **Análise → Diagnóstico das fontes → Verificar fontes**, selecione os provedores. A operação consulta uma única gravação real por fonte, podendo fazer tentativas limitadas; não muda evidências nem classificações. O status salvo distingue configuração incompleta, autorização rejeitada, limite, indisponibilidade, resposta incompatível, correspondência e ausência de correspondência. Recarregue após concluir. A revisão de uma faixa mostra as últimas 30 consultas, com data, duração, número de requisições, HTTP e código da fonte quando disponíveis. Falhas antigas migradas não recebem códigos inventados.

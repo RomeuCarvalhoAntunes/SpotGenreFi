@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Resumo da análise{% endblock %}
+{% block content %}
+<div data-modal-content data-popup-title="Resumo da análise">
+  <div class="page-heading"><div><p class="eyebrow">Resultados reais da sessão</p><h1>Resumo da análise</h1><p>{{ report.processed_tracks }} de {{ report.scheduled_tracks }} músicas processadas · {{ report.selected_tracks }} na seleção.</p></div></div>
+  <section class="panel">
+    <p><strong>{{ report.accepted_tracks }}</strong> classificadas · <strong>{{ report.pending_tracks }}</strong> pendentes · <strong>{{ report.failures }}</strong> falhas por música e fonte.</p>
+    <p class="form-help">Os totais de evidências válidas incluem dados reutilizados e são calculados ao final. Tags de álbum e artista são contexto para revisão. Não contam como tags da faixa nem como classificação automática.</p>
+  </section>
+  <div class="table-wrap section"><table>
+    <thead><tr><th>Fonte</th><th>Requisições</th><th>Reutilizadas</th><th>Sem consulta</th><th>Faixas com tags</th><th>Contexto álbum / artista</th><th>Idioma obtido</th></tr></thead>
+    <tbody>{% for name,row in report.providers.items() %}<tr><td>{{ provider_names.get(name,name) }}</td><td>{{ row.requests }}</td><td>{{ row.reused }}</td><td>{{ row.skipped }}</td><td>{{ row.recording_tags }}</td><td>{{ row.album_context }} / {{ row.artist_context }}</td><td>{{ row.language_evidence }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <section class="panel section"><h2>Resultados por fonte</h2>{% for name,row in report.providers.items() %}<h3>{{ provider_names.get(name,name) }}</h3><p>{% for outcome,count in row.outcomes.items() %}{{ outcomes.get(outcome,outcome) }}: {{ count }}{% if not loop.last %} · {% endif %}{% endfor %}</p><p class="form-help">Respostas HTTP observadas: {% for code,count in row.http.items() %}{{ code }}: {{ count }}{% if not loop.last %} · {% endif %}{% else %}Nenhuma resposta HTTP registrada{% endfor %} · etapas com falha: {{ row.failed_steps }}.</p>{% if row.reason %}<p class="form-help">{{ row.reason }}</p>{% endif %}{% endfor %}</section>
+  <section class="panel section"><h2>Preenchimento dos dados</h2><p>Campos ausentes: título {{ report.metadata_missing.title }} · artistas {{ report.metadata_missing.artists }} · álbum {{ report.metadata_missing.album }} · duração {{ report.metadata_missing.duration }} · ISRC {{ report.metadata_missing.isrc }}.</p><p class="form-help">Resumo gerado em {{ report.generated_at }}. Evidências reaproveitadas são verificadas contra a identidade da gravação. Falha ou ausência de dados nunca gera tags inventadas.</p></section>
+</div>
+{% endblock %}

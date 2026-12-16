@@ -221,6 +221,13 @@ class Service:
                 stage="Concluído",
                 message="Sessão concluída. Confira o resumo e as pendências.",
             )
+            if kind in {"import", "classify"}:
+                from app.analysis_report import build_report
+
+                with self.db.session() as session:
+                    set_setting(
+                        session, "report:" + job_id, build_report(session, job_id)
+                    )
         except OperationStopped:
             if preview_id:
                 with self.db.session() as session:

@@ -416,12 +416,30 @@ def create_app(settings=None):
 
     @app.get("/analysis")
     def analysis_page(request: Request):
+        stats = service.dashboard()
+        with database.session() as session:
+            report = (
+                get_setting(session, "report:" + stats["job"].id)
+                if stats["job"]
+                else None
+            )
         return render(
             request,
             "analysis.html",
-            stats=service.dashboard(),
+            stats=stats,
+            report_ready=bool(report),
             provider_health=service.provider_health(),
         )
+
+    @app.get("/analysis/report/{job_id}")
+    def analysis_report(request: Request, job_id: str):
+        if not re.fullmatch(r"[a-f0-9]{32}", job_id):
+            raise ValueError("Sessão inválida.")
+        with database.session() as session:
+            report = get_setting(session, "report:" + job_id)
+        if not report:
+            raise ValueError("O resumo estará disponível após a conclusão da análise.")
+        return render(request, "analysis_report.html", report=report)
 
     @app.get("/insights")
     def insights_page(request: Request):

@@ -44,6 +44,12 @@ function elapsed() {
 setInterval(elapsed, 1000);
 document.addEventListener('genrefi:progress', (event) => {
   const { job, execution = {}, busy } = event.detail;
+  const report = document.querySelector('#analysis-report-link');
+  if (report && job) {
+    report.hidden = busy || job.state !== 'done' || !['import', 'classify'].includes(job.kind);
+    report.href = `/analysis/report/${encodeURIComponent(job.id)}`;
+    report.dataset.modalUrl = report.href;
+  }
   const stop = document.querySelector('#stop-job-form');
   if (stop && job) {
     stop.action = `/jobs/${encodeURIComponent(job.id)}/stop`;
