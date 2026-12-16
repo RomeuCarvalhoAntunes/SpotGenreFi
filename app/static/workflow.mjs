@@ -62,8 +62,9 @@ document.addEventListener('genrefi:progress', (event) => {
   for (const provider of Object.keys(names)) {
     const counter = execution.providers?.[provider];
     const label = document.querySelector(`[data-provider-state="${provider}"]`);
-    if (label) label.textContent = counter?.state === 'paused' ? 'Pausada' : busy && counter ? 'Ativa' : counter ? 'Concluída' : 'Não selecionada';
-    for (const key of ['done', 'errors']) { const element = document.querySelector(`[data-provider-${key}="${provider}"]`); if (element) element.textContent = counter?.[key] || 0; }
+    if (label) label.textContent = counter?.state === 'paused' ? 'Pausada' : busy && counter ? 'Em andamento' : counter ? job?.state === 'done' ? 'Concluída' : 'Parada' : 'Não selecionada';
+    for (const key of ['done', 'errors', 'cached', 'skipped']) { const element = document.querySelector(`[data-provider-${key}="${provider}"]`); if (element) element.textContent = counter?.[key] || 0; }
+    const reason = document.querySelector(`[data-provider-reason="${provider}"]`); if (reason) reason.textContent = counter?.reason || '';
     const form = document.querySelector(`[data-stop-provider="${provider}"]`);
     if (form && job) { form.action = `/jobs/${encodeURIComponent(job.id)}/sources/${provider}/stop`; form.querySelector('button').disabled = !busy || !counter || counter.state === 'paused'; }
   }

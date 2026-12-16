@@ -57,14 +57,27 @@ class Analyzer:
 
         def result(state, values=None, error=None):
             results = {}
+            owner = next(
+                (
+                    track.uri
+                    for track in tracks
+                    if not (values or {})
+                    .get(track.uri, ({}, ""))[0]
+                    .get("dependency_missing")
+                ),
+                None,
+            )
             for index, track in enumerate(tracks):
                 payload, url = (values or {}).get(track.uri, ({}, ""))
                 metadata = dict(service.enricher.context.metadata)
                 # Contar a requisição compartilhada uma única vez no histórico.
-                if index:
+                if track.uri != owner:
                     metadata["requests"] = 0
+                dependency_missing = payload.get("dependency_missing") is True
+                if dependency_missing:
+                    metadata = {}
                 results[track.uri] = (
-                    state,
+                    "skipped" if dependency_missing else state,
                     payload,
                     url,
                     error,
@@ -294,6 +307,7 @@ class Analyzer:
                                 "cached",
                                 "Evidência salva reutilizada; sem nova consulta.",
                             )
+                            service.source_result(provider, "cached")
                             continue
                         outstanding[track.uri] += 1
                         if provider == "listenbrainz":

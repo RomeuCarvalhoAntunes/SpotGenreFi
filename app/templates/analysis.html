@@ -16,6 +16,7 @@
             <div>
                 <h2>Sessão atual</h2>
                 <p id="job-message">{{ stats.job.message if stats.job else 'Nenhuma sessão iniciada.' }}</p>
+                <p class="form-help">O progresso corresponde à sessão atual. Dados já obtidos aparecem como reutilizados; novas fontes podem precisar consultar as mesmas faixas.</p>
             </div>
             <span class="badge"
                   id="job-state"
@@ -85,11 +86,13 @@
                 <article class="panel">
                     <div class="section-heading">
                         <h3>{{ label }}</h3>
-                        <span class="badge muted" data-provider-state="{{ provider }}">{{ 'Pausada' if counter.get("state") == 'paused' else ('Disponível' if counter else 'Não selecionada') }}</span>
+                        <span class="badge muted" data-provider-state="{{ provider }}">{{ 'Pausada' if counter.get("state") == 'paused' else ('Em andamento' if busy else ('Concluída' if stats.job and stats.job.state == 'done' else 'Parada')) if counter else 'Não selecionada' }}</span>
                     </div>
                     <p>
-                        <b data-provider-done="{{ provider }}">{{ counter.get('done', 0) }}</b> faixas consultadas · <b data-provider-errors="{{ provider }}">{{ counter.get('errors', 0) }}</b> falhas
+                        <b data-provider-done="{{ provider }}">{{ counter.get('done', 0) }}</b> consultas concluídas · <b data-provider-cached="{{ provider }}">{{ counter.get('cached', 0) }}</b> reutilizadas
                     </p>
+                    <p class="form-help"><b data-provider-skipped="{{ provider }}">{{ counter.get('skipped', 0) }}</b> sem consulta · <b data-provider-errors="{{ provider }}">{{ counter.get('errors', 0) }}</b> falhas</p>
+                    <p class="form-help" data-provider-reason="{{ provider }}">{{ counter.get('reason', '') }}</p>
                     <form method="post"
                           data-stop-provider="{{ provider }}"
                           action="/jobs/{{ stats.job.id if stats.job else 'none' }}/sources/{{ provider }}/stop">

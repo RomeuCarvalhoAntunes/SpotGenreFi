@@ -326,6 +326,10 @@ class Service:
             )
             counter["done"] += state == "done"
             counter["errors"] += state == "error"
+            counter["cached"] = counter.get("cached", 0) + (state == "cached")
+            counter["skipped"] = counter.get("skipped", 0) + (
+                state in {"skipped", "paused"}
+            )
             self._publish_execution()
 
     def request_stop(self, job_id):

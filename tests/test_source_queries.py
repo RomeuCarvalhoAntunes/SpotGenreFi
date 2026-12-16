@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import time
 from sqlalchemy import select
 from app.config import Settings
+from app.db import get_setting
 from app.main import create_app
 from app.models import Evidence, SourceAttempt, Track, Job
 from app.track_data import recording_key
@@ -50,6 +51,8 @@ def test_successful_cache_is_reused_even_after_failure_and_old_date(tmp_path):
         time.sleep(0.02)
     with db.session() as session:
         assert session.get(Job, job_id).state == "done"
+        counter = get_setting(session, "job:" + job_id)["providers"]["musicbrainz"]
+        assert counter["cached"] == 1 and counter["done"] == 0
         assert len(list(session.scalars(select(SourceAttempt)))) == 1
         track = session.get(Track, "local:domain")
         evidence = session.scalar(select(Evidence))

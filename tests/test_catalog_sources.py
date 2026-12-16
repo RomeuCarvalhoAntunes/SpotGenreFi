@@ -164,6 +164,11 @@ def test_dependent_provider_finishes_multiple_windows_without_network_or_lost_tr
         execution = get_setting(session, "job:" + job_id)
         assert set(execution["providers"]) == {"listenbrainz", "discogs", "musicbrainz"}
         assert execution["active"] == {}
+        assert execution["providers"]["listenbrainz"]["skipped"] == 15
+        assert execution["providers"]["listenbrainz"]["done"] == 0
+        assert all(
+            a.http_status is None for a in attempts if a.provider == "listenbrainz"
+        )
     service.db.engine.dispose()
 
 
