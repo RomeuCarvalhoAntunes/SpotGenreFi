@@ -15,7 +15,7 @@ from app.jobs import RequestGate, check_stop
 from app.evidence import SourceError
 from app.providers import PROVIDERS, LISTENBRAINZ_BATCH_SIZE, PROVIDER_HOSTS
 from app.models import utcnow
-from app.retry import retry_after_seconds, retry_delay
+from app.retry import retry_after_seconds, retry_delay, register_failure
 
 
 @lru_cache(maxsize=1)
@@ -254,9 +254,6 @@ class Enricher:
         self.discogs_cache = OrderedDict()
         self.discogs_search_cache = OrderedDict()
         self.discogs_lock = threading.RLock()
-        self.failure_lock = threading.Lock()
-        self.unavailable_counts = {}
-        self.blocked_counts = {}
         self.lastfm_browser = None
         self.gates["www.last.fm"] = RequestGate(5)
 
@@ -270,36 +267,14 @@ class Enricher:
     def reset_sources(self):
         for event in self.provider_events.values():
             event.clear()
-        with self.failure_lock:
-            self.unavailable_counts.clear()
-            self.blocked_counts.clear()
 
-    def recovered(self, provider):
-        with self.failure_lock:
-            self.unavailable_counts.pop(provider, None)
-            self.blocked_counts.pop(provider, None)
-
-    def blocked_request(self, provider):
-        with self.failure_lock:
-            count = self.blocked_counts.get(provider, 0) + 1
-            self.blocked_counts[provider] = count
-        delay = 30 * count
-        self.gates["www.last.fm"].defer(delay)
-        return count, delay
-
-    def unavailable(self, provider, retry_after=None):
-        """Um 503 esgotado não desativa toda a fonte na primeira faixa."""
-        with self.failure_lock:
-            count = self.unavailable_counts.get(provider, 0) + 1
-            self.unavailable_counts[provider] = count
-        delay = max(min(120, 30 * count), retry_after or 0)
+    def defer_provider(self, provider, seconds):
         host = (
             "www.last.fm"
             if provider == "lastfm" and self.settings.lastfm_mode == "web"
             else PROVIDER_HOSTS[provider]
         )
-        self.gates[host].defer(delay)
-        return count, delay
+        self.gates[host].defer(seconds)
 
     def request(self, url, params=None, collection=False):
         host = urlparse(url).hostname
@@ -332,7 +307,8 @@ class Enricher:
             except httpx.HTTPError:
                 if provider == "musicbrainz":
                     gate.penalize()
-                if attempt == 2:
+                metadata["http_status"] = None
+                if not register_failure(metadata) or attempt == 2:
                     raise SourceError(
                         "unavailable",
                         "Falha de comunicação com a fonte; retome para tentar novamente.",
@@ -341,6 +317,9 @@ class Enricher:
                 gate.defer(retry_delay(provider, attempt))
                 continue
             metadata["http_status"] = response.status_code
+            responses = metadata.setdefault("http_responses", {})
+            code = str(response.status_code)
+            responses[code] = responses.get(code, 0) + 1
             if (
                 provider == "discogs"
                 and response.headers.get("X-Discogs-Ratelimit-Remaining") == "0"
@@ -376,7 +355,13 @@ class Enricher:
                 error.retry_after = retry_after_seconds(
                     response.headers.get("Retry-After")
                 )
-                if error.outcome not in {"rate_limit", "unavailable"} or attempt == 2:
+                retryable = error.outcome in {
+                    "rate_limit",
+                    "unavailable",
+                    "invalid_response",
+                }
+                remaining = register_failure(metadata)
+                if not retryable or not remaining or attempt == 2:
                     raise
                 delay = retry_delay(
                     provider, attempt, response.headers.get("Retry-After")

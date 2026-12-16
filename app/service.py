@@ -343,6 +343,19 @@ class Service:
                 counter.update(state="done", retry_at=None)
             self._publish_execution()
 
+    def source_trace(self, provider, metadata):
+        with self.progress_lock:
+            counter = self.execution.get("providers", {}).get(provider)
+            if counter is None:
+                return
+            responses = counter.setdefault("http_responses", {})
+            for code, count in metadata.get("http_responses", {}).items():
+                responses[code] = responses.get(code, 0) + count
+            if metadata.get("requests"):
+                counter["failed_steps"] = counter.get("failed_steps", 0) + metadata.get(
+                    "failures", 0
+                )
+
     def source_totals(self, total):
         with self.progress_lock:
             for counter in self.execution.get("providers", {}).values():

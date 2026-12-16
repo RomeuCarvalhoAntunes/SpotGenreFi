@@ -2,7 +2,18 @@ from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 
 from app.jobs import RequestGate
-from app.retry import retry_after_seconds, retry_delay
+from app.retry import retry_after_seconds, retry_delay, register_failure
+
+
+def test_failure_budget_is_per_track_and_shared_across_lookup_steps():
+    first_track, next_track = {}, {}
+    assert register_failure(first_track)
+    assert register_failure(first_track)
+    # Outra etapa da mesma música consome o mesmo orçamento, não mais três.
+    assert not register_failure(first_track)
+    assert first_track["failures"] == 3
+    assert register_failure(next_track)
+    assert next_track["failures"] == 1
 
 
 def test_retry_after_accepts_http_date_and_never_shortens_backoff():

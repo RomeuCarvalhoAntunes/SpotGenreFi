@@ -77,6 +77,7 @@ class Analyzer:
                 # Contar a requisição compartilhada uma única vez no histórico.
                 if track.uri != owner:
                     metadata["requests"] = 0
+                    metadata["http_responses"] = {}
                 dependency_missing = payload.get("dependency_missing") is True
                 if dependency_missing:
                     metadata = {}
@@ -151,7 +152,6 @@ class Analyzer:
                     if payload.get("matched")
                     else payload.get("reason", "Sem correspondência segura."),
                 )
-            service.enricher.recovered(provider)
             return result("done", values)
         except OperationStopped:
             return result("canceled")
@@ -163,8 +163,7 @@ class Analyzer:
             return result("error", error=error)
         except RateLimited as error:
             problem = SourceError("rate_limit", str(error))
-            report("error", str(problem))
-            service.stop_source(self.job_id, provider, reason=str(problem))
+            self.source_error(provider, problem, report)
             return result("error", error=problem)
         except Exception as error:
             problem = SourceError(
@@ -182,52 +181,21 @@ class Analyzer:
     def source_error(self, provider, error, report):
         service = self.service
         report("error", str(error))
-        if error.outcome in {
-            "authorization",
-            "access_blocked",
-            "configuration",
-            "rate_limit",
-        }:
+        if error.outcome in {"authorization", "access_blocked", "configuration"}:
             service.stop_source(
                 self.job_id, provider, reason=str(error), outcome=error.outcome
             )
-        elif error.outcome == "request_blocked":
-            if getattr(service.enricher.context, "metadata", {}).get(
-                "blocked_cache_hit"
-            ):
-                return
-            count, delay = service.enricher.blocked_request(provider)
-            if count >= 3:
-                service.stop_source(
-                    self.job_id,
-                    provider,
-                    reason="Três navegações consecutivas foram recusadas pelo firewall. A fonte foi pausada para evitar novas requisições; nenhuma tag foi criada.",
-                    outcome=error.outcome,
-                )
-            else:
-                service.source_wait(
-                    provider,
-                    delay,
-                    "Página recusada. Ela não será repetida; outras páginas distintas poderão ser consultadas após o intervalo.",
-                )
-                report(
-                    "waiting",
-                    f"Página bloqueada {count}/3; sem repetir a URL. Aguardando {delay}s antes de outra página distinta.",
-                )
-        elif error.outcome == "unavailable":
-            count, delay = service.enricher.unavailable(provider, error.retry_after)
-            if count >= 3:
-                service.stop_source(
-                    self.job_id,
-                    provider,
-                    reason="Fonte indisponível após três falhas consecutivas, com intervalos de recuperação. Retome mais tarde.",
-                )
-            else:
-                service.source_wait(provider, delay, str(error))
-                report(
-                    "waiting",
-                    f"Falha temporária {count}/3. Próxima consulta após intervalo de recuperação de {delay}s.",
-                )
+            return
+        delay = error.retry_after or (60 if error.outcome == "rate_limit" else 0)
+        if delay:
+            service.enricher.defer_provider(provider, delay)
+            service.source_wait(provider, delay, str(error))
+        metadata = getattr(service.enricher.context, "metadata", {})
+        failures = metadata.get("failures", 0)
+        report(
+            "skipped",
+            f"Música pendente nesta fonte após {failures} falha(s), limite de 3. A fila seguirá para a próxima música; as outras coletas continuam.",
+        )
 
     def run(self):
         service = self.service
@@ -380,6 +348,7 @@ class Analyzer:
                     )
                     for uri, result in results.items():
                         state, payload, url, error, trace = result
+                        service.source_trace(provider, trace.get("metadata", {}))
                         if provider == "musicbrainz":
                             plan.musicbrainz_done(uri, payload)
                         if state not in {"paused", "canceled"} or trace.get(

@@ -9,6 +9,7 @@ from urllib.parse import quote, unquote_plus, urlparse
 from app.enrichment import same_recording, artist_words, words
 from app.evidence import SourceError
 from app.jobs import check_stop, SourceStopped
+from app.retry import register_failure, retry_delay, retry_after_seconds
 
 
 def track_path(url, tags=False):
@@ -181,7 +182,28 @@ class LastfmWeb:
                     "fallback",
                     f"Scraping: consultando {'álbum' if scope == 'release' else 'artista'} como contexto para revisão.",
                 )
-            result = self._page(track, url, scope, metadata, report)
+            for attempt in range(3):
+                try:
+                    result = self._page(track, url, scope, metadata, report)
+                    break
+                except SourceError as error:
+                    if metadata.get("blocked_cache_hit"):
+                        raise
+                    remaining = register_failure(metadata)
+                    if (
+                        error.outcome
+                        not in {"unavailable", "invalid_response", "rate_limit"}
+                        or not remaining
+                    ):
+                        raise
+                    delay = max(retry_delay("lastfm", attempt), error.retry_after or 0)
+                    self.gate.defer(delay)
+                    if delay > 60:
+                        raise
+                    report(
+                        "retry",
+                        f"Scraping: falha {metadata['failures']}/3 nesta música. Nova tentativa após {delay:.0f}s.",
+                    )
             first = first or result
             payload = result[0]
             if payload.get("matched") and any(
@@ -225,6 +247,9 @@ class LastfmWeb:
             self.check()
             status = response.status if response else None
             metadata["http_status"] = status
+            if status is not None:
+                responses = metadata.setdefault("http_responses", {})
+                responses[str(status)] = responses.get(str(status), 0) + 1
             report("response", f"Página pública · HTTP {status or '—'}")
             if status == 404:
                 return {
@@ -237,6 +262,8 @@ class LastfmWeb:
                     "rate_limit",
                     "Last.fm limitou a leitura das páginas públicas. Retome mais tarde.",
                     status,
+                    retry_after=retry_after_seconds(response.headers.get("retry-after"))
+                    or 60,
                 )
             if status == 406:
                 self.blocked_pages.add(url)

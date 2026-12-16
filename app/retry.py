@@ -4,6 +4,14 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from math import isfinite
 
+MAX_TRACK_FAILURES = 3
+
+
+def register_failure(metadata):
+    """O mesmo limite acompanha todos os passos da música nessa fonte."""
+    metadata["failures"] = min(MAX_TRACK_FAILURES, metadata.get("failures", 0) + 1)
+    return metadata["failures"] < MAX_TRACK_FAILURES
+
 
 def retry_after_seconds(value, now=None):
     if value is None:

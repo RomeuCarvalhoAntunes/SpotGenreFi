@@ -111,6 +111,8 @@ def save_result(
     )
     if provider == "lastfm" and metadata.get("method") == "public_page":
         message = "Last.fm por scraping · " + message
+    if category in FAILURES and metadata.get("failures"):
+        message += f" Falhas nesta música/fonte: {metadata['failures']}/3."
     attempt = SourceAttempt(
         track_uri=track_uri,
         job_id=job_id,
