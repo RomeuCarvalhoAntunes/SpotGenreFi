@@ -55,9 +55,9 @@
       <dd>
         {{ 'Contato configurado' if config.contact else 'Configure MUSICBRAINZ_CONTACT no .env' }}
       </dd>
-      <dt>Last.fm</dt>
+      <dt>{{ 'Last.fm · scraping' if config.lastfm_mode == 'web' else 'Last.fm · API' }}</dt>
       <dd>
-        {{ 'Chave configurada' if config.lastfm_key else 'Configure LASTFM_API_KEY no .env' }}
+        {% if config.lastfm_mode == 'web' %}Scraping experimental das páginas públicas: faixa, depois álbum e artista como contexto. Um navegador isolado, uma página por vez e intervalo mínimo de cinco segundos. Não usa chave de API.{% else %}{{ 'Chave configurada' if config.lastfm_key else 'Configure LASTFM_API_KEY no .env' }} · API exige Pro.{% endif %}
       </dd>
       <dt>ListenBrainz</dt>
       <dd>Consulta pública em lote, após verificar a gravação no MusicBrainz. Não precisa de chave.</dd>

@@ -2,11 +2,13 @@ FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --disable-pip-version-check -r requirements.txt \
+    && python -m playwright install --with-deps chromium \
     && useradd --create-home --uid 1000 genrefi \
     && mkdir -p /app/data \
     && chown -R genrefi:genrefi /app

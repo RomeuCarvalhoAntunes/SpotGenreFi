@@ -103,7 +103,7 @@
     </section>
     <details class="panel section query-details">
         <summary>Detalhes das consultas</summary>
-        <p class="form-help">Últimos 200 eventos. Não inclui chaves, tokens nem conteúdo das letras.</p>
+        <p class="form-help">Últimos 200 eventos. O Last.fm identifica o scraping e o fallback para álbum ou artista. Não inclui chaves, tokens nem conteúdo das letras.</p>
         <pre id="query-log" role="log" aria-live="off">
 {% for event in stats.execution.get('events',[]) %}{{ event.at[11:19] }} [{{ event.provider }}] {{ event.title }} · {{ event.state }} · {{ event.message }}
 {% endfor %}
@@ -159,6 +159,7 @@
                 </div>
             </fieldset>
             <p class="form-help">ListenBrainz inclui a verificação de identidade no MusicBrainz e consulta até 12 gravações por lote. As duas fontes compartilham os dados de gênero. Discogs fornece estilos do lançamento apenas para apoiar a revisão.</p>
+            {% if lastfm_mode == 'web' %}<p class="form-help">Last.fm por scraping: página pública da faixa → álbum → artista. Dados do álbum/artista são apenas contexto para revisão. Bloqueios pausam a fonte.</p>{% endif %}
             <label class="check section">
                 <input type="checkbox" name="force" value="1">Consultar novamente mesmo quando houver evidência em cache
             </label>

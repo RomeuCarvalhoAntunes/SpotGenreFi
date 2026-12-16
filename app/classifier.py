@@ -5,7 +5,7 @@ import re
 
 from app.domain import eligible
 from app.evidence import fresh
-from app.providers import recording_tags
+from app.providers import recording_tags, context_tags
 from app.taxonomy import REFERENCES, normalize
 
 
@@ -79,13 +79,7 @@ def classify(track, evidence, genres):
             "suggested", language, reason="Evidências conflitantes sobre a gravação."
         )
     tags = {normalize(tag) for item in payloads for tag in recording_tags(item)}
-    album_tags = {
-        normalize(tag)
-        for item in payloads
-        if item.get("scope") == "release"
-        for tag in item.get("album_tags", [])
-        if isinstance(tag, str)
-    }
+    album_tags = {normalize(tag) for item in payloads for tag in context_tags(item)}
     if "pagode baiano" in tags:
         return Decision(
             "suggested",
@@ -155,7 +149,7 @@ def classify(track, evidence, genres):
         language,
         candidates=sorted(unsupported | contextual),
         reason=(
-            "Os estilos do lançamento são apenas contexto; confirme o gênero desta faixa."
+            "Os estilos do álbum ou artista são apenas contexto; confirme o gênero desta faixa."
             if contextual
             else "Faltam evidências específicas de um gênero elegível para esta faixa."
         ),

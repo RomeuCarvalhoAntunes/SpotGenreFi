@@ -119,7 +119,7 @@ class Analyzer:
                 values[tracks[0].uri] = getattr(service.enricher, provider)(tracks[0])
             for track in tracks:
                 payload, url = values[track.uri]
-                if provider == "discogs":
+                if provider == "discogs" or payload.get("scope") == "release":
                     payload = {**payload, "_album": track.album}
                 values[track.uri] = (
                     {**payload, "_identity": recording_key(track), "_schema": 2},
@@ -236,7 +236,7 @@ class Analyzer:
             "musicbrainz": 1,
             "listenbrainz": 1,
             "discogs": settings.discogs_workers,
-            "lastfm": settings.lastfm_workers,
+            "lastfm": 1 if settings.lastfm_mode == "web" else settings.lastfm_workers,
             "lrclib": settings.lrclib_workers,
         }
         pools = {
@@ -392,6 +392,7 @@ class Analyzer:
         finally:
             for pool in pools.values():
                 pool.shutdown(wait=True, cancel_futures=True)
+            service.enricher.close_browser()
             if not self.diagnostic:
                 with self.db.session() as session:
                     bump(session)

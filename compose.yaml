@@ -8,6 +8,7 @@ services:
         required: false
     environment:
       GENREFI_DATA_DIR: /app/data
+      LASTFM_BROWSER_CHANNEL: ""
     volumes:
       - catalog:/app/data
     init: true

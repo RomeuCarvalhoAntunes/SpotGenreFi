@@ -141,9 +141,9 @@ def create_app(settings=None):
     )
     app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
     templates = Jinja2Templates(directory=ROOT / "templates")
-    from app.providers import PROVIDER_NAMES
+    from app.providers import provider_labels
 
-    templates.env.globals["provider_names"] = PROVIDER_NAMES
+    templates.env.globals["provider_names"] = provider_labels(settings)
     templates.env.filters["urlquote"] = lambda value: quote(str(value), safe="")
     templates.env.filters["pretty"] = lambda value: json.dumps(
         value, ensure_ascii=False, indent=2
@@ -194,6 +194,7 @@ def create_app(settings=None):
             "languages": LANGUAGES,
             "statuses": STATUS,
             "outcomes": OUTCOMES,
+            "lastfm_mode": settings.lastfm_mode,
             "evidence_fresh": fresh,
             "connected": spotify.connected,
             "taxonomy_revision": taxonomy_version,

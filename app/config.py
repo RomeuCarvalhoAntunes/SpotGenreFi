@@ -21,6 +21,8 @@ class Settings:
     lrclib_workers: int = 4
     discogs_token: str = ""
     discogs_workers: int = 2
+    lastfm_mode: str = "api"
+    lastfm_browser_channel: str = ""
 
     @classmethod
     def from_env(cls):
@@ -35,4 +37,6 @@ class Settings:
             lrclib_workers=max(1, min(8, int(os.getenv("LRCLIB_WORKERS", "4")))),
             discogs_token=os.getenv("DISCOGS_TOKEN", ""),
             discogs_workers=max(1, min(4, int(os.getenv("DISCOGS_WORKERS", "2")))),
+            lastfm_mode=os.getenv("LASTFM_MODE", "api").strip().lower(),
+            lastfm_browser_channel=os.getenv("LASTFM_BROWSER_CHANNEL", "").strip(),
         )

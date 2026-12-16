@@ -18,6 +18,26 @@ PROVIDER_HOSTS = {
 }
 
 
+def provider_labels(settings):
+    return {
+        **PROVIDER_NAMES,
+        "lastfm": "Last.fm · scraping"
+        if settings.lastfm_mode == "web"
+        else "Last.fm · API",
+    }
+
+
+def context_tags(payload):
+    if payload.get("scope") not in {"release", "artist"}:
+        return []
+    return [
+        tag
+        for key in ("album_tags", "artist_tags")
+        for tag in payload.get(key, [])
+        if isinstance(tag, str) and tag.strip()
+    ]
+
+
 def resolve_providers(providers=None):
     """ListenBrainz precisa da identidade da gravação verificada no MusicBrainz."""
     selected = set(PROVIDERS if providers is None else providers)

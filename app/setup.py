@@ -92,10 +92,10 @@ def setup_checks(settings, connected, sources):
             "Preencha MUSICBRAINZ_CONTACT com um contato válido para consultar estilos e datas de gravações.",
         ),
         SetupCheck(
-            "Last.fm",
-            bool(settings.lastfm_key.strip()),
+            "Last.fm · scraping" if settings.lastfm_mode == "web" else "Last.fm · API",
+            settings.lastfm_mode == "web" or bool(settings.lastfm_key.strip()),
             False,
-            "Opcional: preencha LASTFM_API_KEY; a conta proprietária da chave precisa de Last.fm Pro.",
+            "LASTFM_MODE=api usa chave com Pro; LASTFM_MODE=web usa a página pública em navegador isolado, em modo experimental.",
         ),
         SetupCheck(
             "ListenBrainz",

@@ -59,23 +59,31 @@
         <h2>Evidências por faixa</h2>
         <details>
             <summary>Histórico das últimas {{ attempts|length }} consultas</summary>
-            {% for attempt in attempts %}<p class="form-help">{{ attempt.provider }} · {{ outcomes.get(attempt.outcome, attempt.outcome) }} · HTTP {{ attempt.http_status or '—' }}{% if attempt.service_code %} · código {{ attempt.service_code }}{% endif %} · {{ attempt.duration_ms }} ms · {{ attempt.request_count }} requisições · {{ attempt.finished_at[:19] }} UTC</p>{% endfor %}
+            {% for attempt in attempts %}<p class="form-help">{{ attempt.provider }} · {{ outcomes.get(attempt.outcome, attempt.outcome) }} · HTTP {{ attempt.http_status or '—' }}{% if attempt.service_code %} · código {{ attempt.service_code }}{% endif %} · {{ attempt.duration_ms }} ms · {{ attempt.request_count }} requisições · {{ attempt.finished_at[:19] }} UTC<br>{{ attempt.message }}</p>{% endfor %}
         </details>
         {% for item in evidence %}
             <article class="evidence">
                 <div class="section-heading">
-                    <h3>{{ provider_names.get(item.provider, item.provider) }}</h3>
+                    <h3>{% if item.provider == 'lastfm' %}Last.fm · {{ 'scraping' if item.payload.method == 'public_page' or 'por scraping' in item.error else 'API' }}{% else %}{{ provider_names.get(item.provider, item.provider) }}{% endif %}</h3>
                     {% if item.url %}
                         <a href="{{ item.url }}" target="_blank" rel="noreferrer">{{ 'Data provided by Discogs' if item.provider == 'discogs' else 'Consultar fonte' }}</a>
                     {% endif %}
                 </div>
-                <small>Consultada em {{ item.fetched_at[:10] }} · {{ 'Válida' if evidence_fresh(item) else 'Expirada ou indisponível; não usada na classificação' }}</small>
+                <small>Consultada em {{ item.fetched_at[:10] }} · {{ 'Válida' if evidence_fresh(item, track=track) else 'Expirada ou indisponível; não usada na classificação' }}</small>
                 {% if item.error %}
                     <p class="error-text">{{ item.error }}</p>
                 {% elif item.provider == 'discogs' and not evidence_fresh(item, track=track) %}
                     <p>Os dados do Discogs aguardam atualização. A fonte exige dados exibidos com até seis horas.</p>
                 {% else %}
                     <dl>
+                        {% if item.payload.method == 'public_page' %}
+                            <dt>Método de coleta</dt>
+                            <dd>Last.fm por scraping · página pública · experimental</dd>
+                        {% endif %}
+                        {% if item.payload.artist_tags %}
+                            <dt>Estilos do artista · apenas contexto para revisão</dt>
+                            <dd>{{ item.payload.artist_tags|join(", ") }}</dd>
+                        {% endif %}
                         {% if item.payload.album_tags %}
                             <dt>Estilos do lançamento · contexto para revisão</dt>
                             <dd>{{ item.payload.album_tags|join(", ") }}</dd>

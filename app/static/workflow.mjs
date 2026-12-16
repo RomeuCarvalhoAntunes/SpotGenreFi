@@ -1,5 +1,6 @@
 const names = { musicbrainz: 'MusicBrainz', listenbrainz: 'ListenBrainz', discogs: 'Discogs', lastfm: 'Last.fm', lrclib: 'LRCLIB' };
-const states = { cached: 'Cache', start: 'Iniciando', request: 'Consultando', response: 'Resposta recebida', waiting: 'Aguardando limite', retry: 'Nova tentativa', done: 'Concluída', error: 'Falha', paused: 'Pausada' };
+names.lastfm = document.documentElement.dataset.lastfmMode === 'web' ? 'Last.fm · scraping' : 'Last.fm · API';
+const states = { cached: 'Cache', start: 'Iniciando', request: 'Consultando', response: 'Resposta recebida', waiting: 'Aguardando limite', retry: 'Nova tentativa', fallback: 'Consultando contexto', done: 'Concluída', error: 'Falha', paused: 'Pausada' };
 const selectionForm = document.querySelector('#source-selection-form');
 function sourceCount() {
   if (!selectionForm) return;

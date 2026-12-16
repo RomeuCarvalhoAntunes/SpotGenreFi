@@ -44,7 +44,7 @@ def fresh(item, now=None, track=None):
     ):
         return False
     if (
-        item.provider == "discogs"
+        (item.provider == "discogs" or item.payload.get("scope") == "release")
         and track is not None
         and item.payload.get("_album", getattr(track, "album", ""))
         != getattr(track, "album", "")
@@ -104,6 +104,8 @@ def save_result(
         if isinstance(error, SourceError)
         else OUTCOMES.get(category, "Consulta concluída.")
     )
+    if provider == "lastfm" and metadata.get("method") == "public_page":
+        message = "Last.fm por scraping · " + message
     attempt = SourceAttempt(
         track_uri=track_uri,
         job_id=job_id,

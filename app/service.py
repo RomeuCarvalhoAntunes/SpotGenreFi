@@ -13,7 +13,7 @@ from sqlalchemy import delete, select
 
 from app.classifier import classify
 from app.analysis import Analyzer
-from app.providers import PROVIDERS, PROVIDER_NAMES, resolve_providers
+from app.providers import PROVIDERS, provider_labels, resolve_providers
 from app.jobs import OperationStopped, check_stop
 from app.evidence import fresh, latest_attempts, OUTCOMES, FAILURES
 from app.insights import dashboard_insights
@@ -527,7 +527,7 @@ class Service:
                 latest.append(
                     {
                         "provider": provider,
-                        "name": PROVIDER_NAMES[provider],
+                        "name": provider_labels(self.enricher.settings)[provider],
                         "attempt": item,
                         "label": OUTCOMES.get(item.outcome, "Não verificada")
                         if item

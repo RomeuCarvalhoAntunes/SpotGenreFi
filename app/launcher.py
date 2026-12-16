@@ -83,6 +83,8 @@ class LocalServer:
             "SPOTIFY_CLIENT_ID": settings.spotify_client_id,
             "SPOTIFY_REDIRECT_URI": settings.redirect_uri,
             "LASTFM_API_KEY": settings.lastfm_key,
+            "LASTFM_MODE": settings.lastfm_mode,
+            "LASTFM_BROWSER_CHANNEL": settings.lastfm_browser_channel,
             "MUSICBRAINZ_CONTACT": settings.contact,
             "DISCOGS_TOKEN": settings.discogs_token,
             "DISCOGS_WORKERS": str(settings.discogs_workers),

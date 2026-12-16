@@ -237,7 +237,7 @@ class Enricher:
         self.http = httpx.Client(
             timeout=25,
             headers={
-                "User-Agent": f"GenreFi/1.0 ({settings.contact or 'personal local catalog'})",
+                "User-Agent": "GenreFi/1.0 (personal local catalog)",
             },
         )
         self.cancel_event = threading.Event()
@@ -255,6 +255,15 @@ class Enricher:
         self.discogs_lock = threading.RLock()
         self.failure_lock = threading.Lock()
         self.unavailable_counts = {}
+        self.lastfm_browser = None
+        self.gates["www.last.fm"] = RequestGate(5)
+
+    def close_browser(self):
+        if self.lastfm_browser is not None:
+            try:
+                self.lastfm_browser.close()
+            finally:
+                self.lastfm_browser = None
 
     def reset_sources(self):
         for event in self.provider_events.values():
@@ -272,7 +281,12 @@ class Enricher:
             count = self.unavailable_counts.get(provider, 0) + 1
             self.unavailable_counts[provider] = count
         delay = min(120, 30 * count)
-        self.gates[PROVIDER_HOSTS[provider]].defer(delay)
+        host = (
+            "www.last.fm"
+            if provider == "lastfm" and self.settings.lastfm_mode == "web"
+            else PROVIDER_HOSTS[provider]
+        )
+        self.gates[host].defer(delay)
         return count, delay
 
     def request(self, url, params=None, collection=False):
@@ -298,6 +312,10 @@ class Enricher:
                     if provider == "discogs" and self.settings.discogs_token
                     else {}
                 )
+                if provider == "musicbrainz":
+                    headers["User-Agent"] = (
+                        f"GenreFi/1.0 ({self.settings.contact or 'personal local catalog'})"
+                    )
                 response = self.http.get(url, params=params, headers=headers)
             except httpx.HTTPError:
                 if attempt == 2:
@@ -578,6 +596,30 @@ class Enricher:
         return releases
 
     def lastfm(self, track):
+        if self.settings.lastfm_mode == "web":
+            from app.lastfm_web import LastfmWeb
+
+            if not track.title or not track.artists:
+                return {
+                    "matched": False,
+                    "reason": "Título ou créditos ausentes.",
+                }, "https://www.last.fm"
+            report = getattr(self.context, "report", None) or (
+                lambda state, message: None
+            )
+            if self.lastfm_browser is None:
+                self.lastfm_browser = LastfmWeb(
+                    self.settings.lastfm_browser_channel,
+                    self.cancel_event,
+                    self.provider_events["lastfm"],
+                    self.gates["www.last.fm"],
+                )
+            if not hasattr(self.context, "metadata"):
+                self.context.metadata = {}
+            self.context.metadata["method"] = "public_page"
+            return self.lastfm_browser.read(track, self.context.metadata, report)
+        if self.settings.lastfm_mode != "api":
+            raise SourceError("configuration", "LASTFM_MODE deve ser api ou web.")
         if not self.settings.lastfm_key:
             raise SourceError(
                 "configuration",
