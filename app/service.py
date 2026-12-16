@@ -7,7 +7,6 @@ from datetime import datetime, timedelta, timezone
 import threading
 from copy import deepcopy
 import uuid
-import re
 from types import SimpleNamespace
 
 from sqlalchemy import delete, select
@@ -39,6 +38,10 @@ from app.models import (
     utcnow,
 )
 from app.taxonomy import normalize
+from app.importing import commit_snapshot
+from app.track_data import album_images
+from app.spotify import SpotifyHTTPError, spotify_image
+from app.library_stats import library_totals
 
 
 class Service:
@@ -130,7 +133,7 @@ class Service:
                 with self.progress_lock:
                     self.execution["phase"] = "classify"
                     self._publish_execution()
-                scope = selection or self.execution.get("selection")
+                scope = self.execution.get("selection")
                 self.enrich_and_classify(job_id, force, scope, providers)
             elif kind == "classify":
                 self.enrich_and_classify(job_id, force, selection, providers)
@@ -291,6 +294,15 @@ class Service:
             selection = selection or get_setting(
                 session, "sources", {"liked": True, "playlists": []}
             )
+        available = (
+            {item["id"]: item for item in self.spotify.available_playlists()}
+            if selection.get("playlists") or selection.get("all_playlists")
+            else {}
+        )
+        if selection.get("all_playlists"):
+            selection = {**selection, "playlists": sorted(available)}
+        if not selection.get("liked") and not selection.get("playlists"):
+            raise ValueError("Selecione ao menos uma origem disponível.")
         with self.progress_lock:
             self.execution["selection"] = selection
             self._publish_execution()
@@ -298,112 +310,110 @@ class Service:
         self.progress(
             job_id,
             stage="Importando biblioteca",
-            message="Lendo todas as páginas antes de atualizar o catálogo.",
+            message="Lendo as origens e completando os metadados das faixas.",
         )
-        snapshot = []
-        if selection.get("liked"):
-            snapshot.extend(
-                ("liked", "Músicas curtidas", item)
-                for item in self.spotify.saved_tracks()
+        snapshot, completed, skipped = [], [], []
+        requested = (["liked"] if selection.get("liked") else []) + selection.get(
+            "playlists", []
+        )
+        for source_id in requested:
+            check_stop(self.cancel_event)
+            name = (
+                "Músicas curtidas"
+                if source_id == "liked"
+                else available.get(source_id, {}).get("name", "Playlist indisponível")
             )
-        if selection.get("playlists"):
-            allowed = {item["id"]: item for item in self.spotify.available_playlists()}
-            for playlist_id in selection["playlists"]:
-                check_stop(self.cancel_event)
-                self.progress(
-                    job_id,
-                    message="Importando "
-                    + allowed.get(playlist_id, {}).get("name", "playlist"),
-                )
-                if playlist_id not in allowed:
-                    raise ValueError(
-                        "Uma playlist de origem está indisponível ou sem permissão. Atualize a seleção nas configurações."
-                    )
-                entries = self.spotify.pages(
-                    f"playlists/{self.spotify.identifier(playlist_id)}/items?limit=50"
-                )
-                snapshot.extend(
-                    (playlist_id, allowed[playlist_id]["name"], item)
-                    for item in entries
-                )
-        check_stop(self.cancel_event)
-        self.db.backup()
-        with self.db.session() as session:
-            source_ids = list(selection.get("playlists", [])) + (
-                ["liked"] if selection.get("liked") else []
-            )
-            session.execute(delete(Origin).where(Origin.source_id.in_(source_ids)))
-            if selection.get("liked"):
-                for track in session.scalars(
-                    select(Track).where(Track.liked_at.is_not(None))
-                ):
-                    track.liked_at = None
-            seen = set()
-            for source_id, source_name, entry in snapshot:
-                item = entry.get("item") or entry.get("track") or {}
-                uri = item.get("uri", "")
-                if not uri.startswith("spotify:track:") and not uri.startswith(
-                    "spotify:local:"
-                ):
-                    continue
-                track = session.get(Track, uri)
-                if track is None:
-                    track = Track(uri=uri, title=item.get("name") or "Faixa sem título")
-                    session.add(track)
-                album = item.get("album") or {}
-                track.title = item.get("name") or track.title
-                track.artists = item.get("artists", [])
-                track.album = album.get("name", "")
-                track.album_id = album.get("id", "")
-                track.duration_ms = item.get("duration_ms", 0)
-                track.isrc = item.get("external_ids", {}).get("isrc", "")
-                track.album_date = album.get("release_date", "")
-                track.playable = item.get("is_playable") is not False
-                track.local = item.get("is_local", False) or uri.startswith(
-                    "spotify:local:"
-                )
+            self.progress(job_id, message="Importando " + name)
+            try:
                 if source_id == "liked":
-                    track.liked_at = entry.get("added_at")
-                # A faixa precisa existir antes de suas origens e evidências na mesma transação.
-                session.flush()
-                if (uri, source_id) not in seen:
-                    session.add(
-                        Origin(
-                            track_uri=uri, source_id=source_id, source_name=source_name
-                        )
+                    entries = self.spotify.saved_tracks()
+                elif source_id in available:
+                    entries = self.spotify.pages(
+                        f"playlists/{self.spotify.identifier(source_id)}/items?limit=50"
                     )
-                    seen.add((uri, source_id))
-                album_evidence = session.scalar(
-                    select(Evidence).where(
-                        Evidence.track_uri == uri, Evidence.provider == "spotify-album"
-                    )
+                else:
+                    raise SpotifyHTTPError(404)
+            except SpotifyHTTPError as error:
+                if error.status_code not in (403, 404):
+                    raise
+                skipped.append(
+                    {"id": source_id, "name": name, "http_status": error.status_code}
                 )
-                if album_evidence is None:
-                    album_evidence = Evidence(track_uri=uri, provider="spotify-album")
-                    session.add(album_evidence)
-                album_evidence.url = (
-                    f"https://open.spotify.com/album/{track.album_id}"
-                    if track.album_id
-                    else ""
+                self.api_event(
+                    "spotify",
+                    "skipped",
+                    f"Origem sem acesso ({error.status_code}). Dados anteriores preservados: {name}.",
                 )
-                album_evidence.payload = {
-                    "matched": True,
-                    "soundtrack": bool(
-                        re.search(
-                            r"soundtrack|trilha sonora|original score|banda sonora",
-                            track.album,
-                            re.I,
-                        )
-                    ),
-                    "album": track.album,
-                }
-                album_evidence.fetched_at = utcnow()
-            bump(session)
-            set_setting(
-                session,
-                "last_import",
-                {"at": utcnow(), "tracks": len({uri for uri, _ in seen})},
+                continue
+            completed.append(source_id)
+            snapshot.extend(
+                (source_id, name, item) for item in entries if isinstance(item, dict)
             )
+        with self.progress_lock:
+            self.execution["import_summary"] = {
+                "requested": len(requested),
+                "completed": len(completed),
+                "skipped": skipped,
+            }
+            self._publish_execution()
+        check_stop(self.cancel_event)
+        self.progress(
+            job_id, message="Completando dados das faixas em lotes de até 50."
+        )
+        with self.db.session() as session:
+            cached_tracks = list(session.scalars(select(Track)))
+            covers = album_images(session, [track.uri for track in cached_tracks])
+            known = {
+                track.uri: track
+                for track in cached_tracks
+                if track.title
+                and track.artists
+                and track.album
+                and track.album_date
+                and track.duration_ms
+                and track.isrc
+                and covers.get(track.uri)
+            }
+        details = self.spotify.complete_tracks(
+            [entry.get("item") or entry.get("track") or {} for _, _, entry in snapshot],
+            known=known,
+        )
+        prepared = []
+        for source_id, name, entry in snapshot:
+            item = entry.get("item") or entry.get("track") or {}
+            uri = item.get("uri") if isinstance(item, dict) else None
+            prepared.append(
+                (source_id, name, {**entry, "item": item, "_details": details.get(uri)})
+            )
+        check_stop(self.cancel_event)
+        commit_snapshot(self.db, prepared, completed, "liked" in completed)
+        # A análise inclui apenas origens lidas nesta sessão; falhas não apagam vínculos antigos.
+        with self.progress_lock:
+            self.execution["selection"] = {
+                "liked": "liked" in completed,
+                "playlists": [key for key in completed if key != "liked"],
+            }
+            self._publish_execution()
+        with self.db.session() as session:
+            set_setting(session, "sources", selection)
+            if available:
+                set_setting(
+                    session,
+                    "available_playlists",
+                    {
+                        "items": [
+                            {
+                                "id": item["id"],
+                                "name": item.get("name", "Playlist"),
+                                "image": spotify_image(item.get("images")),
+                                "total": (
+                                    item.get("items") or item.get("tracks") or {}
+                                ).get("total"),
+                            }
+                            for item in available.values()
+                        ]
+                    },
+                )
 
     def enrich_and_classify(
         self, job_id=None, force=False, selection=None, providers=None
@@ -416,9 +426,14 @@ class Service:
             evidence = list(
                 session.scalars(select(Evidence).where(Evidence.track_uri == uri))
             )
+            track.recording_date = ""
             for item in evidence:
                 candidate_date = item.payload.get("recording_date", "")
-                if fresh(item) and item.payload.get("matched") and candidate_date:
+                if (
+                    fresh(item, track=track)
+                    and item.payload.get("matched")
+                    and candidate_date
+                ):
                     try:
                         validate_date(candidate_date)
                         track.recording_date = candidate_date
@@ -597,7 +612,7 @@ class Service:
                     proposal.alias
                     in {normalize(tag) for tag in item.payload.get("tags", [])}
                     for item in evidence
-                    if item.payload.get("matched") and fresh(item)
+                    if item.payload.get("matched") and fresh(item, track=track)
                 ):
                     continue
                 decision = classify(track, evidence, genres)
@@ -961,6 +976,11 @@ class Service:
                 }
             return {
                 "total": len(tracks),
+                **library_totals(
+                    tracks,
+                    list(session.scalars(select(Origin))),
+                    get_setting(session, "origin_stats", {}),
+                ),
                 "account": account,
                 "spotify_liked": get_setting(session, "liked_total", {}).get("total"),
                 "spotify_playlists": get_setting(session, "playlist_total", {}).get(

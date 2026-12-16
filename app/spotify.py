@@ -19,6 +19,14 @@ class RemoteError(ValueError):
     pass
 
 
+class SpotifyHTTPError(RemoteError):
+    def __init__(self, status_code):
+        self.status_code = status_code
+        super().__init__(
+            f"Spotify respondeu {status_code}. Confira permissões e conexão para retomar."
+        )
+
+
 class RateLimited(RemoteError):
     pass
 
@@ -39,6 +47,8 @@ def managed_markers(marker):
 
 
 def spotify_image(images):
+    if not isinstance(images, list):
+        return ""
     for image in images or []:
         value = image.get("url") if isinstance(image, dict) else None
         if not isinstance(value, str):
@@ -218,7 +228,10 @@ class Spotify:
                 self._access_token(force=True)
                 continue
             if response.status_code == 429:
-                delay = float(response.headers.get("Retry-After", "30"))
+                try:
+                    delay = float(response.headers.get("Retry-After", "30"))
+                except ValueError:
+                    delay = 30
                 try:
                     body = response.json()
                     reason = body.get("reason") or body.get("error", {}).get("reason")
@@ -236,10 +249,13 @@ class Spotify:
                 check_stop(cancel_event)
                 continue
             if response.status_code >= 400:
+                raise SpotifyHTTPError(response.status_code)
+            try:
+                return response.json() if response.content else {}
+            except ValueError:
                 raise RemoteError(
-                    f"Spotify respondeu {response.status_code}. Confira permissões e conexão para retomar."
-                )
-            return response.json() if response.content else {}
+                    "Spotify devolveu uma resposta sem JSON válido. Os dados anteriores foram preservados."
+                ) from None
         raise RemoteError("O Spotify está indisponível. Retome a sessão mais tarde.")
 
     def read(self, path, **kwargs):
@@ -260,9 +276,70 @@ class Spotify:
                 )
             seen.add(path)
             page = self.read(path)
-            records.extend(page.get("items", []))
+            if (
+                not isinstance(page, dict)
+                or not isinstance(page.get("items"), list)
+                or (page.get("next") is not None and not isinstance(page["next"], str))
+            ):
+                raise RemoteError(
+                    "Paginação Spotify incompatível. Os dados anteriores foram preservados."
+                )
+            records.extend(page["items"])
             path = page.get("next")
         return records
+
+    def complete_tracks(self, items, known=None):
+        from app.track_data import missing_metadata, metadata
+
+        candidates = {}
+        for item in items:
+            if isinstance(item, dict) and item.get("uri", "").startswith(
+                "spotify:track:"
+            ):
+                uri = item["uri"]
+                if uri not in candidates or not missing_metadata(item):
+                    candidates[uri] = item
+        known = known or {}
+
+        def reusable(uri, item):
+            cached = known.get(uri)
+            return cached is not None and all(
+                getattr(cached, key) == value
+                for key, value in metadata(item).items()
+                if key in {"title", "artists", "isrc", "duration_ms", "album_id"}
+            )
+
+        pending = [
+            uri
+            for uri, item in candidates.items()
+            if missing_metadata(item) and not reusable(uri, item)
+        ]
+        for offset in range(0, len(pending), 50):
+            batch = pending[offset : offset + 50]
+            ids = [self.identifier(uri.rsplit(":", 1)[-1]) for uri in batch]
+            try:
+                response = self.read("tracks", params={"ids": ",".join(ids)})
+                if not isinstance(response, dict) or not isinstance(
+                    response.get("tracks"), list
+                ):
+                    raise RemoteError(
+                        "Spotify devolveu metadados de faixas incompatíveis."
+                    )
+                entries = response["tracks"]
+            except SpotifyHTTPError as error:
+                if error.status_code not in (403, 404):
+                    raise
+                entries = []
+                for identity in ids:
+                    try:
+                        entries.append(self.read("tracks/" + identity))
+                    except SpotifyHTTPError as single:
+                        if single.status_code not in (403, 404):
+                            raise
+            for item in entries:
+                if isinstance(item, dict) and item.get("uri") in batch:
+                    candidates[item["uri"]] = item
+        return candidates
 
     def saved_tracks(self):
         return self.pages("me/tracks?limit=50")

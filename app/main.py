@@ -34,6 +34,8 @@ from app.config import Settings, app_env
 from app.db import Database, bump, get_setting, revision, set_setting
 from app.domain import LANGUAGES, validate_profile, validate_rules
 from app.evidence import OUTCOMES, fresh
+from app.source_selection import choose_sources
+from app.track_data import album_images, metadata
 from app.enrichment import Enricher
 from app.models import (
     Evidence,
@@ -308,9 +310,10 @@ def create_app(settings=None):
                         "title": entry.get("name", "Faixa indisponível"),
                         "artists": ", ".join(
                             artist.get("name", "")
-                            for artist in entry.get("artists", [])
+                            for artist in metadata(entry).get("artists", [])
                         ),
                         "album": (entry.get("album") or {}).get("name", ""),
+                        "image": metadata(entry).get("image", ""),
                         "catalogued": entry.get("uri") in catalog,
                     }
                     for entry in entries
@@ -322,15 +325,18 @@ def create_app(settings=None):
                 total = session.scalar(
                     select(func.count()).select_from(query.subquery())
                 )
+                local_tracks = list(session.scalars(query.offset(offset).limit(50)))
+                covers = album_images(session, [track.uri for track in local_tracks])
                 rows = [
                     {
                         "uri": track.uri,
                         "title": track.title,
                         "artists": track.artist_names,
                         "album": track.album,
+                        "image": covers.get(track.uri, ""),
                         "catalogued": True,
                     }
-                    for track in session.scalars(query.offset(offset).limit(50))
+                    for track in local_tracks
                 ]
         return render(
             request,
@@ -352,20 +358,26 @@ def create_app(settings=None):
                 entry = spotify.read(
                     "tracks/" + spotify.identifier(uri.rsplit(":", 1)[-1])
                 )
+                values = {
+                    "title": "Faixa sem título",
+                    "artists": [],
+                    "album": "",
+                    "album_date": "",
+                    "duration_ms": 0,
+                    "isrc": "",
+                    **metadata(entry),
+                }
+                values.pop("image", None)
                 track = Track(
                     uri=uri,
-                    title=entry.get("name", "Faixa sem título"),
-                    artists=entry.get("artists", []),
-                    album=(entry.get("album") or {}).get("name", ""),
-                    album_date=(entry.get("album") or {}).get("release_date", ""),
-                    duration_ms=entry.get("duration_ms", 0),
+                    **values,
                     language="und",
                     genre_id=None,
                     status="pending",
                     reason="Importe esta faixa a partir da biblioteca para iniciar a classificação.",
                     suggestions=[],
-                    isrc=(entry.get("external_ids") or {}).get("isrc", ""),
                 )
+
             evidence = list(
                 session.scalars(select(Evidence).where(Evidence.track_uri == uri))
             )
@@ -381,6 +393,16 @@ def create_app(settings=None):
             imported=imported,
             evidence=evidence,
             spotify_id=spotify_id,
+            cover=next(
+                (
+                    item.payload.get("image", "")
+                    for item in evidence
+                    if item.provider == "spotify-album"
+                ),
+                "",
+            )
+            if imported
+            else metadata(entry).get("image", ""),
         )
 
     @app.get("/analysis")
@@ -441,15 +463,12 @@ def create_app(settings=None):
                         session, "available_playlists", {"items": []}
                     )["items"]
                 } | {"liked"}
-            chosen = set(form.getlist("sources"))
-            if not chosen or not chosen <= allowed:
-                raise ValueError(
-                    "Selecione as curtidas ou playlists disponíveis. Atualize a lista se necessário."
-                )
-            selection = {
-                "liked": "liked" in chosen,
-                "playlists": sorted(chosen - {"liked"}),
-            }
+            selection = choose_sources(
+                form.get("source_mode", "selected"),
+                form.getlist("sources"),
+                allowed - {"liked"},
+                kind == "import",
+            )
             with database.session() as session:
                 set_setting(session, "sources", selection)
         elif scope == "filtered":
@@ -550,10 +569,12 @@ def create_app(settings=None):
             )
             total = session.scalar(select(func.count()).select_from(query.subquery()))
             items = list(session.scalars(query.offset((page - 1) * 100).limit(100)))
+            covers = album_images(session, [item.uri for item in items])
         return render(
             request,
             "tracks.html",
             tracks=items,
+            covers=covers,
             total=total,
             page=page,
             q=q,
