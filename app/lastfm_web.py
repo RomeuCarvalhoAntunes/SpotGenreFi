@@ -1,6 +1,7 @@
 """Leitura experimental da página pública da faixa, em navegador isolado."""
 
 from concurrent.futures import ThreadPoolExecutor
+from collections import OrderedDict
 import re
 import time
 from urllib.parse import quote, unquote_plus, urlparse
@@ -133,6 +134,8 @@ class LastfmWeb:
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="lastfm-web")
         self.playwright = self.browser = self.context = None
         self.gate = gate
+        self.page_cache = OrderedDict()
+        self.blocked_pages = set()
 
     def check(self):
         check_stop(self.cancel_event)
@@ -191,6 +194,27 @@ class LastfmWeb:
         from playwright.sync_api import Error, TimeoutError
 
         self.check()
+        key = (scope, url)
+        if url in self.blocked_pages:
+            metadata["blocked_cache_hit"] = True
+            raise SourceError(
+                "request_blocked",
+                "Esta página já foi recusada nesta sessão e não foi consultada novamente.",
+            )
+        cached = self.page_cache.get(key)
+        if cached and time.monotonic() - cached[0] < 21600:
+            self.page_cache.move_to_end(key)
+            metadata["page_cache_hits"] = metadata.get("page_cache_hits", 0) + 1
+            report(
+                "cached",
+                "Scraping: tags reais desta página reutilizadas; sem nova navegação.",
+            )
+            payload = (
+                page_payload(track, cached[1])
+                if scope == "recording"
+                else context_payload(track, cached[1], scope)
+            )
+            return payload, url
         self.gate.wait(self.cancel_event, self.source_event, report)
         self._start()
         page = self.context.new_page()
@@ -214,10 +238,17 @@ class LastfmWeb:
                     "Last.fm limitou a leitura das páginas públicas. Retome mais tarde.",
                     status,
                 )
-            if status in {401, 403, 406, 418}:
+            if status == 406:
+                self.blocked_pages.add(url)
                 raise SourceError(
-                    "authorization",
-                    "Last.fm bloqueou o scraping da página pública. Retome mais tarde.",
+                    "request_blocked",
+                    "O firewall do Last.fm recusou esta página. Nenhuma tag foi obtida e a URL não será repetida nesta sessão.",
+                    status,
+                )
+            if status in {401, 403, 418}:
+                raise SourceError(
+                    "access_blocked",
+                    "O firewall do Last.fm bloqueou esta navegação. Nenhuma tag foi obtida. As outras fontes continuam; a coleta Last.fm depende de acesso permitido pelo site.",
                     status,
                 )
             if status and status >= 500:
@@ -244,9 +275,16 @@ class LastfmWeb:
                 except TimeoutError:
                     continue
             if not heading.count():
+                challenge = re.search(
+                    r"Client Challenge|captcha|request was blocked",
+                    page.content(),
+                    re.I,
+                )
                 raise SourceError(
-                    "authorization",
-                    "Last.fm exige verificação de acesso ou alterou a página. A coleta foi pausada; nenhum desafio foi resolvido automaticamente.",
+                    "access_blocked" if challenge else "invalid_response",
+                    "Last.fm exige verificação de acesso; nenhuma tag foi coletada."
+                    if challenge
+                    else "O HTML do Last.fm não contém o cabeçalho esperado; é necessário revisar o leitor da página.",
                     status,
                 )
             self.check()
@@ -269,6 +307,10 @@ class LastfmWeb:
                 if scope == "recording"
                 else context_payload(track, data, scope)
             )
+            if payload.get("matched"):
+                self.page_cache[key] = (time.monotonic(), data)
+                if len(self.page_cache) > 512:
+                    self.page_cache.popitem(last=False)
             return payload, url
         except TimeoutError:
             raise SourceError(
@@ -280,7 +322,10 @@ class LastfmWeb:
                 "unavailable", "Falha de navegação na página pública do Last.fm."
             ) from None
         finally:
-            page.close()
+            try:
+                page.close()
+            except Error:
+                pass
 
     def _close(self):
         from playwright.sync_api import Error
@@ -296,6 +341,8 @@ class LastfmWeb:
                 self.playwright.stop()
         finally:
             self.playwright = self.browser = self.context = None
+            self.page_cache.clear()
+            self.blocked_pages.clear()
 
     def close(self):
         try:

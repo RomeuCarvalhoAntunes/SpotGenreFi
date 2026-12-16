@@ -172,3 +172,56 @@ def test_loading_updated_pages_keeps_stopped_session_idle(tmp_path):
         assert session.get(Job, "domain-stopped").state == "stopped"
         assert session.scalar(select(SourceAttempt)) is None
     app.state.db.engine.dispose()
+
+
+def test_page_cache_revalidates_recording_identity_without_creating_tags():
+    import time
+
+    track = domain_track()
+    url = "https://www.last.fm/music/Credit/_/Domain"
+    data = {
+        "title": track.title,
+        "artist": "Credit",
+        "url": "/music/Credit/_/Domain",
+        "duration": "3:00",
+        "sections": [{"url": "/music/Credit/_/Domain/+tags", "tags": ["domain-tag"]}],
+    }
+    browser = LastfmWeb("chrome", threading.Event(), threading.Event(), RequestGate(5))
+    browser.page_cache[("recording", url)] = (time.monotonic(), data)
+    try:
+        metadata = {}
+        payload, _ = browser.pool.submit(
+            browser._page, track, url, "recording", metadata, lambda *args: None
+        ).result()
+        assert payload["matched"] and payload["tags"] == ["domain-tag"]
+        assert metadata.get("requests", 0) == 0 and browser.browser is None
+        track.duration_ms = 210000
+        payload, _ = browser.pool.submit(
+            browser._page, track, url, "recording", metadata, lambda *args: None
+        ).result()
+        assert not payload["matched"] and payload["tags"] == []
+        assert browser.browser is None
+    finally:
+        browser.close()
+
+
+def test_refused_page_is_not_requested_again_or_replaced_with_invented_tags():
+    from app.evidence import SourceError
+
+    track = domain_track()
+    url = "https://www.last.fm/music/Credit/_/Domain"
+    browser = LastfmWeb("chrome", threading.Event(), threading.Event(), RequestGate(5))
+    browser.blocked_pages.add(url)
+    metadata = {}
+    try:
+        with pytest.raises(SourceError) as error:
+            browser.pool.submit(
+                browser._page, track, url, "recording", metadata, lambda *args: None
+            ).result()
+        assert error.value.outcome == "request_blocked"
+        assert error.value.http_status is None
+        assert metadata.get("requests", 0) == 0
+        assert metadata["blocked_cache_hit"]
+        assert browser.browser is None
+    finally:
+        browser.close()
