@@ -4,7 +4,7 @@ import time
 
 from fastapi.testclient import TestClient
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from app.config import Settings
 from app.db import get_setting
@@ -76,3 +76,69 @@ def test_library_popup_and_track_tabs_use_catalog_without_remote_access(tmp_path
         assert client.get("/library/source/not-accessible").status_code == 400
     with app.state.db.session() as session:
         assert len(list(session.scalars(select(Track)))) == 1
+
+
+def test_buffered_query_events_flush_all_counts_on_completion(tmp_path):
+    app = create_app(Settings(tmp_path))
+    service = app.state.service
+    service.running_job = "domain-buffered"
+    service.execution = {
+        "providers": {"lastfm": {"done": 0, "errors": 0, "total": 200}}
+    }
+    service._publish_execution()
+    updates = []
+
+    def count_updates(connection, cursor, statement, parameters, context, executemany):
+        if statement.startswith("UPDATE settings"):
+            updates.append(statement)
+
+    event.listen(app.state.db.engine, "before_cursor_execute", count_updates)
+    track = Track(uri="local:journal", title="Domain")
+    for i in range(200):
+        service.query_event("lastfm:domain", track, "lastfm", "cached", str(i))
+        service.source_result("lastfm", "cached")
+    with app.state.db.session() as session:
+        saved = get_setting(session, "job:domain-buffered")
+    assert saved["providers"]["lastfm"]["state"] == "done"
+    assert saved["providers"]["lastfm"]["cached"] == 200
+    assert len(saved["events"]) == 200
+    assert saved["events"][-1]["message"] == "199"
+    assert len(updates) < 20
+    event.remove(app.state.db.engine, "before_cursor_execute", count_updates)
+    app.state.db.engine.dispose()
+
+
+def test_dashboard_shows_live_events_before_disk_checkpoint(tmp_path):
+    app = create_app(Settings(tmp_path))
+    service = app.state.service
+    with app.state.db.session() as session:
+        session.add(Job(id="domain-live", kind="classify", state="running"))
+    service.running_job = "domain-live"
+    service.execution = {"providers": {}, "active": {}}
+    service._publish_execution()
+    track = Track(uri="local:live", title="Domain")
+    service.query_event("lastfm:domain", track, "lastfm", "request", "Atual")
+    with app.state.db.session() as session:
+        checkpoint = get_setting(session, "job:domain-live")
+    assert "events" not in checkpoint
+    assert service.dashboard()["execution"]["events"][-1]["message"] == "Atual"
+    app.state.db.engine.dispose()
+
+
+def test_unchanged_progress_does_not_rewrite_checkpoint(tmp_path):
+    app = create_app(Settings(tmp_path))
+    service = app.state.service
+    with app.state.db.session() as session:
+        session.add(Job(id="domain-progress", kind="classify"))
+    service.progress("domain-progress", processed=1, total=3)
+    with app.state.db.session() as session:
+        stamp = session.get(Job, "domain-progress").updated_at
+    for _ in range(10):
+        service.progress("domain-progress", processed=1, total=3)
+    with app.state.db.session() as session:
+        assert session.get(Job, "domain-progress").updated_at == stamp
+    service.progress("domain-progress", processed=2)
+    with app.state.db.session() as session:
+        assert session.get(Job, "domain-progress").processed == 2
+        assert session.get(Job, "domain-progress").total == 3
+    app.state.db.engine.dispose()

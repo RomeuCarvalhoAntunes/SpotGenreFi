@@ -7,7 +7,26 @@ from app.providers import LISTENBRAINZ_BATCH_SIZE
 
 class AnalysisQueue:
     def __init__(self, tracks, workers):
-        self.queues = {name: iter(tracks) for name in workers if name != "listenbrainz"}
+        # Agrupar consultas de contexto mantém álbum/artista no cache durante o uso.
+        context_tracks = (
+            sorted(
+                tracks,
+                key=lambda track: (
+                    (getattr(track, "artists", None) or [{}])[0]
+                    .get("name", "")
+                    .casefold(),
+                    getattr(track, "album", "").casefold(),
+                    track.uri,
+                ),
+            )
+            if {"lastfm", "discogs"} & workers.keys()
+            else tracks
+        )
+        self.queues = {
+            name: iter(context_tracks if name in {"lastfm", "discogs"} else tracks)
+            for name in workers
+            if name != "listenbrainz"
+        }
         self.limits = {
             name: min(12, max(1, count * 2)) for name, count in workers.items()
         }

@@ -76,6 +76,8 @@ Bloqueio de firewall é exibido como **Site bloqueou a consulta**, separado de e
 
 O Docker instala Chromium durante o build e usa o canal padrão do Playwright, independentemente da seleção de Chrome local. A execução exige que o ambiente ofereça suporte ao sandbox do Chromium. A imagem precisa ser reconstruída após atualizar as dependências.
 
+O leitor reutiliza uma única aba durante a sessão, além do cache de páginas verificadas. As filas do Last.fm e Discogs agrupam artista e álbum para reaproveitar as consultas de contexto enquanto estão no cache; isso não atribui gêneros a artistas. Os eventos são agrupados em checkpoints no banco a cada meio segundo, com gravação imediata ao parar ou concluir, e a tela recebe o estado atual da memória. O progresso não regrava valores idênticos enquanto aguarda uma resposta. As evidências de cada consulta continuam sendo salvas individualmente.
+
 ## ListenBrainz e Discogs
 
 Em **Análise**, as duas fontes têm seleção, progresso por faixa, parada independente e diagnóstico. Selecionar ListenBrainz inclui MusicBrainz para verificar a identidade da gravação. A consulta em lote usa somente tags da gravação; tags de artistas e de álbuns não entram como gênero da faixa. As duas fontes usam a mesma base e não contam como confirmações independentes. Uma requisição compartilhada é contabilizada uma única vez no histórico do lote.

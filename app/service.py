@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 import threading
+import time
 from copy import deepcopy
 import uuid
 from types import SimpleNamespace
@@ -56,6 +57,9 @@ class Service:
         self.progress_lock = threading.RLock()
         self.running_job = None
         self.execution = {}
+        self.last_execution_publish = 0.0
+        self.last_progress_job = None
+        self.last_progress_values = {}
         self.edit_owner = ContextVar("genrefi_edit", default=False)
         with self.db.session() as session:
             if not get_setting(session, "instance"):
@@ -159,6 +163,7 @@ class Service:
             with self.db.session() as session:
                 session.add(Job(id=job_id, kind=kind))
                 set_setting(session, "job:" + job_id, self.execution)
+            self.last_execution_publish = time.monotonic()
         except Exception:
             self.work_lock.release()
             raise
@@ -268,18 +273,30 @@ class Service:
     def progress(self, job_id, **values):
         if not job_id:
             return
-        with self.progress_lock, self.db.session() as session:
-            job = session.get(Job, job_id)
-            for key, value in values.items():
-                setattr(job, key, value)
-            job.updated_at = utcnow()
+        with self.progress_lock:
+            if self.last_progress_job != job_id:
+                self.last_progress_values = {}
+            if values and all(
+                key in self.last_progress_values and self.last_progress_values[key] == value
+                for key, value in values.items()
+            ):
+                return
+            with self.db.session() as session:
+                job = session.get(Job, job_id)
+                for key, value in values.items():
+                    setattr(job, key, value)
+                job.updated_at = utcnow()
+            self.last_progress_job = job_id
+            self.last_progress_values.update(values)
 
-    def _publish_execution(self):
-        if self.running_job:
+    def _publish_execution(self, *, force=True):
+        now = time.monotonic()
+        if self.running_job and (force or now - self.last_execution_publish >= 0.5):
             with self.db.session() as session:
                 set_setting(
                     session, "job:" + self.running_job, deepcopy(self.execution)
                 )
+            self.last_execution_publish = now
 
     def live_task(self, key, task):
         with self.progress_lock:
@@ -291,7 +308,7 @@ class Service:
                     "started_at": utcnow(),
                     "state": "start",
                 }
-            self._publish_execution()
+            self._publish_execution(force=False)
 
     def query_event(self, key, track, provider, state, message):
         with self.progress_lock:
@@ -309,7 +326,7 @@ class Service:
             active = self.execution.get("active", {}).get(key)
             if active:
                 active["state"], active["message"] = state, message
-            self._publish_execution()
+            self._publish_execution(force=False)
 
     def api_event(self, provider, state, message):
         with self.progress_lock:
@@ -324,7 +341,7 @@ class Service:
             self.execution["events"] = (self.execution.get("events", []) + [event])[
                 -200:
             ]
-            self._publish_execution()
+            self._publish_execution(force=False)
 
     def source_result(self, provider, state):
         with self.progress_lock:
@@ -348,7 +365,7 @@ class Service:
                 and counter.get("state") != "paused"
             ):
                 counter.update(state="done", retry_at=None)
-            self._publish_execution()
+            self._publish_execution(force=counter.get("state") == "done")
 
     def source_trace(self, provider, metadata):
         with self.progress_lock:
@@ -1052,6 +1069,9 @@ class Service:
             bump(session)
 
     def dashboard(self):
+        with self.progress_lock:
+            live_job = self.running_job
+            live_execution = deepcopy(self.execution) if live_job else None
         busy_at_start = self.work_lock.locked()
         with self.db.session() as session:
             tracks = list(session.scalars(select(Track)))
@@ -1094,7 +1114,9 @@ class Service:
             connected = self.spotify.connected
             available = get_setting(session, "available_playlists")
             execution = (
-                deepcopy(get_setting(session, "job:" + last_job.id, {}))
+                live_execution
+                if last_job and last_job.id == live_job
+                else deepcopy(get_setting(session, "job:" + last_job.id, {}))
                 if last_job
                 else {}
             )

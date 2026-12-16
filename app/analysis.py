@@ -387,6 +387,8 @@ class Analyzer:
             for pool in pools.values():
                 pool.shutdown(wait=True, cancel_futures=True)
             service.enricher.close_browser()
+            with service.progress_lock:
+                service._publish_execution()
             if not self.diagnostic:
                 with self.db.session() as session:
                     bump(session)
