@@ -1,0 +1,15 @@
+{# Aplica a preferência antes do primeiro desenho, sem depender de requisições JS. #}
+<script nonce="{{ csp_nonce }}">
+  (() => {
+    let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    try {
+      const saved = localStorage.getItem('genrefi-theme') || localStorage.getItem('spotgenrefi-theme');
+      if (saved === 'dark' || saved === 'light') theme = saved;
+    } catch { /* Mantém o tema do sistema quando o armazenamento está indisponível. */ }
+    document.documentElement.dataset.theme = theme;
+  })();
+</script>
+<style nonce="{{ csp_nonce }}">
+  html { background: #f0f4f6; color-scheme: light; }
+  html[data-theme='dark'] { background: #0b0f14; color-scheme: dark; }
+</style>

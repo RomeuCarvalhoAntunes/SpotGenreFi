@@ -1,3 +1,4 @@
+{% from "_icons.html" import nav_icon %}
 <!DOCTYPE html>
 <html lang="pt-BR">
   <head>
@@ -5,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf }}">
     <title>{% block title %}GenreFi{% endblock %} · Vértice</title>
+    {% include "_theme_init.html" %}
     <link rel="icon" href="/static/brand/favicon.png">
     <link rel="stylesheet" href="/static/style.css">
     <link rel="stylesheet" href="/static/dashboard.css">
@@ -24,10 +26,10 @@
       <a href="/" class="product">GenreFi<span>Sua biblioteca, seu repertório.</span>
       </a>
       <nav aria-label="Navegação principal">
-        {% for path, label, symbol in [('/', 'Visão geral', '◫'), ('/library', 'Biblioteca', '▤'), ('/tracks', 'Músicas', '≡'), ('/analysis', 'Análise', '◌'), ('/calibration', 'Calibração', '◎'), ('/insights', 'Estatísticas', '◫'), ('/genres', 'Gêneros', '◇'), ('/playlists', 'Playlists', '♫'), ('/cleanup', 'Limpar curtidas', '♡'), ('/settings', 'Configurações', '⚙')] %}
+        {% for path, label, icon in [('/', 'Visão geral', 'overview'), ('/library', 'Biblioteca', 'library'), ('/tracks', 'Músicas', 'music'), ('/analysis', 'Análise', 'waveform'), ('/calibration', 'Calibração', 'sliders'), ('/insights', 'Estatísticas', 'chart'), ('/genres', 'Gêneros', 'tags'), ('/playlists', 'Playlists', 'playlist'), ('/cleanup', 'Limpar curtidas', 'heart-minus'), ('/settings', 'Configurações', 'settings')] %}
           <a href="{{ path }}"
              {% if request.url.path == path or (path != '/' and request.url.path.startswith(path)) %}aria-current="page"{% endif %}>
-            <span aria-hidden="true">{{ symbol }}</span>{{ label }}</a>
+            {{ nav_icon(icon) }}{{ label }}</a>
         {% endfor %}
       </nav>
       <div class="sidebar-bottom">

@@ -72,3 +72,29 @@ def test_callback_uses_the_existing_spotify_registration():
     assert not valid_callback("http://127.0.0.1:5173/auth/start")
     assert not valid_callback("http://127.0.0.1:5173/callback/{path}")
     assert not valid_callback("https://example.com/callback")
+
+
+def test_initial_theme_is_authorized_before_stylesheets(tmp_path):
+    import re
+
+    app = create_app(Settings(tmp_path / "catalog"))
+    nonces = []
+    with TestClient(app) as client:
+        for path in ("/calibration", "/tracks"):
+            response = client.get(path)
+            assert response.status_code == 200
+            script = re.search(
+                r'<script nonce="([^"]+)">([\s\S]+?)</script>', response.text
+            )
+            assert script is not None
+            nonce = script[1]
+            assert script.end() < response.text.index('rel="stylesheet"')
+            assert "document.documentElement.dataset.theme" in script[2]
+            assert "spotgenrefi-theme" in script[2]
+            assert f'<style nonce="{nonce}">' in response.text
+            policy = response.headers["content-security-policy"]
+            assert f"script-src 'self' 'nonce-{nonce}'" in policy
+            assert f"style-src 'self' 'nonce-{nonce}'" in policy
+            assert "unsafe-inline" not in policy and "unsafe-eval" not in policy
+            nonces.append(nonce)
+    assert nonces[0] != nonces[1]

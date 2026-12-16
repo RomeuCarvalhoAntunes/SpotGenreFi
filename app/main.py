@@ -150,6 +150,7 @@ def create_app(settings=None):
         if len(cookie) != 64:
             cookie = secrets.token_hex(32)
         request.state.session_id = cookie
+        request.state.csp_nonce = secrets.token_urlsafe(24)
         request.state.csrf = hmac.new(
             secret, cookie.encode(), hashlib.sha256
         ).hexdigest()
@@ -161,7 +162,11 @@ def create_app(settings=None):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "same-origin"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://*.scdn.co https://*.spotifycdn.com; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+            f"default-src 'self'; script-src 'self' 'nonce-{request.state.csp_nonce}'; "
+            f"style-src 'self' 'nonce-{request.state.csp_nonce}'; "
+            "img-src 'self' data: https://*.scdn.co https://*.spotifycdn.com; "
+            "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; "
+            "base-uri 'self'; form-action 'self'"
         )
         response.headers["Cache-Control"] = "no-store"
         return response
@@ -173,6 +178,7 @@ def create_app(settings=None):
         context = {
             "request": request,
             "csrf": request.state.csrf,
+            "csp_nonce": request.state.csp_nonce,
             "genres": genres,
             "genre_map": {genre.id: genre for genre in genres},
             "languages": LANGUAGES,

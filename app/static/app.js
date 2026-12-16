@@ -1,12 +1,5 @@
 const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
 const themeButton = document.querySelector('#theme-toggle');
-try {
-  const preference = localStorage.getItem('genrefi-theme') || localStorage.getItem('spotgenrefi-theme');
-  const theme = preference || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  document.documentElement.dataset.theme = theme;
-} catch {
-  document.documentElement.dataset.theme = 'light';
-}
 themeButton?.addEventListener('click', () => {
   const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = theme;
