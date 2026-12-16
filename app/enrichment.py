@@ -253,10 +253,27 @@ class Enricher:
         self.discogs_cache = OrderedDict()
         self.discogs_search_cache = OrderedDict()
         self.discogs_lock = threading.RLock()
+        self.failure_lock = threading.Lock()
+        self.unavailable_counts = {}
 
     def reset_sources(self):
         for event in self.provider_events.values():
             event.clear()
+        with self.failure_lock:
+            self.unavailable_counts.clear()
+
+    def recovered(self, provider):
+        with self.failure_lock:
+            self.unavailable_counts.pop(provider, None)
+
+    def unavailable(self, provider):
+        """Um 503 esgotado não desativa toda a fonte na primeira faixa."""
+        with self.failure_lock:
+            count = self.unavailable_counts.get(provider, 0) + 1
+            self.unavailable_counts[provider] = count
+        delay = min(120, 30 * count)
+        self.gates[PROVIDER_HOSTS[provider]].defer(delay)
+        return count, delay
 
     def request(self, url, params=None, collection=False):
         host = urlparse(url).hostname

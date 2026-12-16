@@ -134,6 +134,7 @@ class Analyzer:
                     if payload.get("matched")
                     else payload.get("reason", "Sem correspondência segura."),
                 )
+            service.enricher.recovered(provider)
             return result("done", values)
         except OperationStopped:
             return result("canceled")
@@ -161,9 +162,23 @@ class Analyzer:
                 service.live_task(f"{provider}:{track.uri}", None)
 
     def source_error(self, provider, error, report):
+        service = self.service
         report("error", str(error))
-        if error.outcome in {"authorization", "configuration", "rate_limit", "unavailable"}:
-            self.service.stop_source(self.job_id, provider, reason=str(error))
+        if error.outcome in {"authorization", "configuration", "rate_limit"}:
+            service.stop_source(self.job_id, provider, reason=str(error))
+        elif error.outcome == "unavailable":
+            count, delay = service.enricher.unavailable(provider)
+            if count >= 3:
+                service.stop_source(
+                    self.job_id,
+                    provider,
+                    reason="Fonte indisponível após três falhas consecutivas, com intervalos de recuperação. Retome mais tarde.",
+                )
+            else:
+                report(
+                    "waiting",
+                    f"Falha temporária {count}/3. Próxima consulta após intervalo de recuperação de {delay}s.",
+                )
 
     def run(self):
         service = self.service
