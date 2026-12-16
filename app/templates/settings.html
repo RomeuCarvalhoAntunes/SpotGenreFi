@@ -57,7 +57,7 @@
       </dd>
       <dt>{{ 'Last.fm · scraping' if config.lastfm_mode == 'web' else 'Last.fm · API' }}</dt>
       <dd>
-        {% if config.lastfm_mode == 'web' %}Scraping experimental das páginas públicas: faixa, depois álbum e artista como contexto. Um navegador isolado, uma página por vez e intervalo mínimo de cinco segundos. Não usa chave de API.{% else %}{{ 'Chave configurada' if config.lastfm_key else 'Configure LASTFM_API_KEY no .env' }} · API exige Pro.{% endif %}
+        {% if config.lastfm_mode == 'web' %}Scraping experimental das páginas públicas: faixa, depois álbum e artista como contexto. Um navegador isolado, uma página por vez e intervalo mínimo de cinco segundos. {{ 'Navegador sem janela; o site pode recusar esse modo.' if config.lastfm_browser_headless else 'Navegador com janela na sessão local; mantenha a janela aberta durante a coleta.' }} Não usa chave de API.{% else %}{{ 'Chave configurada' if config.lastfm_key else 'Configure LASTFM_API_KEY no .env' }} · API exige Pro.{% endif %}
       </dd>
       <dt>ListenBrainz</dt>
       <dd>Consulta pública em lote, após verificar a gravação no MusicBrainz. Não precisa de chave.</dd>

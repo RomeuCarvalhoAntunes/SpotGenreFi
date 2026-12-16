@@ -225,3 +225,88 @@ def test_refused_page_is_not_requested_again_or_replaced_with_invented_tags():
         assert browser.browser is None
     finally:
         browser.close()
+
+
+def cache_context(browser, scope, tags):
+    import time
+
+    path = "/music/Credit/Album" if scope == "release" else "/music/Credit"
+    browser.page_cache[(scope, "https://www.last.fm" + path)] = (
+        time.monotonic(),
+        {
+            "url": path,
+            "title": "Album" if scope == "release" else "Credit",
+            "artist": "Credit",
+            "sections": [{"url": path + "/+tags", "tags": tags}],
+        },
+    )
+
+
+@pytest.mark.parametrize("scope", ["release", "artist"])
+def test_refused_recording_still_uses_verified_context_cache(scope):
+    from app.providers import recording_tags
+
+    browser = LastfmWeb("chrome", threading.Event(), threading.Event(), RequestGate(5))
+    browser.blocked_pages.add("https://www.last.fm/music/Credit/_/Domain")
+    if scope == "artist":
+        browser.blocked_pages.add("https://www.last.fm/music/Credit/Album")
+    cache_context(browser, scope, ["domain-tag"])
+    try:
+        metadata = {}
+        payload, _ = browser.read(domain_track(), metadata, lambda *args: None)
+        assert payload["matched"] and payload["scope"] == scope
+        assert not payload["recording_match"] and recording_tags(payload) == []
+        assert payload["album_tags" if scope == "release" else "artist_tags"] == [
+            "domain-tag"
+        ]
+        assert metadata.get("requests", 0) == metadata.get("failures", 0) == 0
+        assert metadata["page_cache_hits"] == 1
+        assert not metadata.get("blocked_cache_hit")
+        assert browser.browser is None
+    finally:
+        browser.close()
+
+
+def test_all_refused_contexts_remain_failure_without_opening_browser():
+    from app.evidence import SourceError
+
+    browser = LastfmWeb("chrome", threading.Event(), threading.Event(), RequestGate(5))
+    browser.blocked_pages.update(
+        "https://www.last.fm" + path
+        for path in ("/music/Credit/_/Domain", "/music/Credit/Album", "/music/Credit")
+    )
+    try:
+        metadata = {}
+        with pytest.raises(SourceError) as error:
+            browser.read(domain_track(), metadata, lambda *args: None)
+        assert error.value.outcome == "request_blocked"
+        assert metadata.get("requests", 0) == 0 and browser.browser is None
+    finally:
+        browser.close()
+
+
+def test_matching_pages_without_tags_are_not_saved_as_positive_coverage():
+    import time
+
+    browser = LastfmWeb("chrome", threading.Event(), threading.Event(), RequestGate(5))
+    url = "https://www.last.fm/music/Credit/_/Domain"
+    browser.page_cache[("recording", url)] = (
+        time.monotonic(),
+        {
+            "url": url,
+            "title": "Domain",
+            "artist": "Credit",
+            "duration": "3:00",
+            "sections": [{"url": url + "/+tags", "tags": []}],
+        },
+    )
+    cache_context(browser, "release", [])
+    cache_context(browser, "artist", [])
+    try:
+        metadata = {}
+        payload, _ = browser.read(domain_track(), metadata, lambda *args: None)
+        assert not payload["matched"] and payload["tags"] == []
+        assert metadata["page_cache_hits"] == 3
+        assert metadata.get("requests", 0) == 0 and browser.browser is None
+    finally:
+        browser.close()

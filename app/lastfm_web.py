@@ -126,7 +126,7 @@ def context_payload(track, data, scope):
 class LastfmWeb:
     """Um worker possui o navegador e o fecha na mesma thread ao fim da sessão."""
 
-    def __init__(self, channel, cancel_event, source_event, gate):
+    def __init__(self, channel, cancel_event, source_event, gate, *, headless=True):
         self.channel, self.cancel_event, self.source_event = (
             channel,
             cancel_event,
@@ -134,7 +134,9 @@ class LastfmWeb:
         )
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="lastfm-web")
         self.playwright = self.browser = self.context = None
+        self.page = None
         self.gate = gate
+        self.headless = headless
         self.page_cache = OrderedDict()
         self.blocked_pages = set()
 
@@ -150,21 +152,27 @@ class LastfmWeb:
         from playwright.sync_api import sync_playwright, Error
 
         if self.browser is not None:
+            if not self.browser.is_connected() or self.page.is_closed():
+                raise SourceError(
+                    "configuration",
+                    "O navegador do Last.fm foi fechado. Retome a fonte para abrir uma nova sessão e mantenha a janela aberta durante a coleta.",
+                )
             return
         try:
             self.playwright = sync_playwright().start()
             self.browser = self.playwright.chromium.launch(
                 channel=self.channel or None,
-                headless=True,
+                headless=self.headless,
                 chromium_sandbox=True,
                 timeout=15000,
             )
             self.context = self.browser.new_context()
+            self.page = self.context.new_page()
         except Error:
             self._close()
             raise SourceError(
                 "configuration",
-                "Navegador Last.fm indisponível. Instale Chromium com python -m playwright install chromium ou configure LASTFM_BROWSER_CHANNEL=chrome. O sandbox precisa estar disponível.",
+                "Navegador Last.fm indisponível. Instale Chromium com python -m playwright install chromium ou configure LASTFM_BROWSER_CHANNEL=chrome. O sandbox precisa estar disponível. LASTFM_BROWSER_HEADLESS=false também precisa de uma sessão gráfica local.",
             ) from None
 
     def _read(self, track, metadata, report):
@@ -174,7 +182,7 @@ class LastfmWeb:
         if track.album:
             targets.append(("release", prefix + "/" + quote(track.album, safe="")))
         targets.append(("artist", prefix))
-        first = None
+        first = last_error = None
         for scope, url in targets:
             self.check()
             if scope != "recording":
@@ -183,13 +191,24 @@ class LastfmWeb:
                     f"Scraping: consultando {'álbum' if scope == 'release' else 'artista'} como contexto para revisão.",
                 )
             for attempt in range(3):
+                metadata.pop("blocked_cache_hit", None)
                 try:
                     result = self._page(track, url, scope, metadata, report)
                     break
                 except SourceError as error:
-                    if metadata.get("blocked_cache_hit"):
-                        raise
-                    remaining = register_failure(metadata)
+                    remaining = (
+                        metadata.get("failures", 0) < 3
+                        if metadata.get("blocked_cache_hit")
+                        else register_failure(metadata)
+                    )
+                    if error.outcome == "request_blocked" and remaining:
+                        last_error = error
+                        report(
+                            "fallback",
+                            "Scraping: esta página foi recusada; tentando a próxima origem de tags sem repetir a URL.",
+                        )
+                        result = None
+                        break
                     if (
                         error.outcome
                         not in {"unavailable", "invalid_response", "rate_limit"}
@@ -204,13 +223,22 @@ class LastfmWeb:
                         "retry",
                         f"Scraping: falha {metadata['failures']}/3 nesta música. Nova tentativa após {delay:.0f}s.",
                     )
+            if result is None:
+                continue
             first = first or result
             payload = result[0]
             if payload.get("matched") and any(
                 payload.get(key) for key in ("tags", "album_tags", "artist_tags")
             ):
                 return result
-        return first
+        if last_error:
+            raise last_error
+        payload, url = first
+        return {
+            **payload,
+            "matched": False,
+            "reason": "Páginas consultadas sem tags utilizáveis para esta faixa, álbum ou artista.",
+        }, url
 
     def _page(self, track, url, scope, metadata, report):
         from playwright.sync_api import Error, TimeoutError
@@ -239,7 +267,7 @@ class LastfmWeb:
             return payload, url
         self.gate.wait(self.cancel_event, self.source_event, report)
         self._start()
-        page = self.context.new_page()
+        page = self.page
         try:
             report("request", f"Scraping · navegador · página de {scope} no Last.fm")
             metadata["requests"] = metadata.get("requests", 0) + 1
@@ -345,14 +373,14 @@ class LastfmWeb:
                 "A página pública do Last.fm excedeu o tempo de consulta.",
             ) from None
         except Error:
+            if not self.browser.is_connected() or page.is_closed():
+                raise SourceError(
+                    "configuration",
+                    "O navegador do Last.fm foi fechado durante a consulta. Retome a fonte e mantenha a janela aberta durante a coleta.",
+                ) from None
             raise SourceError(
                 "unavailable", "Falha de navegação na página pública do Last.fm."
             ) from None
-        finally:
-            try:
-                page.close()
-            except Error:
-                pass
 
     def _close(self):
         from playwright.sync_api import Error
@@ -368,6 +396,7 @@ class LastfmWeb:
                 self.playwright.stop()
         finally:
             self.playwright = self.browser = self.context = None
+            self.page = None
             self.page_cache.clear()
             self.blocked_pages.clear()
 

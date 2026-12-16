@@ -23,6 +23,7 @@ class Settings:
     discogs_workers: int = 2
     lastfm_mode: str = "api"
     lastfm_browser_channel: str = ""
+    lastfm_browser_headless: bool = True
 
     @classmethod
     def from_env(cls):
@@ -39,4 +40,8 @@ class Settings:
             discogs_workers=max(1, min(4, int(os.getenv("DISCOGS_WORKERS", "2")))),
             lastfm_mode=os.getenv("LASTFM_MODE", "api").strip().lower(),
             lastfm_browser_channel=os.getenv("LASTFM_BROWSER_CHANNEL", "").strip(),
+            lastfm_browser_headless=os.getenv("LASTFM_BROWSER_HEADLESS", "true")
+            .strip()
+            .lower()
+            not in {"false", "0", "no"},
         )

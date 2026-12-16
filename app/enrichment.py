@@ -622,6 +622,7 @@ class Enricher:
                     self.cancel_event,
                     self.provider_events["lastfm"],
                     self.gates["www.last.fm"],
+                    headless=self.settings.lastfm_browser_headless,
                 )
             if not hasattr(self.context, "metadata"):
                 self.context.metadata = {}
