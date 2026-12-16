@@ -14,6 +14,8 @@ OUTCOMES = {
     "no_match": "Sem correspondência",
     "configuration": "Configuração incompleta",
     "authorization": "Autorização rejeitada",
+    "access_blocked": "Site bloqueou a consulta",
+    "request_blocked": "Página bloqueada pelo site",
     "rate_limit": "Limite atingido",
     "unavailable": "Fonte indisponível",
     "invalid_response": "Resposta incompatível",
@@ -24,10 +26,13 @@ FAILURES = set(OUTCOMES) - {"matched", "no_match", "stopped"}
 
 
 class SourceError(RemoteError):
-    def __init__(self, outcome, message, http_status=None, service_code=None):
+    def __init__(
+        self, outcome, message, http_status=None, service_code=None, retry_after=None
+    ):
         super().__init__(message)
         self.outcome, self.http_status = outcome, http_status
         self.service_code = str(service_code) if str(service_code).isdigit() else None
+        self.retry_after = retry_after
 
 
 def fresh(item, now=None, track=None):

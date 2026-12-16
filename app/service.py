@@ -325,12 +325,40 @@ class Service:
                 provider, {"state": "ready", "done": 0, "errors": 0}
             )
             counter["done"] += state == "done"
+            if state == "done" and counter.get("state") == "waiting":
+                counter.update(state="ready", reason="", retry_at=None)
             counter["errors"] += state == "error"
             counter["cached"] = counter.get("cached", 0) + (state == "cached")
             counter["skipped"] = counter.get("skipped", 0) + (
                 state in {"skipped", "paused"}
             )
+            counter["completed"] = sum(
+                counter.get(key, 0) for key in ("done", "errors", "cached", "skipped")
+            )
+            if (
+                counter.get("total") is not None
+                and counter["completed"] >= counter["total"]
+                and counter.get("state") != "paused"
+            ):
+                counter.update(state="done", retry_at=None)
             self._publish_execution()
+
+    def source_totals(self, total):
+        with self.progress_lock:
+            for counter in self.execution.get("providers", {}).values():
+                counter["total"] = total
+            self._publish_execution()
+
+    def source_wait(self, provider, seconds, reason):
+        import time
+
+        with self.progress_lock:
+            counter = self.execution.get("providers", {}).get(provider)
+            if counter is not None and counter.get("state") != "paused":
+                counter.update(
+                    state="waiting", retry_at=time.time() + seconds, reason=reason
+                )
+                self._publish_execution()
 
     def request_stop(self, job_id):
         if job_id != self.running_job or not self.work_lock.locked():
@@ -344,7 +372,9 @@ class Service:
             message="Parando com segurança. Aguardando as consultas em andamento retornarem.",
         )
 
-    def stop_source(self, job_id, provider, reason="Fonte pausada por você."):
+    def stop_source(
+        self, job_id, provider, reason="Fonte pausada por você.", outcome=""
+    ):
         if job_id != self.running_job or provider not in self.execution.get(
             "providers", {}
         ):
@@ -353,6 +383,8 @@ class Service:
         with self.progress_lock:
             self.execution["providers"][provider]["state"] = "paused"
             self.execution["providers"][provider]["reason"] = reason
+            self.execution["providers"][provider]["outcome"] = outcome
+            self.execution["providers"][provider]["retry_at"] = None
             self._publish_execution()
 
     def import_library(self, job_id=None, selection=None):
@@ -528,12 +560,20 @@ class Service:
                     .order_by(SourceAttempt.id.desc())
                     .limit(1)
                 )
+                outcome = item.outcome if item else None
+                if (
+                    item
+                    and provider == "lastfm"
+                    and item.http_status in {406, 418}
+                    and "scraping" in item.message.lower()
+                ):
+                    outcome = "request_blocked"
                 latest.append(
                     {
                         "provider": provider,
                         "name": provider_labels(self.enricher.settings)[provider],
                         "attempt": item,
-                        "label": OUTCOMES.get(item.outcome, "Não verificada")
+                        "label": OUTCOMES.get(outcome, "Não verificada")
                         if item
                         else "Não verificada",
                     }

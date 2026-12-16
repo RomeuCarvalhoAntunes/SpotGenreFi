@@ -47,7 +47,7 @@
     <section class="section" aria-labelledby="live-title">
         <div class="section-heading">
             <h2 id="live-title">Consultas em andamento</h2>
-            <span class="form-help">As consultas independentes avançam em paralelo.</span>
+            <span class="form-help">Cada fonte tem sua fila; a espera de uma não impede o avanço das outras.</span>
         </div>
         <div class="table-wrap">
             <table>
@@ -86,7 +86,8 @@
                 <article class="panel">
                     <div class="section-heading">
                         <h3>{{ label }}</h3>
-                        <span class="badge muted" data-provider-state="{{ provider }}">{{ 'Pausada' if counter.get("state") == 'paused' else ('Em andamento' if busy else ('Concluída' if stats.job and stats.job.state == 'done' else 'Parada')) if counter else 'Não selecionada' }}</span>
+                        <span class="badge muted" data-provider-state="{{ provider }}"
+                              {% if busy and counter.get('state') == 'waiting' and counter.get('retry_at') %}data-provider-retry-at="{{ counter.retry_at }}"{% endif %}>{{ 'Bloqueada pelo site' if counter.get('state') == 'paused' and counter.get('outcome') in ['access_blocked','request_blocked'] else 'Pausada' if counter.get('state') == 'paused' else 'Concluída' if counter.get('state') == 'done' else 'Aguardando recuperação' if busy and counter.get('state') == 'waiting' else ('Em andamento' if busy else ('Concluída' if stats.job and stats.job.state == 'done' else 'Parada')) if counter else 'Não selecionada' }}</span>
                     </div>
                     <p>
                         <b data-provider-done="{{ provider }}">{{ counter.get('done', 0) }}</b> consultas concluídas · <b data-provider-cached="{{ provider }}">{{ counter.get('cached', 0) }}</b> reutilizadas

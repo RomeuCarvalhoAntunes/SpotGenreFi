@@ -36,6 +36,10 @@ function elapsed() {
     const seconds = Math.max(0, Math.round((Date.now() - Date.parse(element.dataset.consultationStarted)) / 1000));
     element.textContent = `${seconds}s`;
   });
+  document.querySelectorAll('[data-provider-retry-at]').forEach((element) => {
+    const seconds = Math.max(0, Math.ceil(Number(element.dataset.providerRetryAt) - Date.now() / 1000));
+    element.textContent = seconds ? `Aguardando ${seconds}s` : 'Retomando consultas';
+  });
 }
 setInterval(elapsed, 1000);
 document.addEventListener('genrefi:progress', (event) => {
@@ -62,7 +66,11 @@ document.addEventListener('genrefi:progress', (event) => {
   for (const provider of Object.keys(names)) {
     const counter = execution.providers?.[provider];
     const label = document.querySelector(`[data-provider-state="${provider}"]`);
-    if (label) label.textContent = counter?.state === 'paused' ? 'Pausada' : busy && counter ? 'Em andamento' : counter ? job?.state === 'done' ? 'Concluída' : 'Parada' : 'Não selecionada';
+    if (label) {
+      label.removeAttribute('data-provider-retry-at');
+      label.textContent = counter?.state === 'paused' ? ['access_blocked', 'request_blocked'].includes(counter.outcome) ? 'Bloqueada pelo site' : 'Pausada' : counter?.state === 'done' ? 'Concluída' : busy && counter ? 'Em andamento' : counter ? job?.state === 'done' ? 'Concluída' : 'Parada' : 'Não selecionada';
+      if (busy && counter?.state === 'waiting' && counter.retry_at) { label.dataset.providerRetryAt = counter.retry_at; elapsed(); }
+    }
     for (const key of ['done', 'errors', 'cached', 'skipped']) { const element = document.querySelector(`[data-provider-${key}="${provider}"]`); if (element) element.textContent = counter?.[key] || 0; }
     const reason = document.querySelector(`[data-provider-reason="${provider}"]`); if (reason) reason.textContent = counter?.reason || '';
     const form = document.querySelector(`[data-stop-provider="${provider}"]`);

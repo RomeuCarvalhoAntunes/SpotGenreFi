@@ -15,6 +15,7 @@ from app.jobs import RequestGate, check_stop
 from app.evidence import SourceError
 from app.providers import PROVIDERS, LISTENBRAINZ_BATCH_SIZE, PROVIDER_HOSTS
 from app.models import utcnow
+from app.retry import retry_after_seconds, retry_delay
 
 
 @lru_cache(maxsize=1)
@@ -255,6 +256,7 @@ class Enricher:
         self.discogs_lock = threading.RLock()
         self.failure_lock = threading.Lock()
         self.unavailable_counts = {}
+        self.blocked_counts = {}
         self.lastfm_browser = None
         self.gates["www.last.fm"] = RequestGate(5)
 
@@ -270,17 +272,27 @@ class Enricher:
             event.clear()
         with self.failure_lock:
             self.unavailable_counts.clear()
+            self.blocked_counts.clear()
 
     def recovered(self, provider):
         with self.failure_lock:
             self.unavailable_counts.pop(provider, None)
+            self.blocked_counts.pop(provider, None)
 
-    def unavailable(self, provider):
+    def blocked_request(self, provider):
+        with self.failure_lock:
+            count = self.blocked_counts.get(provider, 0) + 1
+            self.blocked_counts[provider] = count
+        delay = 30 * count
+        self.gates["www.last.fm"].defer(delay)
+        return count, delay
+
+    def unavailable(self, provider, retry_after=None):
         """Um 503 esgotado não desativa toda a fonte na primeira faixa."""
         with self.failure_lock:
             count = self.unavailable_counts.get(provider, 0) + 1
             self.unavailable_counts[provider] = count
-        delay = min(120, 30 * count)
+        delay = max(min(120, 30 * count), retry_after or 0)
         host = (
             "www.last.fm"
             if provider == "lastfm" and self.settings.lastfm_mode == "web"
@@ -318,14 +330,15 @@ class Enricher:
                     )
                 response = self.http.get(url, params=params, headers=headers)
             except httpx.HTTPError:
+                if provider == "musicbrainz":
+                    gate.penalize()
                 if attempt == 2:
                     raise SourceError(
                         "unavailable",
                         "Falha de comunicação com a fonte; retome para tentar novamente.",
                     ) from None
                 report("retry", "Falha de comunicação. Preparando nova tentativa.")
-                self.cancel_event.wait(2**attempt)
-                check_stop(self.cancel_event)
+                gate.defer(retry_delay(provider, attempt))
                 continue
             metadata["http_status"] = response.status_code
             if (
@@ -348,22 +361,33 @@ class Enricher:
                 f"HTTP {response.status_code} · {time.monotonic() - started:.1f}s",
             )
             try:
-                return decode_reply(
+                reply = decode_reply(
                     provider, response.status_code, data, collection=collection
                 )
+                if provider == "musicbrainz":
+                    gate.recovered()
+                return reply
             except SourceError as error:
+                if provider == "musicbrainz" and error.outcome in {
+                    "rate_limit",
+                    "unavailable",
+                }:
+                    gate.penalize()
+                error.retry_after = retry_after_seconds(
+                    response.headers.get("Retry-After")
+                )
                 if error.outcome not in {"rate_limit", "unavailable"} or attempt == 2:
                     raise
-                try:
-                    delay = max(1, float(response.headers.get("Retry-After", "5")))
-                except ValueError:
-                    delay = 5
+                delay = retry_delay(
+                    provider, attempt, response.headers.get("Retry-After")
+                )
+                gate.defer(delay)
+                waiter = getattr(self.context, "wait", None)
+                if waiter:
+                    waiter(delay, str(error))
                 if delay > 60:
                     raise error
-                gate.defer(delay)
                 report("waiting", f"{str(error)} Nova tentativa em {delay:.0f}s.")
-                self.cancel_event.wait(delay)
-                check_stop(self.cancel_event)
         raise SourceError("unavailable", "Fonte indisponível.")
 
     def musicbrainz(self, track):

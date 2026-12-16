@@ -12,7 +12,8 @@ from app.evidence import SourceError, FAILURES, fresh, latest_attempts, save_res
 from app.models import Evidence, Origin, Track, utcnow
 from app.spotify import RateLimited
 from app.track_data import recording_key
-from app.providers import LISTENBRAINZ_BATCH_SIZE, resolve_providers
+from app.providers import resolve_providers
+from app.analysis_queue import AnalysisQueue
 
 
 def selected_tracks(query, selection):
@@ -48,6 +49,9 @@ class Analyzer:
         service = self.service
         started_at, started = utcnow(), time.monotonic()
         service.enricher.context.metadata = {}
+        service.enricher.context.wait = lambda delay, reason: service.source_wait(
+            provider, delay, reason
+        )
 
         def report(state, message):
             for track in tracks:
@@ -171,16 +175,47 @@ class Analyzer:
             return result("error", error=problem)
         finally:
             service.enricher.context.report = None
+            service.enricher.context.wait = None
             for track in tracks:
                 service.live_task(f"{provider}:{track.uri}", None)
 
     def source_error(self, provider, error, report):
         service = self.service
         report("error", str(error))
-        if error.outcome in {"authorization", "configuration", "rate_limit"}:
-            service.stop_source(self.job_id, provider, reason=str(error))
+        if error.outcome in {
+            "authorization",
+            "access_blocked",
+            "configuration",
+            "rate_limit",
+        }:
+            service.stop_source(
+                self.job_id, provider, reason=str(error), outcome=error.outcome
+            )
+        elif error.outcome == "request_blocked":
+            if getattr(service.enricher.context, "metadata", {}).get(
+                "blocked_cache_hit"
+            ):
+                return
+            count, delay = service.enricher.blocked_request(provider)
+            if count >= 3:
+                service.stop_source(
+                    self.job_id,
+                    provider,
+                    reason="Três navegações consecutivas foram recusadas pelo firewall. A fonte foi pausada para evitar novas requisições; nenhuma tag foi criada.",
+                    outcome=error.outcome,
+                )
+            else:
+                service.source_wait(
+                    provider,
+                    delay,
+                    "Página recusada. Ela não será repetida; outras páginas distintas poderão ser consultadas após o intervalo.",
+                )
+                report(
+                    "waiting",
+                    f"Página bloqueada {count}/3; sem repetir a URL. Aguardando {delay}s antes de outra página distinta.",
+                )
         elif error.outcome == "unavailable":
-            count, delay = service.enricher.unavailable(provider)
+            count, delay = service.enricher.unavailable(provider, error.retry_after)
             if count >= 3:
                 service.stop_source(
                     self.job_id,
@@ -188,6 +223,7 @@ class Analyzer:
                     reason="Fonte indisponível após três falhas consecutivas, com intervalos de recuperação. Retome mais tarde.",
                 )
             else:
+                service.source_wait(provider, delay, str(error))
                 report(
                     "waiting",
                     f"Falha temporária {count}/3. Próxima consulta após intervalo de recuperação de {delay}s.",
@@ -258,94 +294,83 @@ class Analyzer:
             )
             for provider in self.providers
         }
-        pending, outstanding, canceled = {}, {}, set()
-        deferred, recording_ids = {}, {}
-        iterator = iter(tracks)
-        exhausted = False
+        pending, canceled = {}, set()
+        service.source_totals(len(tracks))
+        plan = AnalysisQueue(tracks, {name: workers[name] for name in self.providers})
+        remaining = {track.uri: set(self.providers) for track in tracks}
         processed = failures = 0
+
+        def finish(uri, provider, state):
+            nonlocal processed, failures
+            if state == "canceled":
+                canceled.add(uri)
+            failures += state == "error"
+            service.source_result(provider, state)
+            remaining[uri].remove(provider)
+            if not remaining[uri]:
+                if uri not in canceled:
+                    if not self.diagnostic:
+                        service.classify_one(uri)
+                    processed += 1
+                del remaining[uri]
+
+        def cached(track, provider):
+            evidence = saved.get(track.uri, {}).get(provider)
+            if (
+                not self.force
+                and not self.diagnostic
+                and self.usable_cache(evidence, track)
+            ):
+                service.query_event(
+                    f"{provider}:{track.uri}",
+                    track,
+                    provider,
+                    "cached",
+                    "Evidência salva reutilizada; sem nova consulta.",
+                )
+                if provider == "musicbrainz":
+                    plan.musicbrainz_done(track.uri, evidence.payload)
+                finish(track.uri, provider, "cached")
+                return True
+            return False
+
         try:
-            while pending or deferred or not exhausted:
+            # Uma evidência ListenBrainz válida não precisa esperar outra consulta MB.
+            for track in list(plan.deferred.values()):
+                check_stop(service.cancel_event)
+                if cached(track, "listenbrainz"):
+                    del plan.deferred[track.uri]
+            while plan.has_work(pending):
                 if service.cancel_event.is_set():
-                    exhausted = True
+                    plan.cancel()
                     for future in pending:
                         future.cancel()
-                while not exhausted and len(outstanding) < 12:
-                    if service.cancel_event.is_set():
-                        exhausted = True
-                        break
-                    track = next(iterator, None)
-                    if track is None:
-                        exhausted = True
-                        break
-                    with self.db.session() as session:
-                        cached = {
-                            item.provider: item
-                            for item in session.scalars(
-                                select(Evidence).where(Evidence.track_uri == track.uri)
-                            )
-                        }
-                    outstanding[track.uri] = 0
-                    for provider in self.providers:
-                        evidence = cached.get(provider)
-                        if provider == "musicbrainz" and self.usable_cache(
-                            evidence, track
-                        ):
-                            recording_ids[track.uri] = (
-                                evidence.payload.get("recording_id")
-                                if evidence.payload.get("matched")
-                                else None
-                            )
-                        if (
-                            not self.force
-                            and not self.diagnostic
-                            and self.usable_cache(evidence, track)
-                        ):
-                            service.query_event(
-                                f"{provider}:{track.uri}",
-                                track,
-                                provider,
-                                "cached",
-                                "Evidência salva reutilizada; sem nova consulta.",
-                            )
-                            service.source_result(provider, "cached")
+                for provider in plan.queues:
+                    while not service.cancel_event.is_set():
+                        track = plan.next(provider, pending)
+                        if track is None:
+                            break
+                        if cached(track, provider):
                             continue
-                        outstanding[track.uri] += 1
-                        if provider == "listenbrainz":
-                            deferred[track.uri] = track
-                        else:
-                            future = pools[provider].submit(
-                                self.query, provider, [track]
-                            )
-                            pending[future] = ([track.uri], provider)
-                    if not outstanding[track.uri]:
-                        if not self.diagnostic:
-                            service.classify_one(track.uri)
-                        del outstanding[track.uri]
-                        processed += 1
-                        service.progress(self.job_id, processed=processed)
-                mb_pending = {
-                    uri
-                    for uris, provider in pending.values()
-                    if provider == "musicbrainz"
-                    for uri in uris
-                }
-                ready = [
-                    track for uri, track in deferred.items() if uri not in mb_pending
-                ]
-                if ready and (
-                    len(ready) >= LISTENBRAINZ_BATCH_SIZE
-                    or not (set(deferred) & mb_pending)
-                ):
-                    batch = ready[:LISTENBRAINZ_BATCH_SIZE]
+                        if service.enricher.provider_events[provider].is_set():
+                            if provider == "musicbrainz":
+                                plan.musicbrainz_done(track.uri)
+                            finish(track.uri, provider, "paused")
+                            continue
+                        future = pools[provider].submit(self.query, provider, [track])
+                        pending[future] = ([track.uri], provider)
+                batch = plan.listenbrainz_batch(pending)
+                if batch:
                     future = pools["listenbrainz"].submit(
-                        self.query, "listenbrainz", batch, dict(recording_ids)
+                        self.query, "listenbrainz", batch, dict(plan.recording_ids)
                     )
                     pending[future] = ([track.uri for track in batch], "listenbrainz")
-                    for track in batch:
-                        del deferred[track.uri]
-                if not pending:
-                    continue
-                completed, _ = wait(pending, timeout=0.2, return_when=FIRST_COMPLETED)
+                if pending:
+                    completed, _ = wait(
+                        pending, timeout=0.2, return_when=FIRST_COMPLETED
+                    )
+                else:
+                    completed = []
                 for future in completed:
                     uris, provider = pending.pop(future)
                     results = (
@@ -356,13 +381,7 @@ class Analyzer:
                     for uri, result in results.items():
                         state, payload, url, error, trace = result
                         if provider == "musicbrainz":
-                            recording_ids[uri] = (
-                                payload.get("recording_id")
-                                if state == "done" and payload.get("matched")
-                                else None
-                            )
-                        if state == "canceled":
-                            canceled.add(uri)
+                            plan.musicbrainz_done(uri, payload)
                         if state not in {"paused", "canceled"} or trace.get(
                             "metadata", {}
                         ).get("requests"):
@@ -388,21 +407,13 @@ class Analyzer:
                                     diagnostic=self.diagnostic,
                                     **trace,
                                 )
-                        failures += state == "error"
-                        service.source_result(provider, state)
-                        outstanding[uri] -= 1
-                        if outstanding[uri] == 0:
-                            if uri not in canceled:
-                                if not self.diagnostic:
-                                    service.classify_one(uri)
-                                processed += 1
-                            del outstanding[uri]
-                    service.progress(
-                        self.job_id,
-                        processed=processed,
-                        failures=failures,
-                        message=f"{processed} de {len(tracks)} músicas concluídas.",
-                    )
+                        finish(uri, provider, state)
+                service.progress(
+                    self.job_id,
+                    processed=processed,
+                    failures=failures,
+                    message=f"{processed} de {len(tracks)} músicas concluídas; as fontes avançam em filas independentes.",
+                )
         finally:
             for pool in pools.values():
                 pool.shutdown(wait=True, cancel_futures=True)
