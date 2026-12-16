@@ -130,6 +130,7 @@ def decode_reply(provider, status, data):
             9: "authorization",
             10: "authorization",
             26: "authorization",
+            33: "authorization",
             29: "rate_limit",
             11: "unavailable",
             16: "unavailable",
@@ -140,6 +141,8 @@ def decode_reply(provider, status, data):
             "unavailable": "Last.fm está temporariamente indisponível.",
             "invalid_response": "Last.fm recusou a consulta. Confira a identidade e os parâmetros da faixa.",
         }[outcome]
+        if code == 33:
+            message = "Last.fm exige uma assinatura Pro ativa na conta proprietária da chave para consultar este método."
         raise SourceError(outcome, message, status, code)
     if status == 404:
         return None

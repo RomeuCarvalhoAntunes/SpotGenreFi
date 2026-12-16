@@ -52,6 +52,8 @@ As origens não selecionadas ficam preservadas no catálogo. Falhas e paradas co
 
 As fontes têm filas independentes: MusicBrainz com uma consulta por vez e intervalo mínimo de 1,1 segundo; Last.fm e LRCLIB com até quatro consultas simultâneas por padrão. `LASTFM_WORKERS` e `LRCLIB_WORKERS` aceitam de 1 a 8. Os intervalos locais, `Retry-After` e a pausa por limite continuam valendo ao aumentar os workers. As consultas passam pelo cliente real; a velocidade depende das respostas e limites dos provedores. Veja as regras oficiais de [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting) e [Last.fm](https://www.last.fm/api/tos).
 
+Desde 1º de dezembro de 2026, as consultas de metadados do Last.fm exigem Pro na conta proprietária da chave. O código 33 é apresentado como restrição de acesso, com pausa da fonte durante a sessão. As demais fontes continuam funcionando. Veja o [anúncio do Last.fm](https://support.last.fm/t/api-update-pro-will-not-be-required-to-use-scrobbling-methods/121188).
+
 Para conferir os resultados em uma planilha, use **Exportar seleção em CSV** no catálogo. O relatório inclui todas as páginas da seleção atual, respeitando a busca e os filtros de gênero, classificação e idioma. Ele apresenta gênero principal, subgênero, sugestões, motivo, data e necessidade de revisão. O pai dominante determina o gênero principal dos subgêneros. A exportação utiliza somente o catálogo local e pode ser feita durante uma análise. O arquivo usa UTF-8 e separador ponto e vírgula; valores que uma planilha poderia interpretar como fórmulas recebem um apóstrofo inicial para permanecerem como texto.
 
 ## Como funciona a classificação

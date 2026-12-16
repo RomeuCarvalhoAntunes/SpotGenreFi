@@ -25,6 +25,7 @@ def test_provider_error_categories():
     assert decode_reply("lrclib", 404, {}) is None
     for status, payload, outcome in [
         (200, {"error": 10}, "authorization"),
+        (403, {"error": 33}, "authorization"),
         (200, {"error": 29}, "rate_limit"),
         (503, {}, "unavailable"),
         (200, [], "invalid_response"),
