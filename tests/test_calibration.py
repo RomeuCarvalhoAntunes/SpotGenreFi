@@ -13,6 +13,7 @@ from app.db import bump, revision
 from app.main import create_app
 from app.models import CalibrationItem, CalibrationSample, Evidence, Proposal, Track
 from app.taxonomy import REFERENCES
+from app.track_data import recording_key
 
 
 def domain_catalog(db):
@@ -42,6 +43,7 @@ def domain_catalog(db):
                         "matched": True,
                         "tags": ["editorial signal"],
                         "language": "en",
+                        "_identity": recording_key(session.get(Track, uri)),
                     },
                 )
             )

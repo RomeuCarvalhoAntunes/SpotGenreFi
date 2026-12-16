@@ -87,11 +87,11 @@ def inputs(session):
     return genres, evidence
 
 
-def tags_for(evidence):
+def tags_for(evidence, track=None):
     return {
         normalize(tag)
         for item in evidence
-        if fresh(item) and item.payload.get("matched")
+        if fresh(item, track=track) and item.payload.get("matched")
         for tag in item.payload.get("tags", [])
         if isinstance(tag, str) and tag.strip()
     }
@@ -118,7 +118,12 @@ def measure(rows, evidence, genres):
     for item, track in rows:
         # Rótulos de avaliação nunca entram na predição, nem o idioma revisado.
         candidate = SimpleNamespace(
-            uri=track.uri, title=track.title, artists=track.artists, manual_language=""
+            uri=track.uri,
+            title=track.title,
+            artists=track.artists,
+            manual_language="",
+            isrc=track.isrc,
+            duration_ms=track.duration_ms,
         )
         decision = classify(candidate, evidence[track.uri], genres)
         automatic = decision.status == "automatic"
@@ -310,7 +315,7 @@ class Calibration:
     def support(proposal, training, evidence):
         positives, conflicts, artists = [], [], set()
         for item, track in training:
-            if proposal.alias in tags_for(evidence[track.uri]):
+            if proposal.alias in tags_for(evidence[track.uri], track):
                 if item.genre_id == proposal.genre_id:
                     positives.append(track.uri)
                     if track.artists:
@@ -342,7 +347,7 @@ class Calibration:
                 for proposal in session.scalars(select(Proposal))
             }
             for item, track in training:
-                for alias in tags_for(evidence[track.uri]):
+                for alias in tags_for(evidence[track.uri], track):
                     candidates[alias].add(item.genre_id)
             count = 0
             for alias, targets in candidates.items():

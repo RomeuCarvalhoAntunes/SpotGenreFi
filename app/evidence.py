@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 
 from app.models import Evidence, SourceAttempt, utcnow
 from app.spotify import RemoteError
+from app.track_data import recording_key
 
 PROVIDERS = ("musicbrainz", "lastfm", "lrclib")
 OUTCOMES = {
@@ -29,10 +30,18 @@ class SourceError(RemoteError):
         self.service_code = str(service_code) if str(service_code).isdigit() else None
 
 
-def fresh(item, now=None):
+def fresh(item, now=None, track=None):
     if item.error:
         return False
     if item.provider not in PROVIDERS:
+        return True
+    if (
+        track is not None
+        and item.payload.get("_identity")
+        and item.payload["_identity"] != recording_key(track)
+    ):
+        return False
+    if item.payload.get("matched"):
         return True
     try:
         stamp = datetime.fromisoformat(item.fetched_at)

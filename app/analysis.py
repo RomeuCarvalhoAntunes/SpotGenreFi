@@ -11,6 +11,7 @@ from app.jobs import OperationStopped, SourceStopped, check_stop
 from app.evidence import SourceError, FAILURES, fresh, latest_attempts, save_result
 from app.models import Evidence, Origin, Track, utcnow
 from app.spotify import RateLimited
+from app.track_data import recording_key
 
 PROVIDERS = ("musicbrainz", "lastfm", "lrclib")
 
@@ -80,6 +81,7 @@ class Analyzer:
             )
             service.query_event(key, track, provider, "start", "Consulta iniciada.")
             payload, url = getattr(service.enricher, provider)(track)
+            payload = {**payload, "_identity": recording_key(track), "_schema": 2}
             service.query_event(
                 key,
                 track,
@@ -211,8 +213,11 @@ class Analyzer:
                             evidence
                             and not self.force
                             and not self.diagnostic
-                            and (track.uri, provider) not in retry
-                            and fresh(evidence)
+                            and fresh(evidence, track=track)
+                            and (
+                                evidence.payload.get("matched")
+                                or evidence.payload.get("_schema") == 2
+                            )
                         ):
                             service.query_event(
                                 f"{provider}:{track.uri}",

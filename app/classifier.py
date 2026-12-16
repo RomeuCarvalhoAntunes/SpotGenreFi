@@ -39,7 +39,9 @@ def classify(track, evidence, genres):
         ):
             textual_reference = reference
     payloads = [
-        item.payload for item in evidence if fresh(item) and item.payload.get("matched")
+        item.payload
+        for item in evidence
+        if fresh(item, track=track) and item.payload.get("matched")
     ]
     language_values = {
         item["language"]

@@ -33,6 +33,8 @@ def language_changes(session, uris):
             title=track.title,
             artists=track.artists,
             manual_language="pt-BR",
+            isrc=track.isrc,
+            duration_ms=track.duration_ms,
         )
         evidence = list(
             session.scalars(select(Evidence).where(Evidence.track_uri == track.uri))

@@ -82,7 +82,7 @@ def test_failed_and_diagnostic_queries_preserve_good_evidence(tmp_path):
         evidence.fetched_at = (
             datetime.now(timezone.utc) - timedelta(days=31)
         ).isoformat()
-        assert not fresh(evidence)
+        assert fresh(evidence)
         assert len(list(session.scalars(select(SourceAttempt)))) == 4
     db.engine.dispose()
 

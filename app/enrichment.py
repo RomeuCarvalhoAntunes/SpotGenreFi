@@ -49,6 +49,10 @@ def words(value):
     return re.sub(r"[^a-z0-9]+", " ", normalize(value)).strip()
 
 
+def artist_words(value):
+    return re.sub(r"(?<=\S)\s+(?:and|e|y)\s+(?=\S)", " ", words(value))
+
+
 def title_identity(title):
     # Créditos no final podem mudar de campo entre serviços. O nome da versão fica.
     match = re.search(
@@ -84,16 +88,18 @@ def same_recording(track, title, artists, duration=None):
         or version_terms(track.title) != version_terms(title)
     ):
         return False
-    expected = [words(artist["name"]) for artist in track.artists if artist.get("name")]
-    actual = [words(name) for name in artists if name]
+    expected = [
+        artist_words(artist["name"]) for artist in track.artists if artist.get("name")
+    ]
+    actual = [artist_words(name) for name in artists if name]
     if not expected or not actual:
         return False
     # A identidade principal precisa ser explícita, mesmo em créditos agrupados.
     parts = [
-        words(part)
+        artist_words(part)
         for name in artists
         for part in re.split(
-            r"\s+(?:feat\.?|ft\.?|featuring|with)\s+|[,;&]", name, flags=re.I
+            r"\s+(?:feat\.?|ft\.?|featuring|with|and|e|y)\s+|[,;&]", name, flags=re.I
         )
     ]
     if expected[0] not in actual + parts:
@@ -104,7 +110,11 @@ def same_recording(track, title, artists, duration=None):
     ):
         return False
     # Um crédito explícito divergente também indica outra gravação.
-    if expected_credits and actual_credits and expected_credits != actual_credits:
+    if (
+        expected_credits
+        and actual_credits
+        and artist_words(expected_credits) != artist_words(actual_credits)
+    ):
         return False
     if (
         duration is not None
@@ -115,7 +125,59 @@ def same_recording(track, title, artists, duration=None):
     return True
 
 
-def decode_reply(provider, status, data):
+def choose_recording(track, records):
+    candidates = {}
+    for recording in records:
+        if not isinstance(recording, dict):
+            continue
+        artists = [
+            credit.get("artist", {}).get("name", "")
+            for credit in recording.get("artist-credit", [])
+            if isinstance(credit, dict)
+        ]
+        if same_recording(
+            track, recording.get("title", ""), artists, recording.get("length")
+        ):
+            candidates[recording.get("id")] = recording
+    return next(iter(candidates.values())) if len(candidates) == 1 else None
+
+
+def choose_lyrics(track, records):
+    candidates = []
+    for item in records:
+        if not isinstance(item, dict):
+            continue
+        duration = item.get("duration")
+        duration = (
+            round(duration * 1000)
+            if isinstance(duration, (int, float)) and duration > 0
+            else None
+        )
+        if same_recording(
+            track, item.get("trackName", ""), [item.get("artistName", "")], duration
+        ):
+            candidates.append(item)
+    exact_album = [
+        item
+        for item in candidates
+        if words(item.get("albumName", "")) == words(track.album) and track.album
+    ]
+    if exact_album:
+        candidates = exact_album
+    if not candidates:
+        return None
+    # Várias edições do álbum podem compartilhar a mesma letra; divergências exigem revisão.
+    identities = {
+        (
+            item.get("instrumental") is True,
+            (item.get("plainLyrics") or item.get("syncedLyrics") or "").strip(),
+        )
+        for item in candidates
+    }
+    return candidates[0] if len(identities) == 1 else None
+
+
+def decode_reply(provider, status, data, collection=False):
     code = (
         data.get("error") if provider == "lastfm" and isinstance(data, dict) else None
     )
@@ -158,7 +220,7 @@ def decode_reply(provider, status, data):
         raise SourceError(
             "unavailable", "A fonte está temporariamente indisponível.", status
         )
-    if status != 200 or not isinstance(data, dict):
+    if status != 200 or not isinstance(data, list if collection else dict):
         raise SourceError(
             "invalid_response",
             "A fonte devolveu uma resposta incompatível com a consulta.",
@@ -187,7 +249,7 @@ class Enricher:
             "lrclib.net": RequestGate(0.25),
         }
 
-    def request(self, url, params=None):
+    def request(self, url, params=None, collection=False):
         host = urlparse(url).hostname
         gate = self.gates[host]
         provider = {
@@ -234,7 +296,9 @@ class Enricher:
                 f"HTTP {response.status_code} · {time.monotonic() - started:.1f}s",
             )
             try:
-                return decode_reply(provider, response.status_code, data)
+                return decode_reply(
+                    provider, response.status_code, data, collection=collection
+                )
             except SourceError as error:
                 if error.outcome not in {"rate_limit", "unavailable"} or attempt == 2:
                     raise
@@ -260,45 +324,74 @@ class Enricher:
         def escape(value):
             return value.replace("\\", "\\\\").replace('"', '\\"')
 
-        query = (
-            f"isrc:{track.isrc}"
-            if track.isrc
-            else f'recording:"{escape(track.title)}" AND artist:"{escape(track.artists[0]["name"] if track.artists else "")}"'
-        )
-        data = (
+        if not track.title or not track.artists:
+            return {
+                "matched": False,
+                "reason": "Título ou créditos ausentes.",
+            }, "https://musicbrainz.org"
+        text_query = f'recording:"{escape(track.title)}" AND artist:"{escape(track.artists[0]["name"])}"'
+        queries = (
+            [f"isrc:{track.isrc}"]
+            if re.fullmatch(r"[A-Za-z0-9]{12}", track.isrc or "")
+            else []
+        ) + [text_query]
+        recording = None
+        for query in queries:
+            data = (
+                self.request(
+                    "https://musicbrainz.org/ws/2/recording",
+                    {"query": query, "fmt": "json", "limit": 25},
+                )
+                or {}
+            )
+            if not isinstance(data.get("recordings"), list):
+                raise SourceError(
+                    "invalid_response",
+                    "MusicBrainz devolveu uma lista de gravações incompatível.",
+                )
+            recording = choose_recording(track, data["recordings"])
+            if recording:
+                break
+        if not recording:
+            return {
+                "matched": False,
+                "reason": "Gravação ausente ou com correspondências ambíguas após busca por identidade e título.",
+            }, "https://musicbrainz.org"
+        identity = recording.get("id", "")
+        if not re.fullmatch(r"[0-9a-fA-F-]{36}", identity):
+            raise SourceError(
+                "invalid_response",
+                "Identificador de gravação MusicBrainz incompatível.",
+            )
+        details = (
             self.request(
-                "https://musicbrainz.org/ws/2/recording",
-                {"query": query, "fmt": "json", "limit": 10},
+                f"https://musicbrainz.org/ws/2/recording/{identity}",
+                {"inc": "tags+genres+isrcs", "fmt": "json"},
             )
             or {}
         )
-        candidates = []
-        for recording in data.get("recordings", []):
-            artists = [
-                credit.get("artist", {}).get("name", "")
-                for credit in recording.get("artist-credit", [])
-                if isinstance(credit, dict)
-            ]
-            if same_recording(
-                track, recording.get("title", ""), artists, recording.get("length")
-            ):
-                candidates.append(recording)
-        if len(candidates) != 1:
-            return {
-                "matched": False,
-                "reason": "Gravação ausente ou com correspondências ambíguas.",
-            }, "https://musicbrainz.org"
-        recording = candidates[0]
-        tags = [
-            tag["name"] for tag in recording.get("tags", []) if tag.get("count", 0) > 0
-        ]
-        payload = {
+        if details.get("id") != identity:
+            raise SourceError(
+                "invalid_response", "MusicBrainz devolveu outra identidade de gravação."
+            )
+        tags = sorted(
+            {
+                tag["name"]
+                for entry in (recording, details)
+                for field in ("tags", "genres")
+                for tag in entry.get(field, [])
+                if isinstance(tag, dict)
+                and isinstance(tag.get("name"), str)
+                and tag.get("count", 0) > 0
+            }
+        )
+        return {
             "matched": True,
             "tags": tags,
-            "recording_date": recording.get("first-release-date", ""),
-            "recording_id": recording["id"],
-        }
-        return payload, "https://musicbrainz.org/recording/" + recording["id"]
+            "recording_date": details.get("first-release-date")
+            or recording.get("first-release-date", ""),
+            "recording_id": identity,
+        }, "https://musicbrainz.org/recording/" + identity
 
     def lastfm(self, track):
         if not self.settings.lastfm_key:
@@ -343,29 +436,40 @@ class Enricher:
 
     def lrclib(self, track):
         artist = track.artists[0]["name"] if track.artists else ""
-        item = self.request(
-            "https://lrclib.net/api/get",
-            {
-                "artist_name": artist,
-                "track_name": track.title,
-                "album_name": track.album,
-                "duration": track.duration_ms / 1000,
-            },
-        )
-        url = "https://lrclib.net"
-        if not item:
-            return {"matched": False, "reason": "Letra não encontrada."}, url
-        matched = same_recording(
-            track,
-            item.get("trackName", ""),
-            [item.get("artistName", "")],
-            int(item.get("duration", 0) * 1000),
-        )
-        if not matched:
+        params = {"artist_name": artist, "track_name": track.title}
+        if track.album:
+            params["album_name"] = track.album
+        if track.duration_ms:
+            params["duration"] = track.duration_ms / 1000
+        if not artist or not track.title:
             return {
                 "matched": False,
-                "reason": "Identidade ou versão da letra incerta.",
+                "reason": "Título ou créditos ausentes.",
+            }, "https://lrclib.net"
+        item = (
+            self.request("https://lrclib.net/api/get", params)
+            if track.album and track.duration_ms
+            else None
+        )
+        url = "https://lrclib.net"
+        candidates = [item] if item else []
+        selected = choose_lyrics(track, candidates)
+        if selected is None:
+            candidates = (
+                self.request(
+                    "https://lrclib.net/api/search",
+                    {"artist_name": artist, "track_name": track.title},
+                    collection=True,
+                )
+                or []
+            )
+            selected = choose_lyrics(track, candidates)
+        if selected is None:
+            return {
+                "matched": False,
+                "reason": "Letra ausente ou identidade e versão ambíguas após as buscas.",
             }, url
+        item = selected
         instrumental = item.get("instrumental") is True
         text = item.get("plainLyrics") or item.get("syncedLyrics") or ""
         if instrumental and text.strip():
