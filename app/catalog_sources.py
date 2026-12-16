@@ -14,6 +14,40 @@ def valid_mbid(value):
         return False
 
 
+def musicbrainz_payload(recording):
+    identity = recording.get("id")
+    if not valid_mbid(identity):
+        raise SourceError(
+            "invalid_response", "Identificador de gravação MusicBrainz incompatível."
+        )
+    tags = set()
+    for field in ("tags", "genres"):
+        entries = recording.get(field, [])
+        if not isinstance(entries, list):
+            raise SourceError(
+                "invalid_response", "MusicBrainz devolveu tags incompatíveis."
+            )
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            name, count = entry.get("name"), entry.get("count")
+            if (
+                isinstance(name, str)
+                and name.strip()
+                and type(count) in (int, float)
+                and count > 0
+            ):
+                tags.add(name.strip())
+    return {
+        "matched": True,
+        "scope": "recording",
+        "source_family": "musicbrainz",
+        "tags": sorted(tags),
+        "recording_id": identity.lower(),
+        "recording_date": recording.get("first-release-date", ""),
+    }
+
+
 def listenbrainz_payload(recording_id, data):
     """A chave MBID é a identidade verificada; tags de artista/álbum são ignoradas."""
     item = data.get(recording_id)

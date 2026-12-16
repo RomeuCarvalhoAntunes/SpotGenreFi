@@ -313,3 +313,26 @@ def test_discogs_context_expires_from_original_fetch_and_album_changes(tmp_path)
         assert "aguardam atualização" in page.text
         assert "Data provided by Discogs" in page.text
     app.state.db.engine.dispose()
+
+
+def test_musicbrainz_payload_accepts_only_recording_tags_and_positive_numeric_votes():
+    from app.catalog_sources import musicbrainz_payload
+
+    identity = "e97f805a-ab48-4c52-855e-07049142113d"
+    data = {
+        "id": identity,
+        "tags": [
+            {"name": "pop", "count": 1},
+            {"name": "invalid", "count": "1"},
+            {"name": "invalid", "count": True},
+            {"name": "downvoted", "count": -1},
+        ],
+        "genres": [{"name": "rock", "count": 2}],
+        "artist-credit": [{"artist": {"tags": [{"name": "jazz", "count": 5}]}}],
+        "first-release-date": "2001",
+    }
+    payload = musicbrainz_payload(data)
+    assert payload["tags"] == ["pop", "rock"]
+    assert payload["recording_id"] == identity
+    assert payload["recording_date"] == "2001"
+    assert payload["scope"] == "recording" and payload["source_family"] == "musicbrainz"

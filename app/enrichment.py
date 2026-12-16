@@ -180,7 +180,7 @@ def choose_lyrics(track, records):
     return candidates[0] if len(identities) == 1 else None
 
 
-def decode_reply(provider, status, data, collection=False):
+def decode_reply(provider, status, data, collection=False, content_type=""):
     code = (
         data.get("error") if provider == "lastfm" and isinstance(data, dict) else None
     )
@@ -220,13 +220,36 @@ def decode_reply(provider, status, data, collection=False):
             "rate_limit", "A fonte atingiu seu limite de consultas.", status
         )
     if status >= 500:
+        if (
+            provider == "musicbrainz"
+            and status == 503
+            and isinstance(data, dict)
+            and re.search(r"rate[ -]?limit", str(data.get("error", "")), re.I)
+        ):
+            raise SourceError(
+                "rate_limit", "MusicBrainz limitou a frequência das consultas.", status
+            )
         raise SourceError(
             "unavailable", "A fonte está temporariamente indisponível.", status
         )
-    if status != 200 or not isinstance(data, list if collection else dict):
+    if status != 200:
+        raise SourceError(
+            "invalid_response", f"A fonte recusou a consulta (HTTP {status}).", status
+        )
+    if not isinstance(data, list if collection else dict):
+        received = (
+            "HTML"
+            if "html" in content_type.lower()
+            else "uma lista JSON"
+            if isinstance(data, list)
+            else "um objeto JSON"
+            if isinstance(data, dict)
+            else "conteúdo sem o formato JSON esperado"
+        )
+        expected = "uma lista JSON" if collection else "um objeto JSON"
         raise SourceError(
             "invalid_response",
-            "A fonte devolveu uma resposta incompatível com a consulta.",
+            f"A fonte devolveu {received}; era esperado {expected} (HTTP {status}).",
             status,
         )
     return data
@@ -276,6 +299,27 @@ class Enricher:
         )
         self.gates[host].defer(seconds)
 
+    def recover(self, provider, error, metadata):
+        """A espera da última falha também protege a consulta da próxima música."""
+        remaining = register_failure(metadata)
+        if (
+            error.http_status
+            and 400 <= error.http_status < 500
+            and error.http_status != 429
+        ):
+            return False, 0
+        if error.outcome not in {"unavailable", "rate_limit", "invalid_response"}:
+            return False, 0
+        gate = self.gates[PROVIDER_HOSTS[provider]]
+        if provider == "musicbrainz" and error.outcome in {"unavailable", "rate_limit"}:
+            gate.penalize()
+        delay = retry_delay(provider, metadata["failures"] - 1, error.retry_after)
+        gate.defer(delay)
+        waiter = getattr(self.context, "wait", None)
+        if waiter:
+            waiter(delay, str(error))
+        return remaining, delay
+
     def request(self, url, params=None, collection=False):
         host = urlparse(url).hostname
         gate = self.gates[host]
@@ -305,16 +349,15 @@ class Enricher:
                     )
                 response = self.http.get(url, params=params, headers=headers)
             except httpx.HTTPError:
-                if provider == "musicbrainz":
-                    gate.penalize()
                 metadata["http_status"] = None
-                if not register_failure(metadata) or attempt == 2:
-                    raise SourceError(
-                        "unavailable",
-                        "Falha de comunicação com a fonte; retome para tentar novamente.",
-                    ) from None
+                error = SourceError(
+                    "unavailable",
+                    "Falha de comunicação com a fonte; retome para tentar novamente.",
+                )
+                remaining, delay = self.recover(provider, error, metadata)
+                if not remaining or attempt == 2:
+                    raise error from None
                 report("retry", "Falha de comunicação. Preparando nova tentativa.")
-                gate.defer(retry_delay(provider, attempt))
                 continue
             metadata["http_status"] = response.status_code
             responses = metadata.setdefault("http_responses", {})
@@ -341,41 +384,28 @@ class Enricher:
             )
             try:
                 reply = decode_reply(
-                    provider, response.status_code, data, collection=collection
+                    provider,
+                    response.status_code,
+                    data,
+                    collection=collection,
+                    content_type=response.headers.get("content-type", ""),
                 )
                 if provider == "musicbrainz":
                     gate.recovered()
                 return reply
             except SourceError as error:
-                if provider == "musicbrainz" and error.outcome in {
-                    "rate_limit",
-                    "unavailable",
-                }:
-                    gate.penalize()
                 error.retry_after = retry_after_seconds(
                     response.headers.get("Retry-After")
                 )
-                retryable = error.outcome in {
-                    "rate_limit",
-                    "unavailable",
-                    "invalid_response",
-                }
-                remaining = register_failure(metadata)
-                if not retryable or not remaining or attempt == 2:
+                remaining, delay = self.recover(provider, error, metadata)
+                if not remaining or attempt == 2 or delay > 60:
                     raise
-                delay = retry_delay(
-                    provider, attempt, response.headers.get("Retry-After")
-                )
-                gate.defer(delay)
-                waiter = getattr(self.context, "wait", None)
-                if waiter:
-                    waiter(delay, str(error))
-                if delay > 60:
-                    raise error
                 report("waiting", f"{str(error)} Nova tentativa em {delay:.0f}s.")
         raise SourceError("unavailable", "Fonte indisponível.")
 
     def musicbrainz(self, track):
+        from app.catalog_sources import musicbrainz_payload
+
         if not self.settings.contact:
             raise SourceError(
                 "configuration",
@@ -391,28 +421,37 @@ class Enricher:
                 "reason": "Título ou créditos ausentes.",
             }, "https://musicbrainz.org"
         text_query = f'recording:"{escape(track.title)}" AND artist:"{escape(track.artists[0]["name"])}"'
-        queries = (
-            [f"isrc:{track.isrc}"]
-            if re.fullmatch(r"[A-Za-z0-9]{12}", track.isrc or "")
-            else []
-        ) + [text_query]
-        recording = None
-        for query in queries:
-            data = (
-                self.request(
-                    "https://musicbrainz.org/ws/2/recording",
-                    {"query": query, "fmt": "json", "limit": 25},
-                )
-                or {}
+        if re.fullmatch(r"[A-Za-z0-9]{12}", track.isrc or ""):
+            data = self.request(
+                f"https://musicbrainz.org/ws/2/isrc/{track.isrc.upper()}",
+                {"inc": "artists+tags", "fmt": "json"},
             )
-            if not isinstance(data.get("recordings"), list):
-                raise SourceError(
-                    "invalid_response",
-                    "MusicBrainz devolveu uma lista de gravações incompatível.",
-                )
-            recording = choose_recording(track, data["recordings"])
-            if recording:
-                break
+            if data is not None:
+                returned_isrc = data.get("isrc")
+                if (
+                    not isinstance(returned_isrc, str)
+                    or returned_isrc.upper() != track.isrc.upper()
+                    or not isinstance(data.get("recordings"), list)
+                ):
+                    raise SourceError(
+                        "invalid_response", "MusicBrainz devolveu um ISRC incompatível."
+                    )
+                recording = choose_recording(track, data["recordings"])
+                if recording:
+                    payload = musicbrainz_payload(recording)
+                    return payload, "https://musicbrainz.org/recording/" + payload[
+                        "recording_id"
+                    ]
+        data = self.request(
+            "https://musicbrainz.org/ws/2/recording",
+            {"query": text_query, "fmt": "json", "limit": 25},
+        )
+        if data is not None and not isinstance(data.get("recordings"), list):
+            raise SourceError(
+                "invalid_response",
+                "MusicBrainz devolveu uma lista de gravações incompatível.",
+            )
+        recording = choose_recording(track, data["recordings"]) if data else None
         if not recording:
             return {
                 "matched": False,
@@ -435,26 +474,14 @@ class Enricher:
             raise SourceError(
                 "invalid_response", "MusicBrainz devolveu outra identidade de gravação."
             )
-        tags = sorted(
-            {
-                tag["name"]
-                for entry in (recording, details)
-                for field in ("tags", "genres")
-                for tag in entry.get(field, [])
-                if isinstance(tag, dict)
-                and isinstance(tag.get("name"), str)
-                and tag.get("count", 0) > 0
-            }
+        payload = musicbrainz_payload(details)
+        payload["tags"] = sorted(
+            set(payload["tags"]) | set(musicbrainz_payload(recording)["tags"])
         )
-        return {
-            "matched": True,
-            "scope": "recording",
-            "source_family": "musicbrainz",
-            "tags": tags,
-            "recording_date": details.get("first-release-date")
-            or recording.get("first-release-date", ""),
-            "recording_id": identity,
-        }, "https://musicbrainz.org/recording/" + identity
+        payload["recording_date"] = payload["recording_date"] or recording.get(
+            "first-release-date", ""
+        )
+        return payload, "https://musicbrainz.org/recording/" + identity
 
     def listenbrainz_many(self, recording_ids):
         """Uma consulta por lote, usando somente MBIDs já verificados pelo MusicBrainz."""
