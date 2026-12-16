@@ -65,7 +65,7 @@ def test_library_popup_and_track_tabs_use_catalog_without_remote_access(tmp_path
             )
         )
     with TestClient(app) as client:
-        assert client.get("/library/source/liked").status_code == 200
+        assert client.get("/library/source/liked").status_code == 400
         popup = client.get("/music-details", params={"uri": uri})
         assert popup.status_code == 200
         assert 'role="tablist"' in popup.text

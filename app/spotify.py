@@ -88,6 +88,7 @@ class TokenStore:
     def clear(self):
         with self.lock:
             self.path.unlink(missing_ok=True)
+            self.path.with_suffix(".tmp").unlink(missing_ok=True)
 
 
 class Spotify:

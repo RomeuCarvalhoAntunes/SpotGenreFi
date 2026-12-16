@@ -46,7 +46,6 @@
       </dd>
     </dl>
     <a class="button secondary" href="/auth/start">{{ 'Renovar conexão' if connected else 'Conectar Spotify' }}</a>
-    {% if connected %}<form class="section" method="post" action="/auth/disconnect"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary" data-idle {% if busy %}disabled{% endif %}>Desconectar Spotify e manter catálogo</button></form>{% endif %}
     <p class="form-help">Cadastre a mesma URI no painel de desenvolvedor do Spotify.</p>
   </section>
   <section class="panel">
@@ -121,7 +120,7 @@
 </section>
 <section class="panel section danger-zone">
   <h2>Desconectar e apagar dados da conexão</h2>
-  <p>Esta ação remove os dados das faixas, evidências, credenciais e backups locais da conta. As definições de gêneros e regras de playlists ficam disponíveis. As playlists já existentes no Spotify continuam na conta.</p>
+  <p>Esta ação remove os dados das faixas, evidências, credenciais e backups locais da conta. As regras locais de playlists também são removidas. Os perfis de gêneros são configurações do aplicativo. As playlists já existentes no Spotify continuam na conta.</p>
   <form method="post" action="/settings/disconnect" class="inline-controls">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input name="confirm"

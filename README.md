@@ -109,7 +109,7 @@ Ondas pontilhadas, entradas suaves e contadores animados tomam como referência 
 - Playlists gerenciadas retornam às regras e à ordem configuradas em cada sincronização. Mudanças permanentes devem ser feitas nos critérios do painel.
 - Datas de curtidas são consultadas ao vivo na limpeza. Uma futura curtida de uma música retirada receberá uma nova data no Spotify.
 - Backups contêm dados pessoais do catálogo. Você pode baixá-los e restaurá-los nas configurações. São conservadas as dez cópias mais recentes.
-- O fluxo **Desconectar e apagar dados** exclui credenciais, catálogo da conta, evidências e backups locais, conservando perfis e regras. Ele pede uma confirmação digitada.
+- O fluxo **Desconectar e apagar dados** exclui credenciais, catálogo da conta, evidências e backups locais, conservando apenas os perfis de gêneros. Ele pede uma confirmação digitada.
 - O aplicativo envia título, artista, álbum, duração e identificadores necessários aos serviços de enriquecimento. O motor musical utiliza regras locais explicáveis. Metadados Spotify ficam fora de entradas de modelos de IA.
 
 Fontes e referências oficiais: [Spotify Developer Policy](https://developer.spotify.com/policy), [Playlists](https://developer.spotify.com/documentation/web-api/concepts/playlists), [MusicBrainz](https://musicbrainz.org/doc/About/Data_License), [Last.fm](https://www.last.fm/api/tos) e [LRCLIB](https://lrclib.net/docs).
@@ -143,7 +143,7 @@ As verificações locais conferem a inicialização real com catálogo vazio, os
 A conexão e as gravações em uma conta real precisam ser verificadas pelo usuário através dos fluxos de autorização e confirmação do painel. Os direitos sobre o conteúdo dos serviços consultados permanecem sujeitos aos respectivos termos.
 
 
-Para repetir somente a conexão, use **Configurações → Desconectar Spotify e manter catálogo**. Isso remove a autorização local e os fluxos OAuth pendentes, preservando músicas, evidências, decisões e backups. O fluxo separado **Desconectar e apagar dados** continua disponível para excluir os dados da conexão.
+Ao desconectar o Spotify, todos os dados locais da conta são apagados: perfil, origens, faixas, evidências, decisões, calibrações, histórico, regras de playlists e backups. A dashboard retorna a zero. Ao iniciar sem autorização, o aplicativo também limpa dados antigos da conta. Credenciais do aplicativo no `.env`, identidade visual e perfis de gêneros são configurações, não dados fictícios de biblioteca.
 
 ## Consultas, metadados e seleção global
 

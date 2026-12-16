@@ -60,6 +60,60 @@ class Service:
             if not get_setting(session, "instance"):
                 set_setting(session, "instance", {"id": uuid.uuid4().hex})
 
+    def clear_account(self):
+        """Desconectar remove todo o estado da conta; perfis de gênero são configuração."""
+        from app.models import CalibrationSample, CalibrationItem, RuleTrial, Setting
+
+        self.require_idle()
+        with self.db.session() as session:
+            for model in (
+                RuleTrial,
+                CalibrationItem,
+                CalibrationSample,
+                SourceAttempt,
+                Evidence,
+                Origin,
+                Preview,
+                Proposal,
+                Job,
+                Track,
+                Playlist,
+            ):
+                session.execute(delete(model))
+            for item in session.scalars(select(Setting)):
+                if item.key not in {"schema_version", "revision", "instance"}:
+                    session.delete(item)
+            bump(session)
+        self.spotify.tokens.clear()
+        backups = self.db.directory / "backups"
+        if backups.exists():
+            for path in backups.iterdir():
+                if path.is_file():
+                    path.unlink()
+        with self.progress_lock:
+            self.execution = {}
+            self.running_job = None
+        self.cancel_event.clear()
+        for event in self.enricher.provider_events.values():
+            event.clear()
+
+    def cleanup_disconnected(self):
+        if self.spotify.connected:
+            return
+        with self.db.session() as session:
+            if not get_setting(session, "account"):
+                return
+        if not self.work_lock.acquire(blocking=False):
+            self.cancel_event.set()
+            return
+        token = self.edit_owner.set(True)
+        try:
+            if not self.spotify.connected:
+                self.clear_account()
+        finally:
+            self.edit_owner.reset(token)
+            self.work_lock.release()
+
     def require_idle(self):
         if self.work_lock.locked() and not self.edit_owner.get():
             raise ValueError(
@@ -118,6 +172,7 @@ class Service:
         return job_id
 
     def _run(self, job_id, kind, preview_id, force, selection, providers):
+        was_connected = self.spotify.connected
         self.spotify.context.cancel_event = self.cancel_event
         self.spotify.context.report = (
             (lambda state, message: self.api_event("spotify", state, message))
@@ -194,7 +249,15 @@ class Service:
             self.spotify.context.cancel_event = self.spotify.idle_event
             self.spotify.context.report = None
             self.cancel_event.clear()
-            self.work_lock.release()
+            try:
+                if was_connected and not self.spotify.connected:
+                    token = self.edit_owner.set(True)
+                    try:
+                        self.clear_account()
+                    finally:
+                        self.edit_owner.reset(token)
+            finally:
+                self.work_lock.release()
 
     def progress(self, job_id, **values):
         if not job_id:
@@ -474,6 +537,8 @@ class Service:
             return latest
 
     def library(self):
+        if not self.spotify.connected:
+            return []
         with self.db.session() as session:
             available = get_setting(session, "available_playlists", {"items": []})[
                 "items"
@@ -962,6 +1027,7 @@ class Service:
             ]
             playlists = list(session.scalars(select(Playlist)))
             account = get_setting(session, "account", {})
+            connected = self.spotify.connected
             available = get_setting(session, "available_playlists")
             execution = (
                 deepcopy(get_setting(session, "job:" + last_job.id, {}))
@@ -981,14 +1047,21 @@ class Service:
                     list(session.scalars(select(Origin))),
                     get_setting(session, "origin_stats", {}),
                 ),
-                "account": account,
-                "spotify_liked": get_setting(session, "liked_total", {}).get("total"),
+                "connected": connected,
+                "account": account if connected else {},
+                "spotify_liked": get_setting(session, "liked_total", {}).get("total")
+                if connected
+                else 0,
                 "spotify_playlists": get_setting(session, "playlist_total", {}).get(
                     "total"
-                ),
-                "available_playlists": len(available["items"])
-                if available is not None
-                else None,
+                )
+                if connected
+                else 0,
+                "available_playlists": (
+                    len(available["items"]) if available is not None else None
+                )
+                if connected
+                else 0,
                 "accepted": accepted,
                 "automatic": automatic,
                 "confirmed": confirmed,

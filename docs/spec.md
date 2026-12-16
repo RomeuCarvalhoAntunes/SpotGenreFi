@@ -72,3 +72,8 @@ Português genérico exige confirmação da variante brasileira em uma fila pró
 Uma amostra tem 50 gravações revisadas pelo usuário, com composição substituível antes do início: 30 referências propõem critérios e 20 validam resultados. Referências fixas do projeto ficam fora. Propostas exigem ao menos duas gravações com créditos principais distintos, sem conflito nas referências. A avaliação não usa os rótulos para predizer nem muda decisões do catálogo. A aprovação manual exige uma avaliação atual, ao menos um resultado automático e nenhum erro conhecido nas 20 gravações; cobertura, abstenções e acertos têm denominadores explícitos. Sem esses requisitos, os critérios atuais permanecem.
 
 A atualização do esquema inclui backup antes da migração e mantém restauração de backups anteriores. As implicações da política publicada em dezembro de 2026 estão documentadas em [Spotify em 2026](spotify-2026.md); a implementação não afirma autorização para enriquecimento, análise ou uso do nome atual sob a política atualizada.
+
+
+## Desconexão e estado vazio
+
+Desconectar remove a autorização e todos os dados locais da conta: perfil, origens, faixas, evidências, decisões, calibrações, histórico, prévias, propostas, regras locais de playlists e backups. Ao iniciar sem autorização, dados antigos da conta são limpos. A Biblioteca não apresenta origens enquanto estiver desconectada e os indicadores da conta ficam zerados. Os perfis de gêneros e as configurações do aplicativo não representam dados de biblioteca nem exemplos fictícios.

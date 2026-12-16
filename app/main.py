@@ -22,7 +22,7 @@ from fastapi.responses import (
 )
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -40,9 +40,6 @@ from app.enrichment import Enricher
 from app.models import (
     Evidence,
     SourceAttempt,
-    CalibrationSample,
-    CalibrationItem,
-    RuleTrial,
     Genre,
     Job,
     Origin,
@@ -79,6 +76,9 @@ def create_app(settings=None):
     database = Database(settings.data_dir)
     spotify = Spotify(settings)
     service = Service(database, spotify, Enricher(settings))
+    if not spotify.connected:
+        with service.editing():
+            service.clear_account()
     calibration = Calibration(service)
 
     def local_edit(function):
@@ -148,6 +148,11 @@ def create_app(settings=None):
 
     @app.middleware("http")
     async def session_middleware(request, call_next):
+        if (
+            not request.url.path.startswith("/static/")
+            and request.url.path != "/health"
+        ):
+            service.cleanup_disconnected()
         cookie = request.cookies.get("sg_session", "")
         if len(cookie) != 64:
             cookie = secrets.token_hex(32)
@@ -1055,55 +1060,21 @@ def create_app(settings=None):
         )
 
     @app.post("/auth/disconnect")
-    @local_edit
-    def disconnect_session():
-        service.require_idle()
-        spotify.tokens.clear()
-        with database.session() as session:
-            for item in session.scalars(
-                select(Setting).where(Setting.key.startswith("oauth:"))
-            ):
-                session.delete(item)
-        return redirect(
-            "/",
-            "Spotify desconectado neste aplicativo. Conecte novamente para repetir o fluxo; o catálogo foi preservado.",
-        )
-
     @app.post("/settings/disconnect")
     @local_edit
     async def disconnect(request: Request):
-        service.require_idle()
         form = await request.form()
-        if form.get("confirm") != "DESCONECTAR":
+        if (
+            request.url.path == "/settings/disconnect"
+            and form.get("confirm") != "DESCONECTAR"
+        ):
             raise ValueError(
-                "Digite DESCONECTAR para confirmar a exclusão dos dados desta conexão."
+                "Digite DESCONECTAR para confirmar a exclusão dos dados locais da conta."
             )
-        with database.session() as session:
-            for model in (
-                RuleTrial,
-                CalibrationItem,
-                CalibrationSample,
-                SourceAttempt,
-                Evidence,
-                Origin,
-                Preview,
-                Proposal,
-                Job,
-                Track,
-            ):
-                session.execute(delete(model))
-            for playlist in session.scalars(select(Playlist)):
-                playlist.spotify_id, playlist.state = None, "pending"
-            for item in session.scalars(select(Setting)):
-                if item.key not in {"schema_version", "revision", "instance"}:
-                    session.delete(item)
-            bump(session)
-        spotify.tokens.clear()
-        for path in (settings.data_dir / "backups").glob("*.sqlite3"):
-            path.unlink()
+        service.clear_account()
         return redirect(
-            "/settings",
-            "Conta desconectada e dados da conexão removidos. Seus perfis e regras ficam disponíveis.",
+            "/",
+            "Spotify desconectado. Todos os dados locais da conta e os backups foram removidos.",
         )
 
     app.include_router(review_routes(service, render, redirect, local_edit))

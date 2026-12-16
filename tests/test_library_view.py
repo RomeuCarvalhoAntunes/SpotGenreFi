@@ -35,7 +35,7 @@ def test_album_covers_and_library_counts_render_from_the_catalog(tmp_path):
         tracks = client.get("/tracks")
         assert tracks.status_code == 200 and image in tracks.text
         source = client.get("/library/source/liked")
-        assert source.status_code == 200 and image in source.text
+        assert source.status_code == 400
         stats = client.get("/api/progress").json()
         assert stats["unique_tracks"] == 1
         assert stats["imported_sources"] == 1

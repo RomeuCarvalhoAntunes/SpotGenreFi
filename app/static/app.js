@@ -21,6 +21,10 @@ async function refreshProgress() {
     const response = await fetch('/api/progress', { headers: { Accept: 'application/json' } });
     if (!response.ok) return;
     const data = await response.json();
+    if (data.connected === false && document.body.dataset.connected === '1') {
+      location.replace('/');
+      return;
+    }
     const unhandled = document.dispatchEvent(new CustomEvent('genrefi:progress', { detail: data, cancelable: true }));
     if (unhandled) document.querySelectorAll('[data-stat]').forEach((element) => {
       element.textContent = data[element.dataset.stat]?.toLocaleString('pt-BR') ?? '—';
