@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 from app.analysis_queue import AnalysisQueue
+from app.providers import LISTENBRAINZ_BATCH_SIZE
 
 
 def test_slow_musicbrainz_does_not_hold_other_provider_queue():
@@ -37,12 +38,14 @@ def test_listenbrainz_partial_batch_does_not_wait_for_slow_musicbrainz():
 
 
 def test_batch_limit_and_cancel_preserve_only_inflight_work():
-    tracks = [SimpleNamespace(uri=f"domain:{n}") for n in range(15)]
+    tracks = [
+        SimpleNamespace(uri=f"domain:{n}") for n in range(LISTENBRAINZ_BATCH_SIZE + 3)
+    ]
     plan = AnalysisQueue(tracks, {"musicbrainz": 1, "listenbrainz": 1})
     for track in tracks:
         plan.musicbrainz_done(track.uri)
     batch = plan.listenbrainz_batch({}, now=0)
-    assert len(batch) == 12 and len(plan.deferred) == 3
+    assert len(batch) == LISTENBRAINZ_BATCH_SIZE and len(plan.deferred) == 3
     pending = {"batch": ([t.uri for t in batch], "listenbrainz")}
     assert plan.listenbrainz_batch(pending, now=10) == []
     plan.cancel()

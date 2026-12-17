@@ -8,7 +8,7 @@ PROVIDER_NAMES = {
     "lrclib": "LRCLIB",
 }
 PROVIDERS = tuple(PROVIDER_NAMES)
-LISTENBRAINZ_BATCH_SIZE = 12
+LISTENBRAINZ_BATCH_SIZE = 1000
 PROVIDER_HOSTS = {
     "musicbrainz": "musicbrainz.org",
     "listenbrainz": "api.listenbrainz.org",

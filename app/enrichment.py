@@ -262,6 +262,7 @@ class Enricher:
             timeout=25,
             headers={
                 "User-Agent": "GenreFi/1.0 (personal local catalog)",
+                "Accept": "application/json",
             },
         )
         self.cancel_event = threading.Event()
@@ -320,7 +321,7 @@ class Enricher:
             waiter(delay, str(error))
         return remaining, delay
 
-    def request(self, url, params=None, collection=False):
+    def request(self, url, params=None, collection=False, *, json_body=None):
         host = urlparse(url).hostname
         gate = self.gates[host]
         provider = next(
@@ -331,7 +332,8 @@ class Enricher:
                 lambda state, message: None
             )
             gate.wait(self.cancel_event, self.provider_events[provider], report)
-            report("request", f"GET {host}{urlparse(url).path}")
+            method = "POST" if json_body is not None else "GET"
+            report("request", f"{method} {host}{urlparse(url).path}")
             metadata = getattr(self.context, "metadata", None)
             if metadata is None:
                 metadata = self.context.metadata = {}
@@ -347,7 +349,9 @@ class Enricher:
                     headers["User-Agent"] = (
                         f"GenreFi/1.0 ({self.settings.contact or 'personal local catalog'})"
                     )
-                response = self.http.get(url, params=params, headers=headers)
+                response = self.http.request(
+                    method, url, params=params, headers=headers, json=json_body
+                )
             except httpx.HTTPError:
                 metadata["http_status"] = None
                 error = SourceError(
@@ -497,7 +501,7 @@ class Enricher:
         data = (
             self.request(
                 "https://api.listenbrainz.org/1/metadata/recording/",
-                {"recording_mbids": ",".join(identities), "inc": "tag"},
+                json_body={"recording_mbids": identities, "inc": "tag"},
             )
             or {}
         )

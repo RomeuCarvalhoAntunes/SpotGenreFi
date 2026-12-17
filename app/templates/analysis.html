@@ -167,7 +167,7 @@
                     {% endfor %}
                 </div>
             </fieldset>
-            <p class="form-help">ListenBrainz inclui a verificação de identidade no MusicBrainz e consulta até 12 gravações por lote. As duas fontes compartilham os dados de gênero. Discogs fornece estilos do lançamento apenas para apoiar a revisão.</p>
+            <p class="form-help">ListenBrainz inclui a verificação de identidade no MusicBrainz e consulta até 1.000 gravações por lote em POST. As duas fontes compartilham os dados de gênero. Discogs fornece estilos do lançamento apenas para apoiar a revisão.</p>
             {% if lastfm_mode == 'web' %}<p class="form-help">Last.fm por scraping: página pública da faixa → álbum → artista. Dados do álbum/artista são apenas contexto para revisão. Cada música tem limite de três falhas; uma página recusada permite tentar a próxima origem de tags, sem repetir aquela URL. As outras músicas continuam.</p>{% endif %}
             <label class="check section">
                 <input type="checkbox" name="force" value="1">Consultar novamente mesmo quando houver evidência em cache
