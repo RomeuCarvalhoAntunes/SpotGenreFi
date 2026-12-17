@@ -7,6 +7,7 @@ from app.domain import eligible
 from app.evidence import fresh
 from app.providers import recording_tags, context_tags
 from app.taxonomy import REFERENCES, normalize
+from app.review_reasons import CONTEXT_REASON
 
 
 @dataclass
@@ -149,7 +150,7 @@ def classify(track, evidence, genres):
         language,
         candidates=sorted(unsupported | contextual),
         reason=(
-            "Os estilos do álbum ou artista são apenas contexto; confirme o gênero desta faixa."
+            CONTEXT_REASON
             if contextual
             else "Faltam evidências específicas de um gênero elegível para esta faixa."
         ),

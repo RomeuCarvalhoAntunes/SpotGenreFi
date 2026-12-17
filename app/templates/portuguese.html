@@ -16,18 +16,18 @@
             <div class="table-wrap"><table><thead><tr><th>Faixa</th><th>Gênero previsto</th><th>Estado previsto</th></tr></thead><tbody>{% for change in preview.payload.changes %}<tr><td>{{ change.title }}</td><td>{{ genre_map[change.genre_id].name if change.genre_id in genre_map else 'Revisão' }}</td><td>{{ statuses.get(change.status, change.status) }}</td></tr>{% endfor %}</tbody></table></div>
             <form class="section"
                   method="post"
-                  action="/review/portuguese/confirm/{{ preview.id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button {% if busy %}disabled{% endif %}>Confirmar português brasileiro nestas faixas</button> <a href="/review/portuguese" class="button secondary">Voltar à seleção</a></form>
-            <p class="form-help">Prévia válida por 30 minutos e somente enquanto o catálogo permanecer nesta versão. Um backup é criado antes da confirmação.</p>
+                  action="/review/portuguese/confirm/{{ preview.id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button data-review {% if not review_available %}disabled{% endif %}>Confirmar português brasileiro nestas faixas</button> <a href="/review/portuguese" class="button secondary">Voltar à seleção</a></form>
+            <p class="form-help">Prévia válida por 30 minutos e enquanto os dados destas faixas permanecerem iguais. A coleta de outras músicas pode continuar. Um backup é criado antes da confirmação.</p>
         </section>
     {% else %}
         <section class="panel">
             <h2>{{ total }} faixas com variante incerta</h2>
             <form method="post" action="/review/portuguese/preview">
                 <input type="hidden" name="csrf" value="{{ csrf }}">
-                <div class="actions"><button {% if busy or not total %}disabled{% endif %}>Conferir selecionadas</button><button class="secondary"
+                <div class="actions"><button data-review data-blocked="{{ '1' if not total else '0' }}" {% if not review_available or not total %}disabled{% endif %}>Conferir selecionadas</button><button class="secondary" data-review data-blocked="{{ '1' if not total else '0' }}"
                                                                                                                                  name="all"
                                                                                                                                  value="1"
-                                                                                                                                 {% if busy or not total %}disabled{% endif %}>Conferir todas as {{ total }} faixas</button></div>
+                                                                                                                                 {% if not review_available or not total %}disabled{% endif %}>Conferir todas as {{ total }} faixas</button></div>
                 <div class="table-wrap section"><table><thead><tr><th>Selecionar</th><th>Faixa</th><th>Artistas</th></tr></thead><tbody>{% for track in tracks %}<tr><td><input type="checkbox"
                                                                                                                                                                                 name="uris"
                                                                                                                                                                                 value="{{ track.uri }}"

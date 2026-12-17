@@ -33,7 +33,7 @@ def test_bulk_language_preview_and_stale_guard(tmp_path):
         assert client.get(location).status_code == 200
         preview_id = location.rsplit("/", 1)[-1]
         with db.session() as session:
-            bump(session)
+            bump(session, taxonomy=True)
         assert (
             client.post(
                 "/review/portuguese/confirm/" + preview_id, data={"csrf": token}

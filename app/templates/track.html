@@ -18,8 +18,9 @@
                     <strong>{{ genre_map[key].name }}</strong>{{ ', ' if not loop.last }}{% endfor %}
             </p>
 {% endif %}
-<form method="post">
+<form method="post" action="/track/{{ track.uri|urlquote }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="review_token" value="{{ review_token(track) }}">
     <label>
         Gênero ou subgênero<select name="genre_id" required>
         <option value="">Escolha uma classificação</option>
@@ -51,7 +52,7 @@
         Referência editorial da faixa<input type="url" name="evidence_url" placeholder="https://…">
     </label>
     <p class="form-help">Você pode registrar uma página ou seleção editorial da Novabrasil como apoio.</p>
-    <button data-idle {% if busy %}disabled{% endif %}>Confirmar classificação</button>
+    <button data-review {% if not review_available %}disabled{% endif %}>Confirmar classificação</button>
 </form>
 </section>
 <div>

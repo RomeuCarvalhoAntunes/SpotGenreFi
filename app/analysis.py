@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app.db import bump, revision
 from app.domain import ACCEPTED
 from app.jobs import OperationStopped, SourceStopped, check_stop
-from app.evidence import SourceError, FAILURES, fresh, latest_attempts, save_result
+from app.evidence import SourceError, FAILURES, fresh, latest_attempts
 from app.models import Evidence, Origin, Track, utcnow
 from app.spotify import RateLimited
 from app.track_data import recording_key
@@ -52,6 +52,7 @@ class Analyzer:
         service.enricher.context.wait = lambda delay, reason: service.source_wait(
             provider, delay, reason
         )
+        values = {}
 
         def report(state, message):
             for track in tracks:
@@ -85,7 +86,7 @@ class Analyzer:
                     "skipped" if dependency_missing else state,
                     payload,
                     url,
-                    error,
+                    None if dependency_missing else error,
                     {
                         "started_at": started_at,
                         "elapsed": time.monotonic() - started,
@@ -110,7 +111,6 @@ class Analyzer:
                 )
             service.enricher.context.report = report
             report("start", f"Consulta iniciada · {len(tracks)} faixa(s).")
-            values = {}
             if provider == "listenbrainz":
                 from app.catalog_sources import valid_mbid
 
@@ -119,6 +119,21 @@ class Analyzer:
                     for track in tracks
                     for identity in [(recording_ids or {}).get(track.uri)]
                 }
+                missing = (
+                    {
+                        "matched": False,
+                        "dependency_missing": True,
+                        "reason": "Sem identidade de gravação verificada no MusicBrainz; tente novamente após resolver essa fonte.",
+                    },
+                    "https://listenbrainz.org",
+                )
+                values.update(
+                    {
+                        track.uri: missing
+                        for track in tracks
+                        if not identities[track.uri]
+                    }
+                )
                 ids = [identity for identity in identities.values() if identity]
                 batch = service.enricher.listenbrainz_many(ids) if ids else {}
                 for track in tracks:
@@ -154,24 +169,24 @@ class Analyzer:
                 )
             return result("done", values)
         except OperationStopped:
-            return result("canceled")
+            return result("canceled", values)
         except SourceStopped:
             report("paused", "Fonte pausada nesta sessão.")
-            return result("paused")
+            return result("paused", values)
         except SourceError as error:
             self.source_error(provider, error, report)
-            return result("error", error=error)
+            return result("error", values, error=error)
         except RateLimited as error:
             problem = SourceError("rate_limit", str(error))
             self.source_error(provider, problem, report)
-            return result("error", error=problem)
+            return result("error", values, error=problem)
         except Exception as error:
             problem = SourceError(
                 "invalid_response",
                 f"Resposta incompatível da fonte ({type(error).__name__}). Retome para tentar novamente.",
             )
             report("error", str(problem))
-            return result("error", error=problem)
+            return result("error", values, error=problem)
         finally:
             service.enricher.context.report = None
             service.enricher.context.wait = None
@@ -236,6 +251,8 @@ class Analyzer:
                     and track.classification_revision != version
                 )
             ]
+        if not self.diagnostic:
+            service.classify_cached(self.selection)
         service.progress(
             self.job_id,
             stage="Verificando fontes"
@@ -265,6 +282,14 @@ class Analyzer:
         pending, canceled = {}, set()
         service.source_totals(len(tracks))
         plan = AnalysisQueue(tracks, {name: workers[name] for name in self.providers})
+        if "listenbrainz" in self.providers:
+            # Identidades válidas já salvas não esperam uma busca MB lenta anterior.
+            for track in tracks:
+                evidence = saved.get(track.uri, {}).get("musicbrainz")
+                if self.usable_cache(evidence, track) and evidence.payload.get(
+                    "matched"
+                ):
+                    plan.musicbrainz_done(track.uri, evidence.payload)
         remaining = {track.uri: set(self.providers) for track in tracks}
         processed = failures = 0
 
@@ -277,8 +302,6 @@ class Analyzer:
             remaining[uri].remove(provider)
             if not remaining[uri]:
                 if uri not in canceled:
-                    if not self.diagnostic:
-                        service.classify_one(uri)
                     processed += 1
                 del remaining[uri]
 
@@ -363,19 +386,17 @@ class Analyzer:
                                 if payload.get("matched")
                                 else "no_match"
                             )
-                            with self.db.session() as session:
-                                save_result(
-                                    session,
-                                    uri,
-                                    provider,
-                                    outcome,
-                                    payload,
-                                    url,
-                                    job_id=self.job_id,
-                                    error=error,
-                                    diagnostic=self.diagnostic,
-                                    **trace,
-                                )
+                            service.record_source_result(
+                                uri,
+                                provider,
+                                outcome,
+                                payload,
+                                url,
+                                job_id=self.job_id,
+                                error=error,
+                                diagnostic=self.diagnostic,
+                                **trace,
+                            )
                         finish(uri, provider, state)
                 service.progress(
                     self.job_id,

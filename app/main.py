@@ -30,6 +30,9 @@ from app.catalog import CLASSIFICATION_LABELS, catalog_csv, catalog_query
 from app.calibration import Calibration
 from app.routes_calibration import calibration_routes
 from app.routes_review import review_routes
+from app.cataloguing import review_category, review_token
+from app.review_reasons import REVIEW_REASONS
+from starlette.concurrency import run_in_threadpool
 from app.config import Settings, app_env
 from app.db import Database, bump, get_setting, revision, set_setting
 from app.domain import LANGUAGES, validate_profile, validate_rules
@@ -199,6 +202,10 @@ def create_app(settings=None):
             "connected": spotify.connected,
             "taxonomy_revision": taxonomy_version,
             "busy": service.work_lock.locked() and not service.edit_owner.get(),
+            "review_available": service.review_available,
+            "review_reasons": REVIEW_REASONS,
+            "review_category": review_category,
+            "review_token": review_token,
             "flash": request.query_params.get("message", ""),
             **values,
         }
@@ -452,7 +459,8 @@ def create_app(settings=None):
             raise ValueError("Filtros inválidos.") from None
         if (
             not isinstance(filters, dict)
-            or set(filters) - {"q", "status", "genre", "language", "source"}
+            or set(filters)
+            - {"q", "status", "genre", "language", "source", "review_reason"}
             or any(
                 not isinstance(value, str) or len(value) > 500
                 for value in filters.values()
@@ -557,6 +565,7 @@ def create_app(settings=None):
         genre: str = "",
         language: str = "",
         source: str = "",
+        review_reason: str = "",
     ):
         with database.session() as session:
             report = catalog_csv(
@@ -566,6 +575,7 @@ def create_app(settings=None):
                 genre=genre,
                 language=language,
                 source=source,
+                review_reason=review_reason,
             )
         return Response(
             report,
@@ -584,6 +594,7 @@ def create_app(settings=None):
         language: str = "",
         page: int = 1,
         source: str = "",
+        review_reason: str = "",
     ):
         page = max(page, 1)
         with database.session() as session:
@@ -594,6 +605,7 @@ def create_app(settings=None):
                 genre=genre,
                 language=language,
                 source=source,
+                review_reason=review_reason,
             )
             total = session.scalar(select(func.count()).select_from(query.subquery()))
             items = list(session.scalars(query.offset((page - 1) * 100).limit(100)))
@@ -610,6 +622,7 @@ def create_app(settings=None):
             selected_genre=genre,
             selected_language=language,
             selected_source=source,
+            selected_review_reason=review_reason,
             sources=service.library(),
             catalog_filters={
                 "q": q,
@@ -617,6 +630,7 @@ def create_app(settings=None):
                 "genre": genre,
                 "language": language,
                 "source": source,
+                "review_reason": review_reason,
             },
         )
 
@@ -650,15 +664,18 @@ def create_app(settings=None):
         )
 
     @app.post("/track/{uri:path}")
-    @local_edit
     async def confirm_track(request: Request, uri: str):
         form = await request.form()
-        service.confirm(
+        if not form.get("review_token"):
+            raise ValueError("Atualize a ficha da faixa antes de confirmar.")
+        await run_in_threadpool(
+            service.confirm,
             uri,
             form.get("genre_id", ""),
             form.get("language", ""),
             form.get("manual_date", ""),
             form.get("evidence_url", ""),
+            token=form.get("review_token"),
         )
         return redirect(
             "/track/" + quote(uri, safe=""),
@@ -666,18 +683,39 @@ def create_app(settings=None):
         )
 
     @app.post("/tracks/language")
-    @local_edit
     async def set_languages(request: Request):
         form = await request.form()
-        service.set_languages(
-            filtered_uris(form)
-            if form.get("all_filtered") == "1"
-            else form.getlist("uris"),
-            form.get("language", ""),
-        )
+
+        def apply_languages():
+            with service.reviewing():
+                service.set_languages(
+                    filtered_uris(form)
+                    if form.get("all_filtered") == "1"
+                    else form.getlist("uris"),
+                    form.get("language", ""),
+                )
+
+        await run_in_threadpool(apply_languages)
         return redirect(
             "/tracks",
             "Idioma aplicado às faixas em revisão. As evidências salvas foram reavaliadas.",
+        )
+
+    @app.post("/catalog/classify-cached")
+    async def classify_cached(request: Request):
+        form = await request.form()
+
+        def apply_cached():
+            with service.reviewing():
+                selection = (
+                    {"uris": filtered_uris(form)} if form.get("filters") else None
+                )
+                return service.classify_cached(selection)
+
+        summary = await run_in_threadpool(apply_cached)
+        return redirect(
+            "/tracks",
+            f"{summary['evaluated']} faixas avaliadas com os dados salvos; {summary['changed']} atualizadas. Nenhuma nova consulta às fontes.",
         )
 
     @app.get("/genres")
@@ -1100,6 +1138,6 @@ def create_app(settings=None):
             "Spotify desconectado. Todos os dados locais da conta e os backups foram removidos.",
         )
 
-    app.include_router(review_routes(service, render, redirect, local_edit))
+    app.include_router(review_routes(service, render, redirect))
     app.include_router(calibration_routes(calibration, render, redirect, local_edit))
     return app

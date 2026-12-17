@@ -122,7 +122,8 @@ class Database:
 
     @contextmanager
     def session(self):
-        with self.sessions() as session:
+        # Transações curtas são serializadas entre coleta e decisões do usuário.
+        with self.operation_lock, self.sessions() as session:
             try:
                 yield session
                 session.commit()

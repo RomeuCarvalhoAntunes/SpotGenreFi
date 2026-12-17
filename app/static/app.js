@@ -62,6 +62,9 @@ async function refreshProgress() {
       const requiresConnection = action === '/jobs/import' || action.startsWith('/preview/') || action === '/settings/refresh-playlists';
       button.disabled = data.busy || button.dataset.blocked === '1' || (requiresConnection && document.body.dataset.connected !== '1');
     });
+    document.querySelectorAll('[data-review]').forEach((button) => {
+      button.disabled = !data.review_available || button.dataset.blocked === '1';
+    });
   } catch {
     const global = document.getElementById('global-job');
     if (global) global.textContent = 'Reconectando ao painel';

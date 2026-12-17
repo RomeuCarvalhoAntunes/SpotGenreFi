@@ -9,6 +9,8 @@ from sqlalchemy import Text, or_, select
 from app.db import revision
 from app.domain import LANGUAGES, catalogued, publicable
 from app.models import Genre, Origin, Track
+from app.cataloguing import review_category_sql
+from app.review_reasons import REVIEW_REASONS
 
 CLASSIFICATION_LABELS = {
     "pending": "Pendente",
@@ -18,7 +20,13 @@ CLASSIFICATION_LABELS = {
 }
 
 
-def catalog_query(session, q="", status="", genre="", language="", source=""):
+def catalog_query(
+    session, q="", status="", genre="", language="", source="", review_reason=""
+):
+    if review_reason and review_reason not in REVIEW_REASONS:
+        raise ValueError("Motivo de revisão inválido.")
+    if review_reason:
+        status = "review"
     query = select(Track)
     if source:
         query = query.where(
@@ -49,6 +57,8 @@ def catalog_query(session, q="", status="", genre="", language="", source=""):
         )
     elif status:
         query = query.where(Track.status == status)
+    if review_reason:
+        query = query.where(review_category_sql() == review_reason)
     if language:
         query = query.where(Track.language == language)
     if genre:

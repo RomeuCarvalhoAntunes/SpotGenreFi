@@ -12,7 +12,7 @@ Os 37 perfis aprovados estão definidos em `app/taxonomy.py`. São 22 gêneros p
 
 Subgêneros têm pais principais e um dominante. Funkrap tem Funk nacional e Rap nacional como pais, com Funk nacional dominante. Eletrofunk tem Funk nacional e Eletrônica nacional como pais, com Funk nacional dominante. Rock nacional herda MPB. Xote herda Forró. Piseiro/Pisadinha é principal independente. Eletronejo e Funknejo herdam Sertanejo.
 
-As condições executáveis de cada perfil são os idiomas, termos equivalentes específicos da faixa e a hierarquia. A ficha editorial acompanha a revisão. A aceitação automática exige correspondência confiável da gravação, evidência específica e resultado único. Um serviço pode sustentar a aceitação. Divergências e informações insuficientes ficam em revisão.
+As condições executáveis de cada perfil são os idiomas, termos equivalentes específicos da faixa e a hierarquia. A ficha editorial acompanha a revisão. A catalogação avalia as evidências salvas ao iniciar a coleta e a cada nova resposta, sem esperar o fim das fontes. A aceitação automática exige correspondência confiável da gravação, evidência específica e resultado único. Um serviço pode sustentar a aceitação. Divergências e informações insuficientes ficam em revisão.
 
 O idioma predominante é obtido da letra externa, com análise local e maioria das palavras identificadas. Equilíbrio entre idiomas e variante regional portuguesa incerta ficam em revisão. O usuário pode confirmar idiomas em lote nas faixas ainda sem confirmação. Instrumental exige ausência de letra confirmada.
 
@@ -67,7 +67,7 @@ A página Análise mostra faixa, artista, fonte, estado e duração das consulta
 
 O diagnóstico é uma operação explícita sobre uma gravação do catálogo por provedor, sem mudar classificação ou evidências. Tentativas ficam registradas com estado, HTTP e código conhecido, tempo e número de requisições, sem letras ou credenciais. Erros não apagam evidências positivas; evidências positivas dos provedores externos são reutilizadas enquanto a identidade da gravação permanecer válida.
 
-Português genérico exige confirmação da variante brasileira em uma fila própria, com seleção em lote, prévia de efeito e validação da revisão do catálogo. Faixas confirmadas e idiomas desconhecidos não entram nessa fila.
+Português genérico exige confirmação da variante brasileira em uma fila própria, com seleção em lote, prévia de efeito e validação da taxonomia e das evidências das faixas selecionadas. Faixas confirmadas e idiomas desconhecidos não entram nessa fila.
 
 Uma amostra tem 50 gravações revisadas pelo usuário, com composição substituível antes do início: 30 referências propõem critérios e 20 validam resultados. Referências fixas do projeto ficam fora. Propostas exigem ao menos duas gravações com créditos principais distintos, sem conflito nas referências. A avaliação não usa os rótulos para predizer nem muda decisões do catálogo. A aprovação manual exige uma avaliação atual, ao menos um resultado automático e nenhum erro conhecido nas 20 gravações; cobertura, abstenções e acertos têm denominadores explícitos. Sem esses requisitos, os critérios atuais permanecem.
 
@@ -77,3 +77,5 @@ A atualização do esquema inclui backup antes da migração e mantém restaura�
 ## Desconexão e estado vazio
 
 Desconectar remove a autorização e todos os dados locais da conta: perfil, origens, faixas, evidências, decisões, calibrações, histórico, prévias, propostas, regras locais de playlists e backups. Ao iniciar sem autorização, dados antigos da conta são limpos. A Biblioteca não apresenta origens enquanto estiver desconectada e os indicadores da conta ficam zerados. Os perfis de gêneros e as configurações do aplicativo não representam dados de biblioteca nem exemplos fictícios.
+
+A revisão individual e a confirmação de idioma permanecem disponíveis durante a coleta. Transações locais curtas são serializadas; respostas tardias preservam confirmações manuais. As prévias de idioma não são invalidadas por alterações em outras faixas. Mudanças de regras, importação, restauração e operações no Spotify permanecem exclusivas. O catálogo permite filtrar os motivos da revisão e classificar o filtro somente com evidências já salvas.

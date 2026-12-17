@@ -336,3 +336,49 @@ def test_musicbrainz_payload_accepts_only_recording_tags_and_positive_numeric_vo
     assert payload["recording_id"] == identity
     assert payload["recording_date"] == "2001"
     assert payload["scope"] == "recording" and payload["source_family"] == "musicbrainz"
+
+
+def test_stopped_batch_preserves_missing_dependency_without_assigning_a_failure(
+    tmp_path,
+):
+    from concurrent.futures import ThreadPoolExecutor
+
+    app = create_app(Settings(tmp_path))
+    service = app.state.service
+    service.execution = {
+        "providers": {"listenbrainz": {"state": "ready"}},
+        "active": {},
+    }
+    tracks = [
+        Track(uri="local:known", title="Domain", artists=[{"name": "Credit"}]),
+        Track(uri="local:unknown", title="Domain", artists=[{"name": "Credit"}]),
+    ]
+    service.enricher.gates["api.listenbrainz.org"].defer(30)
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            worker = pool.submit(
+                Analyzer(service, None, providers=["listenbrainz"]).query,
+                "listenbrainz",
+                tracks,
+                {tracks[0].uri: MBID},
+            )
+            deadline = time.monotonic() + 3
+            while time.monotonic() < deadline:
+                with service.progress_lock:
+                    waiting = any(
+                        e["state"] == "waiting"
+                        for e in service.execution.get("events", [])
+                    )
+                if waiting:
+                    break
+                time.sleep(0.01)
+            assert waiting
+            service.enricher.provider_events["listenbrainz"].set()
+            results = worker.result(timeout=3)
+        assert results[tracks[0].uri][0] == "paused"
+        assert results[tracks[1].uri][0] == "skipped"
+        assert results[tracks[1].uri][1]["dependency_missing"]
+        assert results[tracks[1].uri][3] is None
+        assert results[tracks[1].uri][4]["metadata"] == {}
+    finally:
+        service.enricher.http.close()

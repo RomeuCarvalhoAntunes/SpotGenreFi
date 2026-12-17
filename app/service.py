@@ -13,10 +13,11 @@ from types import SimpleNamespace
 from sqlalchemy import delete, select
 
 from app.classifier import classify
-from app.analysis import Analyzer
+from app.analysis import Analyzer, selected_tracks
+from app.cataloguing import classify_saved, classify_track, review_token
 from app.providers import PROVIDERS, provider_labels, resolve_providers
 from app.jobs import OperationStopped, check_stop
-from app.evidence import fresh, latest_attempts, OUTCOMES, FAILURES
+from app.evidence import fresh, latest_attempts, OUTCOMES, FAILURES, save_result
 from app.insights import dashboard_insights
 from app.db import bump, get_setting, revision, set_setting
 from app.domain import (
@@ -56,11 +57,13 @@ class Service:
         self.spotify.cancel_event = self.enricher.cancel_event = self.cancel_event
         self.progress_lock = threading.RLock()
         self.running_job = None
+        self.running_kind = None
         self.execution = {}
         self.last_execution_publish = 0.0
         self.last_progress_job = None
         self.last_progress_values = {}
         self.edit_owner = ContextVar("genrefi_edit", default=False)
+        self.review_owner = ContextVar("genrefi_review", default=False)
         with self.db.session() as session:
             if not get_setting(session, "instance"):
                 set_setting(session, "instance", {"id": uuid.uuid4().hex})
@@ -127,6 +130,36 @@ class Service:
                 "Aguarde a operação atual terminar antes de alterar o catálogo ou as regras."
             )
 
+    @property
+    def review_available(self):
+        return (
+            not self.work_lock.locked()
+            or self.running_kind == "classify"
+            or (
+                self.running_kind == "import"
+                and self.execution.get("phase") == "classify"
+            )
+        )
+
+    @contextmanager
+    def reviewing(self):
+        with self.db.operation_lock:
+            if self.review_owner.get() or self.edit_owner.get():
+                yield
+                return
+            owns_work = self.work_lock.acquire(blocking=False)
+            if not owns_work and not self.review_available:
+                raise ValueError(
+                    "A revisão fica disponível após esta operação terminar."
+                )
+            token = self.review_owner.set(True)
+            try:
+                yield
+            finally:
+                self.review_owner.reset(token)
+                if owns_work:
+                    self.work_lock.release()
+
     @contextmanager
     def editing(self):
         if not self.work_lock.acquire(blocking=False):
@@ -150,6 +183,7 @@ class Service:
         self.cancel_event.clear()
         self.enricher.reset_sources()
         self.running_job = job_id
+        self.running_kind = kind
         self.execution = {
             "selection": selection,
             "providers": {
@@ -257,6 +291,7 @@ class Service:
                 self.execution["active"] = {}
                 self._publish_execution()
             self.running_job = None
+            self.running_kind = None
             self.spotify.context.cancel_event = self.spotify.idle_event
             self.spotify.context.report = None
             self.cancel_event.clear()
@@ -277,7 +312,8 @@ class Service:
             if self.last_progress_job != job_id:
                 self.last_progress_values = {}
             if values and all(
-                key in self.last_progress_values and self.last_progress_values[key] == value
+                key in self.last_progress_values
+                and self.last_progress_values[key] == value
                 for key, value in values.items()
             ):
                 return
@@ -561,31 +597,30 @@ class Service:
             evidence = list(
                 session.scalars(select(Evidence).where(Evidence.track_uri == uri))
             )
-            track.recording_date = ""
-            for item in evidence:
-                candidate_date = item.payload.get("recording_date", "")
-                if (
-                    fresh(item, track=track)
-                    and item.payload.get("matched")
-                    and candidate_date
-                ):
-                    try:
-                        validate_date(candidate_date)
-                        track.recording_date = candidate_date
-                    except ValueError:
-                        pass
-            if track.status == "confirmed":
-                return
             genres = {item.id: item for item in session.scalars(select(Genre))}
-            decision = classify(track, evidence, genres)
-            track.status, track.language = decision.status, decision.language
-            track.genre_id, track.suggestions, track.reason = (
-                decision.genre_id,
-                decision.candidates,
-                decision.reason,
+            if classify_track(session, track, evidence, genres):
+                bump(session)
+
+    def record_source_result(self, uri, provider, outcome, payload, url, **details):
+        with self.db.session() as session:
+            save_result(session, uri, provider, outcome, payload, url, **details)
+            if details.get("diagnostic") or outcome == "stopped":
+                return
+            session.flush()
+            track = session.get(Track, uri)
+            evidence = list(
+                session.scalars(select(Evidence).where(Evidence.track_uri == uri))
             )
-            track.classification_revision = revision(session)["taxonomy"]
-            track.classified_at = utcnow()
+            genres = {item.id: item for item in session.scalars(select(Genre))}
+            if classify_track(session, track, evidence, genres):
+                bump(session)
+
+    def classify_cached(self, selection=None):
+        with self.reviewing(), self.db.session() as session:
+            summary = classify_saved(session, selected_tracks(select(Track), selection))
+            if summary["changed"]:
+                bump(session)
+            return summary
 
     def provider_health(self):
         with self.db.session() as session:
@@ -670,14 +705,19 @@ class Service:
                 items, key=lambda item: (item["id"] != "liked", item["name"].casefold())
             )
 
-    def confirm(self, uri, genre_id, language, date_value="", evidence_url=""):
-        self.require_idle()
+    def confirm(
+        self, uri, genre_id, language, date_value="", evidence_url="", token=None
+    ):
         validate_date(date_value)
-        with self.db.session() as session:
+        with self.reviewing(), self.db.session() as session:
             track = session.get(Track, uri)
             genre = session.get(Genre, genre_id)
             if track is None or genre is None or genre.archived:
                 raise ValueError("Selecione uma faixa e um gênero ativo.")
+            if token is not None and token != review_token(track):
+                raise ValueError(
+                    "Esta faixa foi revisada em outra tela. Atualize antes de confirmar."
+                )
             if genre.dominant and session.get(Genre, genre.dominant).archived:
                 raise ValueError("O pai dominante precisa estar ativo.")
             if language in {"und", "pt", "mul"} and genre.id != "soundtrack":
@@ -778,12 +818,11 @@ class Service:
     def set_languages(self, uris, language):
         from app.domain import LANGUAGES
 
-        self.require_idle()
         if language not in LANGUAGES or language in ("und", "pt", "mul"):
             raise ValueError(
                 "Escolha um idioma definido para a reclassificação em lote."
             )
-        with self.db.session() as session:
+        with self.reviewing(), self.db.session() as session:
             tracks = [session.get(Track, uri) for uri in set(uris)]
             if not tracks or any(track is None for track in tracks):
                 raise ValueError("Selecione faixas válidas.")
@@ -791,9 +830,8 @@ class Service:
             for track in tracks:
                 if track.uri in selected:
                     track.manual_language = language
-        for uri in selected:
-            self.classify_one(uri)
-        with self.db.session() as session:
+            session.flush()
+            classify_saved(session, select(Track).where(Track.uri.in_(selected)))
             bump(session)
 
     def marker(self, session, playlist):
@@ -858,11 +896,11 @@ class Service:
             session.add(preview)
             return preview.id
 
-    def _load_preview(self, session, preview_id, kind):
+    def _load_preview(self, session, preview_id, kind, *, check_revision=True):
         preview = session.get(Preview, preview_id)
         if preview is None or preview.kind != kind or preview.state != "ready":
             raise ValueError("Prepare uma nova prévia para executar esta operação.")
-        if preview.revision != revision(session)["number"]:
+        if check_revision and preview.revision != revision(session)["number"]:
             raise ValueError(
                 "O catálogo ou as regras mudaram. Prepare uma nova prévia para confirmar."
             )
@@ -1164,4 +1202,5 @@ class Service:
                     tracks, genres, counts, playlists, version, analysis_job
                 ),
                 "busy": busy_at_start or self.work_lock.locked(),
+                "review_available": self.review_available,
             }
