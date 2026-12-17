@@ -212,6 +212,11 @@ dd { font-size: .875rem; margin: .2rem 0 0; overflow-wrap: anywhere; }
 .rule-row select, .rule-row input { width: auto; flex: 1; min-width: 115px; font-size: .875rem; }
 .rule-row input[type='number'] { max-width: 135px; }
 .rule-remove { color: var(--danger); background: transparent; border: 1px solid var(--line); padding: .4rem .65rem; min-height: 38px; font-size: .8125rem; }
+.builder-exclusions { margin-top: 1.5rem; border-block: 1px solid var(--line); padding: 1rem 0; }
+.builder-exclusions summary, .editor ~ details summary { cursor: pointer; }
+.builder-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 1rem; margin-top: 1.5rem; }
+.assembly-counts > div { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--line); padding: .6rem 0; }
+.assembly-counts dd { margin: 0; font-variant-numeric: tabular-nums; }
 .preview-stats { display: flex; gap: 2rem; flex-wrap: wrap; margin: 1.25rem 0; font-size: .875rem; }
 .preview-stats strong { font-size: 1.3rem; margin-right: .3rem; }
 details { border-top: 1px solid var(--line); margin-top: .75rem; padding: .75rem 0; font-size: .875rem; }

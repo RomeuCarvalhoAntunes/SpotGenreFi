@@ -24,9 +24,13 @@ Decisões confirmadas ficam preservadas. Uma correção individual altera a faix
 
 ## Playlists
 
-O editor visual aceita grupos todas/qualquer e condições de gênero, subgênero, intervalo inclusivo de anos e idioma. Categorias herdadas consideram somente o pai dominante. Uma faixa aparece uma vez por playlist.
+O editor visual aceita grupos todas/qualquer, inclusão e exclusão. Os filtros abrangem gênero, subgênero, idioma, intervalo inclusivo de anos, origem importada (playlist ou curtidas), presença nas curtidas, título, créditos de artista, álbum, duração em minutos e classificação automática ou confirmada. Textos ignoram acentos e maiúsculas e aceitam correspondência exata ou parcial. Operadores negativos são disponíveis. Datas e durações desconhecidas não satisfazem intervalos, nem mesmo negativos. A inclusão principal vazia significa todo o catálogo aprovado; exclusões vazias não são salvas. Categorias herdadas consideram somente o pai dominante. Filtrar por artista não atribui gênero ao artista.
 
-O usuário escolhe quais categorias e regras viram playlists. A geração inclui faixas com classificação aceita, conservando pendências para revisão. As faixas são ordenadas pela data da gravação, da mais recente para a mais antiga. A correção manual tem prioridade, seguida da data externa da gravação e da data provisória do álbum. Datas desconhecidas ficam no fim.
+O usuário escolhe quais categorias e regras viram playlists. A geração inclui somente faixas disponíveis e com classificação aceita e vigente, conservando pendências para revisão. Até três critérios distintos podem ordenar por lançamento, título, artista, álbum, duração, data da curtida ou importação, em direção crescente ou decrescente. Critérios posteriores desempatarão os anteriores e valores desconhecidos ficam no fim. A ordem padrão e as regras antigas são preservadas: lançamento mais recente primeiro. A correção manual tem prioridade, seguida da data externa da gravação e da data provisória do álbum.
+
+Uma faixa aparece uma vez por URI. Opcionalmente, a montagem conserva apenas a primeira faixa de cada ISRC válido e tipo de versão (ao vivo, remix, acústica etc.); códigos ausentes ou inválidos não unificam faixas. A ordenação é aplicada antes da remoção de repetições e do limite opcional de 1 a 10000 músicas. O catálogo original permanece intacto.
+
+Rascunhos podem ser salvos durante a coleta. **Conferir montagem** abre uma simulação local em pop-up sem perder o formulário, com faixas na ordem final, capas, acesso aos detalhes, duração total e contagens exclusivas dos motivos de exclusão. Ela não consulta nem altera o Spotify, pode ser recalculada enquanto o catálogo evolui e expira em 30 minutos. A prévia remota de sincronização e sua confirmação continuam separadas e protegidas contra alterações.
 
 A sincronização exige prévia e confirmação. Mudanças no catálogo, regras ou estado remoto invalidam a prévia. As gravações são verificadas após a execução. Uma resposta incerta produz operação interrompida, que pode ser retomada por nova prévia. O identificador da aplicação na descrição permite reencontrar uma playlist criada numa resposta incerta.
 

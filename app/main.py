@@ -30,12 +30,13 @@ from app.catalog import CLASSIFICATION_LABELS, catalog_csv, catalog_query
 from app.calibration import Calibration
 from app.routes_calibration import calibration_routes
 from app.routes_review import review_routes
+from app.routes_playlists import playlist_routes
 from app.cataloguing import review_category, review_token
 from app.review_reasons import REVIEW_REASONS
 from starlette.concurrency import run_in_threadpool
 from app.config import Settings, app_env
 from app.db import Database, bump, get_setting, revision, set_setting
-from app.domain import LANGUAGES, validate_profile, validate_rules
+from app.domain import LANGUAGES, validate_profile
 from app.evidence import OUTCOMES, fresh
 from app.source_selection import choose_sources
 from app.track_data import album_images, metadata
@@ -828,54 +829,7 @@ def create_app(settings=None):
             items = list(session.scalars(select(Playlist).order_by(Playlist.name)))
         return render(request, "playlists.html", playlists=items)
 
-    @app.get("/playlists/new")
-    def new_playlist(request: Request):
-        return render(
-            request,
-            "playlist.html",
-            playlist=None,
-            initial_rules={"mode": "all", "children": []},
-        )
-
-    @app.get("/playlists/{playlist_id}")
-    def edit_playlist(request: Request, playlist_id: int):
-        with database.session() as session:
-            playlist = session.get(Playlist, playlist_id)
-            if playlist is None:
-                raise ValueError("Playlist não encontrada.")
-        return render(
-            request, "playlist.html", playlist=playlist, initial_rules=playlist.rules
-        )
-
-    @app.post("/playlists/save")
-    @local_edit
-    async def save_playlist(request: Request):
-        service.require_idle()
-        form = await request.form()
-        try:
-            rules = json.loads(form.get("rules", "{}"))
-        except ValueError:
-            raise ValueError("As condições da playlist são inválidas.") from None
-        with database.session() as session:
-            genres = {item.id: item for item in session.scalars(select(Genre))}
-            validate_rules(rules, genres)
-            name = form.get("name", "").strip()
-            if not name or len(name) > 100:
-                raise ValueError("Informe um nome de até 100 caracteres.")
-            playlist = (
-                session.get(Playlist, int(form["id"]))
-                if form.get("id")
-                else Playlist(name=name, rules=rules)
-            )
-            if playlist is None:
-                raise ValueError("Playlist não encontrada.")
-            playlist.name, playlist.rules = name, rules
-            playlist.enabled = form.get("enabled") == "1"
-            session.add(playlist)
-            bump(session)
-        return redirect(
-            "/playlists", "Regras salvas. Prepare a prévia para conferir as mudanças."
-        )
+    playlist_routes(app, service, render, redirect)
 
     @app.post("/preview/{kind}")
     @local_edit

@@ -22,7 +22,7 @@ function install(html) {
   back.hidden = history.length === 0;
   body.scrollTop = 0;
 }
-async function open(value, replace = false) {
+async function open(value, replace = false, options = {}) {
   const url = sameOrigin(value);
   if (!dialog.open) { origin = document.activeElement; dialog.showModal(); }
   if (!replace && current) history.push(current);
@@ -31,8 +31,9 @@ async function open(value, replace = false) {
   body.setAttribute('aria-busy', 'true');
   const loading = document.createElement('p'); loading.textContent = 'Carregando detalhes…'; body.replaceChildren(loading);
   try {
-    const response = await fetch(url, { signal: request.signal, headers: { Accept: 'text/html' } });
-    if (!response.ok) throw new Error('Não foi possível consultar os detalhes. Confira a conexão e tente novamente.');
+    const response = await fetch(url, { ...options, signal: request.signal, headers: { Accept: 'text/html' } });
+    if (!response.headers.get('content-type')?.includes('text/html')) throw new Error('Não foi possível consultar os detalhes. Confira a conexão e tente novamente.');
+    if (response.ok) current = response.url;
     install(await response.text());
   } catch (error) {
     if (error.name !== 'AbortError') { const message = document.createElement('p'); message.setAttribute('role', 'alert'); message.textContent = error.message; body.replaceChildren(message); back.hidden = history.length === 0; }
@@ -44,6 +45,12 @@ document.addEventListener('click', (event) => {
   event.preventDefault();
   if (!dialog.open) { history = []; current = null; }
   open(link.dataset.modalUrl, link.hasAttribute('data-modal-replace'));
+});
+document.addEventListener('submit', (event) => {
+  if (!event.submitter?.matches('[data-preview-playlist]')) return;
+  event.preventDefault();
+  if (!dialog.open) { history = []; current = null; }
+  open(event.submitter.formAction, false, { method: 'POST', body: new FormData(event.target, event.submitter) });
 });
 back?.addEventListener('click', () => { const previous = history.pop(); if (previous) open(previous, true); });
 document.querySelector('#dialog-close')?.addEventListener('click', () => dialog.close());

@@ -45,6 +45,7 @@ from app.importing import commit_snapshot
 from app.track_data import album_images
 from app.spotify import SpotifyHTTPError, spotify_image
 from app.library_stats import library_totals
+from app.playlist_builder import source_context
 
 
 class Service:
@@ -858,6 +859,7 @@ class Service:
         with self.db.session() as session:
             genres = {item.id: item for item in session.scalars(select(Genre))}
             tracks = list(session.scalars(select(Track)))
+            sources = source_context(session.scalars(select(Origin)))
             version = revision(session)
             plans = []
             for playlist in session.scalars(
@@ -866,7 +868,7 @@ class Service:
                 target = [
                     track.uri
                     for track in playlist_tracks(
-                        tracks, playlist.rules, genres, version["taxonomy"]
+                        tracks, playlist.rules, genres, version["taxonomy"], sources
                     )
                 ]
                 remote = self._remote(session, playlist)

@@ -1,4 +1,5 @@
 from datetime import date
+import math
 
 from lingua import Language
 
@@ -103,17 +104,18 @@ def validate_rules(node, genres, depth=0):
         if (
             node["mode"] not in ("all", "any")
             or not isinstance(node.get("children"), list)
-            or not node["children"]
+            or (not node["children"] and (depth or node["mode"] != "all"))
             or len(node["children"]) > 50
         ):
             raise ValueError(
-                "Cada grupo precisa de 1 a 50 condições e modo todas ou qualquer."
+                "Use grupos todas ou qualquer, com até 50 condições; apenas a inclusão principal pode ficar vazia."
             )
         for child in node["children"]:
             validate_rules(child, genres, depth + 1)
         return
     field = node.get("field")
     value = node.get("value")
+    allowed_ops = {"is", "is_not"}
     if field in ("genre", "subgenre"):
         if not isinstance(value, str) or value not in genres or genres[value].archived:
             raise ValueError("Selecione um gênero ativo nas condições.")
@@ -123,6 +125,7 @@ def validate_rules(node, genres, depth=0):
         if not isinstance(value, str) or value not in LANGUAGES:
             raise ValueError("Idioma inválido na regra.")
     elif field == "year":
+        allowed_ops = {"between", "not_between"}
         if (
             not isinstance(value, list)
             or len(value) != 2
@@ -130,23 +133,94 @@ def validate_rules(node, genres, depth=0):
             or value[0] > value[1]
         ):
             raise ValueError("Informe um intervalo de anos válido.")
+    elif field in ("title", "artist", "album"):
+        allowed_ops = {"contains", "not_contains", "is", "is_not"}
+        if not isinstance(value, str) or not value.strip() or len(value) > 500:
+            raise ValueError("Informe um texto de até 500 caracteres no filtro.")
+    elif field == "duration":
+        allowed_ops = {"between", "not_between"}
+        if (
+            not isinstance(value, list)
+            or len(value) != 2
+            or any(
+                type(number) not in (int, float)
+                or not math.isfinite(number)
+                or not 0 <= number <= 1440
+                for number in value
+            )
+            or value[0] > value[1]
+        ):
+            raise ValueError("Informe uma duração entre 0 e 1440 minutos.")
+    elif field == "liked":
+        if type(value) is not bool:
+            raise ValueError("Selecione sim ou não para músicas curtidas.")
+    elif field == "status":
+        if not isinstance(value, str) or value not in ACCEPTED:
+            raise ValueError("Selecione classificação automática ou confirmada.")
+    elif field == "source":
+        if not isinstance(value, str) or not value.strip() or len(value) > 200:
+            raise ValueError("Selecione uma origem importada.")
     else:
-        raise ValueError("Os filtros disponíveis são gênero, subgênero, ano e idioma.")
+        raise ValueError("Filtro de playlist desconhecido.")
+    default_op = (
+        "between"
+        if field in ("year", "duration")
+        else "contains"
+        if field in ("title", "artist", "album")
+        else "is"
+    )
+    if (
+        not isinstance(node.get("op", default_op), str)
+        or node.get("op", default_op) not in allowed_ops
+    ):
+        raise ValueError("Operador inválido para este filtro.")
 
 
-def matches(track, node, genres):
+def matches(track, node, genres, sources=None):
     if "mode" in node:
-        results = (matches(track, child, genres) for child in node["children"])
+        results = (matches(track, child, genres, sources) for child in node["children"])
         return all(results) if node["mode"] == "all" else any(results)
     field, value = node["field"], node["value"]
     if field in ("genre", "subgenre"):
-        return value in memberships(track.genre_id, genres)
-    if field == "language":
-        return track.language == value
-    if not track.release_date:
+        result = value in memberships(track.genre_id, genres)
+    elif field == "language":
+        result = track.language == value
+    elif field in ("year", "duration"):
+        if field == "year":
+            if not track.release_date:
+                return False
+            number = int(track.release_date[:4])
+        else:
+            if not track.duration_ms:
+                return False
+            number = track.duration_ms / 60000
+        result = value[0] <= number <= value[1]
+    elif field in ("title", "artist", "album"):
+        from app.taxonomy import normalize
+
+        values = (
+            [credit.get("name", "") for credit in track.artists]
+            if field == "artist"
+            else [getattr(track, field)]
+        )
+        term = normalize(value.strip())
+        if node.get("op", "contains") in ("is", "is_not"):
+            result = any(normalize(item) == term for item in values)
+        else:
+            result = any(term in normalize(item) for item in values)
+    elif field == "liked":
+        result = ("liked" in (sources or {}).get(track.uri, set())) == value
+    elif field == "source":
+        result = value in (sources or {}).get(track.uri, set())
+    elif field == "status":
+        result = track.status == value
+    else:
         return False
-    year = int(track.release_date[:4])
-    return value[0] <= year <= value[1]
+    return (
+        not result
+        if node.get("op") in ("is_not", "not_contains", "not_between")
+        else result
+    )
 
 
 def catalogued(track, genres, taxonomy_revision=None):
@@ -172,19 +246,7 @@ def publicable(track, genres, taxonomy_revision=None):
     )
 
 
-def playlist_tracks(tracks, rules, genres, taxonomy_revision=None):
-    selected = [
-        track
-        for track in tracks
-        if publicable(track, genres, taxonomy_revision)
-        and matches(track, rules, genres)
-    ]
-    return sorted(
-        selected,
-        key=lambda track: (
-            track.release_date.ljust(10, "0"),
-            track.title.casefold(),
-            track.uri,
-        ),
-        reverse=True,
-    )
+def playlist_tracks(tracks, rules, genres, taxonomy_revision=None, sources=None):
+    from app.playlist_builder import assemble
+
+    return assemble(tracks, rules, genres, taxonomy_revision, sources).tracks

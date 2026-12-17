@@ -1,9 +1,10 @@
-{% extends "base.html" %}{% block title %}{{ playlist.name if playlist else 'Nova playlist' }}{% endblock %}{% block content %}
+{% extends "base.html" %}{% block title %}{{ playlist.name if playlist else 'Nova playlist' }}<script type="module" src="/static/playlist-editor.mjs"></script>
+{% endblock %}{% block content %}
 <a class="back-link" href="/playlists">Voltar às playlists</a>
 <div class="page-heading">
   <div>
     <h1>{{ 'Editar playlist' if playlist else 'Nova playlist' }}</h1>
-    <p class="lead">Defina o repertório que deve entrar nesta seleção.</p>
+    <p class="lead">Escolha o repertório, organize a sequência e confira antes de sincronizar.</p>
   </div>
 </div>
 <form class="panel editor"
@@ -25,10 +26,12 @@
          value="1"
          {% if not playlist or playlist.enabled %}checked{% endif %}>Habilitar esta playlist</label>
   <h2 class="section">Condições de inclusão</h2>
-  <p>Use grupos para combinar todas ou qualquer uma das condições.</p>
+  <p>Combine todas ou qualquer condição. Sem condições, entram todas as faixas aprovadas do catálogo.</p>
   <div id="rule-editor"
        data-initial="{{ initial_rules|tojson|forceescape }}"
        data-languages="{{ languages|tojson|forceescape }}"
+       data-sources="{{ source_options|tojson|forceescape }}"
+       data-sort-fields="{{ sort_fields|tojson|forceescape }}"
        data-genres="{{ genres|rejectattr("archived")|map(attribute='id')|list|tojson|forceescape }}"></div>
   <div id="rule-options" hidden>
     {% for genre in genres if not genre.archived %}
@@ -37,13 +40,33 @@
             data-sub="{{ '1' if genre.parents else '0' }}"></span>
     {% endfor %}
   </div>
+  <details class="builder-exclusions">
+    <summary>Excluir músicas desta seleção</summary>
+    <p>As músicas que atenderem a estas condições ficam fora, mesmo que atendam às condições de inclusão.</p>
+    <div id="exclusion-editor"></div>
+  </details>
+  <h2 class="section">Ordenação e tamanho</h2>
+  <p>O primeiro critério tem prioridade. Os seguintes desempatarão a ordem. Valores desconhecidos ficam no fim.</p>
+  <div id="sort-editor"></div>
+  <div class="builder-options">
+    <label>Limite de músicas (opcional)<input id="playlist-limit" type="number" min="1" max="10000" placeholder="Sem limite"></label>
+    <label>Repetições<select id="playlist-deduplicate">
+      <option value="uri">Uma vez por faixa do Spotify</option>
+      <option value="isrc">Uma versão por ISRC e tipo de gravação</option>
+    </select></label>
+  </div>
+  <p class="form-help">A remoção por ISRC usa códigos válidos e distingue versões como ao vivo, remix e acústica. A primeira faixa na ordem escolhida fica na seleção. Sem código válido, cada faixa é preservada.</p>
   <input type="hidden" id="rules-json" name="rules">
   <noscript>
     <label>
       Regras em JSON<textarea name="rules" rows="10">{{ initial_rules|pretty }}</textarea>
     </label>
   </noscript>
-  <div class="notice-text">Ordem de lançamento, da gravação mais recente à mais antiga. As alterações serão apresentadas na prévia de sincronização.</div>
-  <button data-idle {% if busy %}disabled{% endif %}>Salvar playlist</button>
+  <div class="notice-text">Somente faixas com classificação aceita entram na montagem. A prévia local usa os dados importados e pode mudar durante a coleta. Salvar as regras não altera o Spotify.</div>
+  <div class="actions">
+    <button type="submit" class="secondary" formaction="/playlists/preview-local" formnovalidate data-preview-playlist data-review {% if not review_available %}disabled{% endif %}>Conferir montagem</button>
+    <button data-review {% if not review_available %}disabled{% endif %}>Salvar playlist</button>
+  </div>
 </form>
+<script type="module" src="/static/playlist-editor.mjs"></script>
 {% endblock %}

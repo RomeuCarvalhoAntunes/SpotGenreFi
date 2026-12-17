@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_album_thumb.html" import album_thumb %}
+{% block title %}Prévia da montagem{% endblock %}
+{% block content %}
+<div data-modal-content data-popup-title="Prévia da montagem">
+  <p class="eyebrow">Montagem local</p>
+  <h1>{{ preview.payload.name }}</h1>
+  <p class="lead">{{ result.tracks|length }} músicas · {{ (result.duration_ms / 60000)|round|int }} minutos</p>
+  <p class="form-help">Nenhuma alteração foi enviada ao Spotify. Esta seleção usa o catálogo atual e será recalculada ao atualizar a prévia. Feche para continuar editando. A prévia expira em 30 minutos.</p>
+  <details class="section">
+    <summary>Por que algumas músicas ficaram fora?</summary>
+    <p>{{ result.total }} faixas avaliadas. Cada faixa fora da seleção aparece em um único motivo, na ordem abaixo.</p>
+    <dl class="assembly-counts">
+      {% for key, label in exclusion_labels.items() %}<div><dt>{{ label }}</dt><dd>{{ result.excluded[key] }}</dd></div>{% endfor %}
+    </dl>
+  </details>
+  <div class="table-wrap section">
+    <table>
+      <thead><tr><th>Ordem</th><th>Música</th><th>Artista</th><th>Gênero</th><th>Lançamento</th></tr></thead>
+      <tbody>
+        {% for track in rows %}
+        <tr>
+          <td>{{ offset + loop.index }}</td>
+          <td><div class="track-with-cover">{{ album_thumb(images.get(track.uri), track.title) }}<a href="/track/{{ track.uri|urlquote }}" data-modal-url="/track/{{ track.uri|urlquote }}">{{ track.title }}</a></div></td>
+          <td>{{ track.artist_names }}</td>
+          <td>{{ genre_map[track.genre_id].name }}</td>
+          <td>{{ track.release_date or 'Não identificado' }}{% if track.provisional_date %}<span class="muted"> · álbum</span>{% endif %}</td>
+        </tr>
+        {% else %}<tr><td colspan="5" class="empty">Nenhuma faixa aprovada corresponde à montagem. Confira os filtros e as pendências no catálogo.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="pagination">
+    <span>{{ offset + 1 if rows else 0 }}–{{ offset + rows|length }} de {{ result.tracks|length }}</span>
+    <div>
+      {% if offset > 0 %}<a href="/playlists/local-preview/{{ preview.id }}?offset={{ [0,offset - 100]|max }}" data-modal-url="/playlists/local-preview/{{ preview.id }}?offset={{ [0,offset - 100]|max }}" data-modal-replace>Anterior</a>{% endif %}
+      {% if offset + 100 < result.tracks|length %}<a href="/playlists/local-preview/{{ preview.id }}?offset={{ offset + 100 }}" data-modal-url="/playlists/local-preview/{{ preview.id }}?offset={{ offset + 100 }}" data-modal-replace>Próximas músicas</a>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

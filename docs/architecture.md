@@ -67,6 +67,8 @@ O esquema atual é 2. A migração de 1 para 2 cria histórico de consultas, amo
 
 `workflow.mjs` controla seleção de origens, seleção de todas as músicas filtradas e o acompanhamento de consultas. `modal.mjs` abre playlists e faixas em um diálogo com navegação interna, abas acessíveis e links diretos para o Spotify. As listas remotas usam paginação de 50 músicas por consulta; a leitura do pop-up não importa faixas para o catálogo.
 
+`playlist_builder.py` monta seleções localmente e fornece o mesmo resultado a `domain.playlist_tracks`, usado pela sincronização. A definição mantém a árvore de inclusão no JSON `Playlist.rules` e acrescenta opções `exclude`, `sort`, `limit` e `deduplicate`, sem migração de banco. Definições antigas preservam sua ordenação. `routes_playlists.py` gerencia rascunhos e simulações; `playlist-editor.mjs` edita os grupos e as opções. Prévias locais usam `Preview(kind="assembly")`, não alteram a revisão do catálogo e não podem ser executadas como sincronização. Salvar regras durante a coleta usa a transação protegida por `Service.reviewing`; sincronização e manutenção continuam exclusivas.
+
 
 ## Avaliação de critérios
 
