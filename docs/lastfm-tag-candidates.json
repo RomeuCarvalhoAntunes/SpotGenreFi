@@ -1,5 +1,5 @@
 {
-  "format_version": 1,
+  "format_version": 2,
   "status": "research_only",
   "researched_at": "2026-12-17",
   "provider": "lastfm",
@@ -274,17 +274,28 @@
       ]
     },
     {
-      "id": "funk_ambiguous",
+      "id": "funk_by_language",
       "tags": [
         "funk"
       ],
-      "genre_targets": [],
-      "treatment": "review",
-      "note": "Não equiparar funk americano e Funk nacional.",
+      "genre_targets": [
+        "funk-br"
+      ],
+      "treatment": "conditional",
+      "note": "Regra pessoal aprovada: funk direto na faixa + idioma pt-BR corresponde a Funk nacional. Implementação posterior; idioma incerto ou inglês permanece em revisão.",
       "sources": [
         "funk_us",
         "funk_br"
-      ]
+      ],
+      "language_rules": [
+        {
+          "language": "pt-BR",
+          "genre_target": "funk-br",
+          "editorial_status": "approved",
+          "requires_unique_result": true
+        }
+      ],
+      "otherwise": "review"
     },
     {
       "id": "country_ambiguous",
@@ -315,7 +326,7 @@
         "pop-br"
       ],
       "treatment": "review",
-      "note": "Exige definição da preferência editorial entre Pop e Rock.",
+      "note": "O idioma seleciona nacional/internacional; a escolha entre Pop e Rock ainda exige definição editorial.",
       "sources": [
         "pop_rock"
       ]

@@ -7,6 +7,7 @@ Pesquisa em 17/12/2026. Este documento propõe correspondências editoriais; nã
 - Considerar somente evidências Last.fm com correspondência verificada e `scope=recording`. Tags obtidas por fallback de álbum ou artista permanecem contexto.
 - Comparar a tag inteira após normalizar acentos, caixa e espaços. `alternative rnb` não equivale à tag `alternative`; `brazilian country` não equivale a `country rock`.
 - Manter os idiomas elegíveis e a hierarquia já definidos. A parte de letras e novas inferências de idioma está pausada. Uma correspondência de estilo não resolve uma pendência de idioma.
+- Usar o idioma como condição da correspondência quando ele resolver a ambiguidade. Regra pessoal aprovada: tag direta `funk` + idioma `pt-BR` → Funk nacional. A tag isolada permanece sem decisão; `brazilian` sozinha não confirma o idioma enquanto esse tratamento estiver pausado.
 - Preservar as decisões fixadas. Uma eventual adoção destas propostas deve passar pelo fluxo explícito de atualização dos critérios e recatalogação.
 - “Candidata” significa correspondência documentada que pode virar regra após aprovação editorial. Não significa garantia de acerto das tags comunitárias do Last.fm.
 
@@ -32,13 +33,28 @@ As condições de idioma são as dos perfis de destino. Múltiplas famílias inc
 | `reggae brasileiro` | Reggae | A expressão identifica a cena brasileira do estilo, documentada pelo [Banco do Nordeste](https://cultura.bnb.gov.br/cultura/ecossistema-musical/bahia). Não define sozinha o idioma cantado. |
 | `dance-pop` | Pop internacional ou Pop nacional | Variante de escrita da família dance pop, já parcialmente contemplada nos critérios existentes. [Referência](https://en.wikipedia.org/wiki/Dance-pop). O enquadramento proposto é Pop, sem converter toda música dançante em Dance eletrônico. |
 
-## Correspondências que precisam de decisão editorial
+## Correspondências condicionadas ao idioma
+
+O usuário definiu que tags ambíguas devem ser avaliadas junto do idioma, em vez de serem sempre encaminhadas para revisão. As condições abaixo usam o idioma já confirmado ou identificado pelo fluxo aprovado, sem reabrir a discussão sobre letras ou nacionalidade.
+
+| Tag direta | Idioma | Destino |
+|---|---|---|
+| `funk` | Português brasileiro (`pt-BR`) | Funk nacional — regra pessoal aprovada. |
+| `pop` | `pt-BR` / `en` | Pop nacional / Pop internacional — distinção já existente. |
+| `rock` | `pt-BR` / `en` | Rock nacional / Rock internacional — distinção já existente. |
+| `rap` | `pt-BR` / `en` | Rap nacional / Hip-hop & Rap internacional — distinção já existente. |
+| `electronic` | `pt-BR` / `en` ou instrumental | Eletrônica nacional / Eletrônica internacional — distinção já existente. |
+| `dance` | `pt-BR` / `en` ou instrumental | Dance nacional / Dance internacional — distinção já existente. |
+
+`funk` em inglês ainda não tem destino pessoal aprovado: não criar Funk internacional nem assumir R&B & Soul. Sem idioma definido, a regra condicionada aguarda essa informação. Uma tag específica de subgênero e as prioridades gerais continuam prevalecendo; combinações de famílias incompatíveis permanecem em revisão.
+
+## Correspondências que precisam de decisão editorial adicional
 
 | Tags | Tratamento proposto |
 |---|---|
-| `funk` | Manter em revisão. O [funk americano](https://en.wikipedia.org/wiki/Funk) possui trajetória própria; [funk brasileiro](https://bndigital.bn.gov.br/artigos/o-endereco-dos-bailes-o-funk-como-representacao-cultural-carioca/) precisa de identificação específica. Não converter toda tag `funk` em Funk nacional. |
+| `funk` com idioma incerto ou em inglês | A condição `pt-BR` aprovada acima resolve o caso brasileiro. Para os demais, o [funk americano](https://en.wikipedia.org/wiki/Funk) e o [funk brasileiro](https://bndigital.bn.gov.br/artigos/o-endereco-dos-bailes-o-funk-como-representacao-cultural-carioca/) não determinam um destino pessoal único. |
 | `country`, `contemporary country`, `alt-country`, `americana` | Estilos fora de uma correspondência direta com os perfis atuais. [Country rock](https://en.wikipedia.org/wiki/Country_rock) exige a fusão específica com rock; a tag Country sozinha não a comprova. |
-| `pop rock`, `soft rock`, `pop punk` | A fronteira entre Pop e Rock depende da preferência pessoal. [Pop rock](https://en.wikipedia.org/wiki/Pop_rock) evidencia essa sobreposição. Manter como sugestões até definir a prioridade editorial. |
+| `pop rock`, `soft rock`, `pop punk` | O idioma determina a variante nacional/internacional. A escolha entre Pop e Rock ainda depende da preferência pessoal. [Pop rock](https://en.wikipedia.org/wiki/Pop_rock) evidencia essa sobreposição. Manter como sugestões até definir essa prioridade. |
 | `electropop` | Considerar Pop e Eletrônica como possibilidades. É uma [combinação desses estilos](https://en.wikipedia.org/wiki/Electropop), não um desempate automático. |
 | `pop rap` | Considerar Pop e Rap como possibilidades; é uma [combinação documentada](https://en.wikipedia.org/wiki/Pop_rap). |
 | `blues rock` | Considerar Rock e Blues & Jazz. A [fusão](https://en.wikipedia.org/wiki/Blues_rock) não determina qual playlist pessoal deve prevalecer. |
