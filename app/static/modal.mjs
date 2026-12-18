@@ -22,10 +22,10 @@ function install(html) {
   back.hidden = history.length === 0;
   body.scrollTop = 0;
 }
-async function open(value, replace = false, options = {}) {
+async function open(value, replace = false, options = {}, preserveForm = false) {
   const url = sameOrigin(value);
   if (!dialog.open) { origin = document.activeElement; dialog.showModal(); }
-  if (!replace && current) history.push(current);
+  if (!replace && current) history.push(preserveForm ? { url: current, nodes: [...body.childNodes], title: title.textContent, scroll: body.scrollTop } : current);
   current = url.href;
   request?.abort(); request = new AbortController();
   body.setAttribute('aria-busy', 'true');
@@ -52,7 +52,14 @@ document.addEventListener('submit', (event) => {
   if (!dialog.open) { history = []; current = null; }
   open(event.submitter.formAction, false, { method: 'POST', body: new FormData(event.target, event.submitter) });
 });
-back?.addEventListener('click', () => { const previous = history.pop(); if (previous) open(previous, true); });
+back?.addEventListener('click', () => {
+  const previous = history.pop();
+  if (!previous) return;
+  if (typeof previous === 'string') { open(previous, true); return; }
+  request?.abort(); current = previous.url;
+  body.replaceChildren(...previous.nodes); title.textContent = previous.title;
+  back.hidden = history.length === 0; body.scrollTop = previous.scroll;
+});
 document.querySelector('#dialog-close')?.addEventListener('click', () => dialog.close());
 dialog?.addEventListener('close', () => { request?.abort(); history = []; current = null; origin?.focus(); });
 dialog?.addEventListener('click', (event) => { if (event.target === dialog) { const rect = dialog.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close(); } });
@@ -74,9 +81,18 @@ body?.addEventListener('keydown', (event) => {
 body?.addEventListener('submit', async (event) => {
   const form = event.target;
   if (form.method.toLowerCase() !== 'post') return;
-  const action = sameOrigin(event.submitter?.formAction || form.action);
+  const action = sameOrigin(event.submitter?.hasAttribute('formaction') ? event.submitter.formAction : form.action);
   if (action.pathname.startsWith('/jobs/')) return;
   event.preventDefault();
-  const response = await fetch(action, { method: 'POST', body: new FormData(form, event.submitter), headers: { Accept: 'text/html' } });
-  if (response.headers.get('content-type')?.includes('text/html')) { current = response.url; install(await response.text()); }
+  if (event.submitter?.hasAttribute('data-modal-push')) {
+    open(action, false, { method: 'POST', body: new FormData(form, event.submitter) }, true);
+    return;
+  }
+  try {
+    const response = await fetch(action, { method: 'POST', body: new FormData(form, event.submitter), headers: { Accept: 'text/html' } });
+    if (!response.headers.get('content-type')?.includes('text/html')) throw new Error('Não foi possível enviar o formulário. Tente novamente.');
+    current = response.url; install(await response.text());
+  } catch (error) {
+    const message = document.createElement('p'); message.setAttribute('role', 'alert'); message.textContent = error.message; body.prepend(message);
+  }
 });
