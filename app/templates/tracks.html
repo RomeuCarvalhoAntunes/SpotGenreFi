@@ -53,6 +53,7 @@
     <label>
       Classificação<select name="status">
       <option value="">Todas</option>
+      <option value="ready" {% if selected_status == 'ready' %}selected{% endif %}>Catalogadas</option>
       <option value="review"
               {% if selected_status == 'review' %}selected{% endif %}>Precisam de revisão</option>
       {% for key in ['pending','suggested','automatic','confirmed'] %}

@@ -209,6 +209,12 @@ html[data-motion='paused'] [data-reveal], html[data-motion='reduced'] [data-reve
 #dialog-content .table-wrap { max-height: 52vh; }
 #dialog-content .page-heading h2 { font-size: 1.5rem; }
 #dialog-content .detail-grid { grid-template-columns: minmax(240px, 1fr) minmax(240px, 1fr); }
+.dashboard-tabs { display: flex; gap: 1.5rem; border-bottom: 1px solid var(--line); margin-bottom: 1.5rem; }
+.dashboard-tabs a { padding: .75rem 0; color: var(--muted); text-decoration: none; }
+.dashboard-tabs [aria-current='page'] { color: var(--ink); box-shadow: inset 0 -3px var(--green); font-weight: 600; }
+.compact-account .account-avatar { width: 48px; height: 48px; }
+.next-step .actions { margin-top: 1rem; }
+.compact-session progress { width: 100%; }
 .popup-tabs { display: flex; gap: 1rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
 .popup-tabs button { border: 0; border-radius: 0; background: transparent; color: var(--muted); }
 .popup-tabs [aria-selected='true'] { color: var(--ink); box-shadow: inset 0 -2px var(--green); }

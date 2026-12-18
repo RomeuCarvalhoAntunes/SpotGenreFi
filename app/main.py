@@ -256,8 +256,12 @@ def create_app(settings=None):
         }
 
     @app.get("/", response_class=HTMLResponse)
-    def dashboard(request: Request):
-        return render(request, "dashboard.html", stats=service.dashboard())
+    def dashboard(request: Request, tab: str = "overview"):
+        if tab not in {"overview", "statistics"}:
+            raise ValueError("Selecione Visão geral ou Estatísticas.")
+        return render(
+            request, "dashboard.html", stats=service.dashboard(), selected_tab=tab
+        )
 
     @app.get("/api/progress")
     def progress():
@@ -455,7 +459,7 @@ def create_app(settings=None):
 
     @app.get("/insights")
     def insights_page(request: Request):
-        return render(request, "insights.html", stats=service.dashboard())
+        return redirect("/?tab=statistics")
 
     def filtered_uris(form):
         try:
@@ -751,7 +755,7 @@ def create_app(settings=None):
 
         summary = await run_in_threadpool(apply_cached)
         return redirect(
-            "/tracks",
+            "/" if form.get("return_to") == "/" else "/tracks",
             f"{summary['evaluated']} faixas avaliadas; {summary['fixed']} classificações fixadas ou preservadas nesta seleção; {summary['changed']} atualizadas. Sem novas consultas.",
         )
 

@@ -55,6 +55,22 @@ def catalog_query(
                 Track.genre_id.in_(archived),
             )
         )
+    elif status == "ready":
+        profiles = {item.id: item for item in session.scalars(select(Genre))}
+        available = [
+            item.id
+            for item in profiles.values()
+            if not item.archived
+            and not (item.dominant and profiles[item.dominant].archived)
+        ]
+        query = query.where(
+            Track.status.in_(["automatic", "confirmed"]),
+            Track.genre_id.in_(available),
+            or_(
+                Track.status == "confirmed",
+                Track.classification_revision == revision(session)["taxonomy"],
+            ),
+        )
     elif status:
         query = query.where(Track.status == status)
     if review_reason:

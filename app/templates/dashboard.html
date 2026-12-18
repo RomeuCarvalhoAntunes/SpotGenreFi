@@ -1,64 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Visão geral{% endblock %}
+{% block title %}{{ 'Estatísticas' if selected_tab == 'statistics' else 'Visão geral' }}{% endblock %}
 {% block content %}
-  <div class="page-heading">
-    <div>
-      <p class="eyebrow">GenreFi</p>
-      <h1>Visão geral da conta</h1>
-      <p class="lead">Sua conta Spotify, sua biblioteca e o progresso da organização.</p>
-    </div>
-    {% if not connected %}
-      <a class="button" href="/auth/start">Conectar Spotify</a>
-    {% else %}
-      <a class="button" href="/library">Escolher playlists</a>
-    {% endif %}
-  </div>
-  <section class="panel account-overview">
-{% if connected %}<div class="account-identity">{% if stats.account.image %}<img class="account-avatar" src="{{ stats.account.image }}" alt="Foto do perfil Spotify">{% else %}<span class="account-avatar account-initial" aria-hidden="true">{{ stats.account.get('name','S')[:1]|upper }}</span>{% endif %}<div><h2>{{ stats.account.get('name','Conecte sua conta Spotify') }}</h2><p>{{ 'Spotify conectado' if connected else 'Aguardando conexão' }}{% if stats.account.product %} · {{ stats.account.product|capitalize }}{% endif %}</p>{% if stats.account.updated_at %}<small>Dados atualizados em {{ stats.account.updated_at }}</small>{% endif %}</div></div>{% else %}<div><h2>Spotify desconectado</h2><p>Conecte sua conta para carregar seus dados.</p></div>{% endif %}
-{% if connected %}<form method="post" action="/account/refresh"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary" data-idle {% if busy %}disabled{% endif %}>Atualizar dados da conta</button></form>{% endif %}
-</section>
-<section class="metrics account-metrics section" aria-label="Resumo da conta">
-{% for key,label,href in [('spotify_liked','Músicas curtidas no Spotify','/library'),('spotify_playlists','Playlists na conta','/library'),('unique_tracks','Faixas únicas importadas','/tracks'),('pending','Para revisar','/tracks?status=review')] %}<a class="metric" href="{{ href }}"><span>{{ label }}</span><strong data-stat="{{ key }}">{{ stats[key] if stats[key] is not none else '—' }}</strong></a>{% endfor %}
-</section>
-<section class="panel section library-overview"><div class="section-heading"><h2>Organização da biblioteca importada</h2><span class="badge muted"><b data-stat="imported_sources">{{ stats.imported_sources }}</b> origens</span></div>
-<div class="metrics library-counts">{% for key,label in [('source_entries','Presenças nas origens'),('shared_tracks','Em mais de uma origem'),('repeated_within_sources','Repetições na mesma origem'),('possible_duplicates','Possíveis duplicatas')] %}<div class="metric"><span>{{ label }}</span><strong data-stat="{{ key }}">{{ stats[key] if stats[key] is not none else '—' }}</strong></div>{% endfor %}</div>
-<p class="form-help">Faixas únicas são contadas por URI. Uma música pode estar em várias playlists e nas curtidas. Repetições dentro de cada playlist passam a ser contadas na próxima importação. Possíveis duplicatas são URIs diferentes com o mesmo ISRC e tipo de versão; nenhuma gravação é unida ou removida. Os números cobrem as origens importadas, não toda a conta antes da importação.</p>
-</section>
-<div class="catalog-coverage"><span><b data-stat="accepted">{{ stats.accepted }}</b> de <b data-stat="total">{{ stats.total }}</b> músicas catalogadas com classificação aceita</span><a href="/insights">Ver estatísticas</a></div>
-  <section class="panel" aria-labelledby="current-session-title">
-    <div class="section-heading">
-      <div>
-        <h2 id="current-session-title">Análise atual</h2>
-        <p id="job-message">{{ stats.job.message if stats.job else 'Comece selecionando as curtidas ou suas playlists.' }}</p>
-      </div>
-      <span class="badge"
-            id="job-state">{{ statuses.get(stats.job.state, stats.job.state) if stats.job else 'Aguardando' }}</span>
-    </div>
-    <div class="session-progress">
-      <progress id="job-progress"
-                value="{{ stats.job.processed if stats.job else 0 }}"
-                max="{{ stats.job.total if stats.job and stats.job.total else 1 }}"
-                aria-label="Progresso da análise">
-      </progress>
-      <span id="job-count">{{ (stats.job.processed|string + ' de ' + stats.job.total|string) if stats.job else 'Sem sessão' }}</span>
-    </div>
-    <div class="panel-footnote">
-      <span id="job-stage">{{ stats.job.stage if stats.job else 'Nenhuma análise iniciada' }}</span>
-      <a href="/analysis">Acompanhar faixas e fontes</a>
-    </div>
-  </section>
-  <div class="flow-links section">
-    <a class="panel" href="/library">
-      <h2>Biblioteca</h2>
-      <p>Suas playlists e músicas curtidas. Selecione uma, várias ou todas.</p>
-    </a>
-    <a class="panel" href="/tracks?status=review">
-      <h2>Revisão</h2>
-      <p>Confira apenas as músicas que precisam da sua decisão.</p>
-    </a>
-    <a class="panel" href="/playlists">
-      <h2>Playlists inteligentes</h2>
-      <p>Escolha as regras e confira as mudanças antes de sincronizar.</p>
-    </a>
-  </div>
+<div data-dashboard>
+  <div class="page-heading"><div><p class="eyebrow">Sua biblioteca pessoal</p><h1>{{ 'Estatísticas' if selected_tab == 'statistics' else 'Visão geral' }}</h1><p class="lead">{{ 'Gêneros, idiomas e resultados das suas revisões.' if selected_tab == 'statistics' else 'Organize suas músicas e transforme gêneros em playlists.' }}</p></div></div>
+  <nav class="dashboard-tabs" aria-label="Abas da visão geral"><a href="/" {% if selected_tab == 'overview' %}aria-current="page"{% endif %}>Visão geral</a><a href="/?tab=statistics" {% if selected_tab == 'statistics' %}aria-current="page"{% endif %}>Estatísticas</a></nav>
+  {% if selected_tab == 'statistics' %}{% include "_dashboard_statistics.html" %}{% else %}{% include "_dashboard_summary.html" %}{% endif %}
+</div>
 {% endblock %}
