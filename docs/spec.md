@@ -6,6 +6,8 @@ Aplicação web pessoal em Docker, acessível pelo computador local. Cada sessã
 
 Uma URI representa uma entrada. Suas várias origens ficam associadas. URIs distintas permanecem separadas. A retirada de uma música das origens conserva o catálogo e as decisões.
 
+A tela **Dados das músicas** compara os campos atuais após o enriquecimento, com grupos de colunas, seleção persistida no navegador, busca, filtros por origem, classificação, serviço, resultado e pendência e paginação de 50 faixas. O CSV inclui todas as colunas e páginas do filtro. A ficha em pop-up ou página direta informa valor e origem, dados válidos por serviço e últimas 30 consultas. Correspondência, escopo, validade do cache e falha na última tentativa são indicadores separados. Tags sem escopo explícito não aparecem como diretas; tags de álbum/artista são contexto. Dados vencidos não são apresentados como válidos, e conteúdo Discogs vencido fica oculto. A leitura funciona durante a coleta, sem consultar serviços, modificar classificações ou substituir decisões fixadas. Horários são exibidos em Brasília; campos ausentes aparecem como “—”.
+
 ## Classificação
 
 Os 37 perfis aprovados estão definidos em `app/taxonomy.py`. São 22 gêneros principais e 15 subgêneros. Os perfis ficam editáveis e versionados no banco. A classificação é atribuída à gravação específica; cada faixa recebe um caminho de gênero principal e subgênero opcional.

@@ -9,6 +9,7 @@
       <p class="lead">{{ total }} músicas nesta seleção.</p>
     </div>
     <div class="actions">
+      <a class="button secondary" href="/enrichment">Ver dados enriquecidos</a>
       <a class="button secondary"
          href="/tracks/export.csv?q={{ q|urlquote }}&amp;status={{ selected_status|urlquote }}&amp;genre={{ selected_genre|urlquote }}&amp;language={{ selected_language|urlquote }}&amp;source={{ selected_source|urlquote }}&amp;review_reason={{ selected_review_reason|urlquote }}">Exportar seleção em CSV</a>
       <form method="post" action="/catalog/classify-cached">

@@ -13,6 +13,7 @@
         <section class="panel">
             <h2>Sua decisão</h2>
             <p class="notice-text">{{ track.reason }}</p>
+            <a href="/enrichment/details?uri={{ track.uri|urlquote }}" data-modal-url="/enrichment/details?uri={{ track.uri|urlquote }}">Ver todos os campos e resultados dos serviços</a>
             {% if catalog_decision and track.status == 'automatic' %}
             <p class="form-help">Classificação fixada. Novas consultas não substituem esta decisão. Para usar novos critérios, solicite uma recatalogação no catálogo.</p>
             {% if catalog_decision.taxonomy_revision != taxonomy_revision %}<p class="error-text">Os critérios mudaram. Recatalogue esta faixa antes de incluí-la em novas sincronizações.</p>{% endif %}

@@ -1,0 +1,15 @@
+.enrichment-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.enrichment-table th, .enrichment-table td { min-width: 145px; max-width: 360px; vertical-align: top; overflow-wrap: anywhere; }
+.enrichment-table [data-data-column='title'] { position: sticky; left: 0; min-width: 250px; z-index: 1; background: var(--surface); border-right: 1px solid var(--line); }
+.enrichment-table [hidden] { display: none; }
+.column-settings fieldset { margin-top: 1rem; }
+.enrichment-field-group summary, .column-settings summary, .enrichment-source summary { cursor: pointer; }
+.field-table { width: 100%; }
+.field-table th { min-width: 150px; text-align: left; }
+.field-value { min-width: 180px; max-width: 600px; overflow-wrap: anywhere; white-space: normal; }
+.enrichment-tabs { flex-wrap: wrap; gap: .25rem; }
+@media (max-width: 700px) {
+  .enrichment-filters { grid-template-columns: 1fr; }
+  .enrichment-table [data-data-column='title'] { position: static; min-width: 200px; }
+  .field-value { min-width: 150px; }
+}

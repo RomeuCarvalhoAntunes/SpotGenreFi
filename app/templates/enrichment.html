@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_album_thumb.html" import album_thumb %}
+{% block title %}Dados das músicas{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">Após o enriquecimento</p><h1>Dados das músicas</h1><p class="lead">Compare os campos do catálogo com o que cada serviço encontrou.</p></div><div class="actions"><a class="button secondary" href="/enrichment?{{ query_string }}">Atualizar visão</a><a class="button secondary" href="/enrichment/export.csv?{{ query_string }}">Exportar tabela completa</a></div></div>
+<section class="playlist-overview" aria-label="Resumo da seleção"><div><strong>{{ total }}</strong><span>Faixas na seleção</span></div><div><strong>{{ metadata_missing }}</strong><span>Com identificação incompleta</span></div><div><strong>{{ failed }}</strong><span>Com falha na última consulta de alguma fonte</span></div></section>
+<p class="form-help">Esta tela lê os dados já salvos e pode ser usada durante a coleta. Atualize a visão para acompanhar novos resultados. Correspondência válida e consulta concluída são indicadores diferentes. Horários de Brasília.</p>
+<form method="get" action="/enrichment" class="filters enrichment-filters panel">
+  <label class="search-field">Buscar música, artista, álbum ou identificador<input type="search" name="q" value="{{ selected.q }}" placeholder="Nome, ISRC ou URI"></label>
+  <label>Classificação<select name="status"><option value="">Todas</option><option value="review" {% if selected.status == 'review' %}selected{% endif %}>Precisam de revisão</option>{% for key,label in statuses.items() if key in ['pending','suggested','automatic','confirmed'] %}<option value="{{ key }}" {% if selected.status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label>Origem importada<select name="source"><option value="">Todas</option>{% for source_id,source_name in source_options %}<option value="{{ source_id }}" {% if selected.source == source_id %}selected{% endif %}>{{ source_name }}</option>{% endfor %}</select></label>
+  <label>Serviço<select name="provider"><option value="">Qualquer serviço</option>{% for key,label in providers.items() %}<option value="{{ key }}" {% if selected.provider == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label>Resultado do serviço<select name="result">{% for key,label in source_states.items() %}<option value="{{ key }}" {% if selected.result == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label>Campo ou pendência<select name="missing">{% for key,label in missing_options.items() %}<option value="{{ key }}" {% if selected.missing == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label>Ordenar por<select name="sort">{% for key,label in sort_options.items() %}<option value="{{ key }}" {% if selected.sort == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <button>Filtrar</button>
+</form>
+<section data-enrichment-columns data-presets="{{ presets|tojson|forceescape }}" class="section">
+  <div class="filter-pills" role="group" aria-label="Grupos de campos">{% for key,preset in presets.items() %}<button type="button" class="filter-pill" data-column-preset="{{ key }}" aria-pressed="{{ 'true' if key == 'summary' else 'false' }}">{{ preset.label }}</button>{% endfor %}</div>
+  <details class="panel section column-settings"><summary>Escolher campos visíveis</summary><p class="form-help">Sua seleção de colunas fica salva neste navegador. O nome da música permanece visível.</p>{% for key,label in column_groups.items() %}<fieldset><legend>{{ label }}</legend><div class="checkbox-grid">{% for column in columns if column.group == key %}<label class="check"><input type="checkbox" data-column-choice="{{ column.key }}" {% if column.key in visible_columns %}checked{% endif %} {% if column.key == 'title' %}disabled{% endif %}>{{ column.label }}</label>{% endfor %}</div></fieldset>{% endfor %}</details>
+  <p class="form-help" data-column-count role="status">{{ visible_columns|length }} de {{ columns|length }} campos visíveis. Abra uma música para ver todos os campos e suas origens.</p>
+  <p class="form-help">{{ conflicting }} faixas com divergências detectadas nesta seleção. Um campo vazio aparece como “—”; dados vencidos ou incompatíveis com a gravação não são apresentados como válidos.</p>
+  <div class="table-wrap enrichment-table-wrap"><table class="enrichment-table"><thead><tr>{% for column in columns %}<th data-data-column="{{ column.key }}" {% if column.key not in visible_columns %}hidden{% endif %}>{{ column.label }}</th>{% endfor %}</tr></thead><tbody>
+    {% for row in rows %}<tr>{% for column in columns %}<td data-data-column="{{ column.key }}" {% if column.key not in visible_columns %}hidden{% endif %}>{% if column.key == 'title' %}<div class="track-with-cover">{{ album_thumb(row.cover,row.track.title) }}<div><a href="/enrichment/details?uri={{ row.track.uri|urlquote }}" data-modal-url="/enrichment/details?uri={{ row.track.uri|urlquote }}">{{ row.track.title or 'Título não informado' }}</a>{% if row.conflicts %}<span class="table-secondary">{{ row.conflicts|length }} divergência(s)</span>{% endif %}</div></div>{% else %}<span {% if not row.cells[column.key].present %}class="muted"{% endif %}>{{ row.cells[column.key].value }}</span>{% endif %}</td>{% endfor %}</tr>
+    {% else %}<tr><td colspan="{{ columns|length }}" class="empty">Nenhuma música nesta seleção. Os dados aparecem após importar sua biblioteca.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<div class="pagination"><span>{{ (page - 1) * 50 + 1 if total else 0 }}–{{ [page * 50,total]|min }} de {{ total }}</span><div>{% if page > 1 %}<a href="/enrichment?{{ query_string }}&amp;page={{ page - 1 }}">Anterior</a>{% endif %}{% if page * 50 < total %}<a href="/enrichment?{{ query_string }}&amp;page={{ page + 1 }}">Próxima</a>{% endif %}</div></div>
+<script type="module" src="/static/enrichment.mjs"></script>
+{% endblock %}

@@ -65,14 +65,15 @@ dialog?.addEventListener('close', () => { request?.abort(); history = []; curren
 dialog?.addEventListener('click', (event) => { if (event.target === dialog) { const rect = dialog.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close(); } });
 function selectTab(tab) {
   const group = tab.closest('[role="tablist"]');
+  const scope = tab.closest('[data-modal-content]') || tab.closest('#dialog-content') || document;
   group.querySelectorAll('[role="tab"]').forEach((item) => {
     const selected = item === tab;
     item.setAttribute('aria-selected', String(selected)); item.tabIndex = selected ? 0 : -1;
-    const panel = body.querySelector(`#${CSS.escape(item.getAttribute('aria-controls'))}`); if (panel) panel.hidden = !selected;
+    const panel = scope.querySelector(`#${CSS.escape(item.getAttribute('aria-controls'))}`); if (panel) panel.hidden = !selected;
   });
 }
-body?.addEventListener('click', (event) => { const tab = event.target.closest('[role="tab"]'); if (tab) selectTab(tab); });
-body?.addEventListener('keydown', (event) => {
+document.addEventListener('click', (event) => { const tab = event.target.closest('[role="tab"]'); if (tab) selectTab(tab); });
+document.addEventListener('keydown', (event) => {
   if (!event.target.matches('[role="tab"]') || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
   event.preventDefault(); const tabs = [...event.target.closest('[role="tablist"]').querySelectorAll('[role="tab"]')];
   const index = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (tabs.indexOf(event.target) + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;

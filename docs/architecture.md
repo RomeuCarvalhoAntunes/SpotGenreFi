@@ -29,6 +29,7 @@ flowchart LR
 | `taxonomy.py` | Perfis iniciais aprovados |
 | `domain.py` | Elegibilidade, hierarquia, filtros e ordenação |
 | `catalog.py` | Consulta compartilhada pelos filtros da tela e pela exportação CSV de revisão |
+| `enrichment_view.py` e `routes_enrichment.py` | Projeção de leitura dos campos finais, fontes, pendências e exportação do enriquecimento |
 | `insights.py` | Indicadores dos painéis, ranking sem duplicação e amostra de revisão |
 | `classifier.py` | Decisões explicáveis a partir das evidências por faixa |
 | `spotify.py` | OAuth PKCE, renovação, leitura e gravação separadas |
@@ -66,6 +67,8 @@ Logs de acesso ficam desativados no comando de produção para evitar registrar 
 O esquema atual é 2. A migração de 1 para 2 cria histórico de consultas, amostras, rótulos e avaliações dentro de uma transação, após backup. Falhas antigas ganham categoria desconhecida sem inferir códigos HTTP. A restauração aceita versões 1 e 2 e migra backups antigos; versões futuras são rejeitadas. Os perfis persistidos preservam as edições do usuário. Cada ajuste muda a versão da taxonomia e invalida prévias anteriores.
 
 `workflow.mjs` controla seleção de origens, seleção de todas as músicas filtradas e o acompanhamento de consultas. `modal.mjs` abre playlists e faixas em um diálogo com navegação interna, abas acessíveis e links diretos para o Spotify. As listas remotas usam paginação de 50 músicas por consulta; a leitura do pop-up não importa faixas para o catálogo.
+
+`GET /enrichment`, `/enrichment/details?uri=...` e `/enrichment/export.csv` usam somente o catálogo local. A projeção compartilha definições explícitas de campos entre tabela, ficha e CSV, aplica `fresh` e mantém separadas a evidência válida e a última tentativa. Consultas SQL carregam evidências, decisões e últimas tentativas em lotes restritos à seleção; a ficha limita o histórico a 30 registros. A tabela pagina 50 faixas, enquanto o CSV inclui toda a seleção com proteção contra fórmulas. Não há alteração de revisão, decisão ou fila nem chamada externa. A ficha apresenta apenas campos permitidos, sem respostas brutas, mensagens de erro livres, letras ou credenciais; links de referência descartam parâmetros. Conteúdo Discogs vencido fica oculto. Preferências de colunas persistem em `localStorage`, sem dados musicais.
 
 `playlist_builder.py` monta seleções localmente e fornece o mesmo resultado a `domain.playlist_tracks`, usado pela sincronização. A definição mantém a árvore de inclusão no JSON `Playlist.rules` e acrescenta opções `exclude`, `sort`, `limit` e `deduplicate`, sem migração de banco. Definições antigas preservam sua ordenação. `routes_playlists.py` gerencia rascunhos e simulações; `playlist-editor.mjs` edita os grupos e as opções. Prévias locais usam `Preview(kind="assembly")`, não alteram a revisão do catálogo e não podem ser executadas como sincronização. Salvar regras durante a coleta usa a transação protegida por `Service.reviewing`; sincronização e manutenção continuam exclusivas.
 

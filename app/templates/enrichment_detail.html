@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_album_thumb.html" import album_thumb %}
+{% block title %}Dados · {{ row.track.title }}{% endblock %}
+{% block content %}
+<div data-modal-content data-popup-title="Dados enriquecidos da música">
+  <div class="page-heading"><div>{{ album_thumb(row.cover,row.track.title) }}<p class="eyebrow">Dados atuais da faixa</p><h1>{{ row.track.title or 'Título não informado' }}</h1><p>{{ row.track.artist_names }} · {{ row.track.album }}</p></div><div class="actions">{% if spotify_id %}<a class="button" href="https://open.spotify.com/track/{{ spotify_id }}" target="_blank" rel="noopener noreferrer">Ouvir no Spotify</a>{% endif %}<a class="button secondary" href="/track/{{ row.track.uri|urlquote }}" data-modal-url="/track/{{ row.track.uri|urlquote }}">Revisar classificação</a></div></div>
+  {% if row.conflicts %}<div class="notice-text"><strong>Divergências detectadas</strong><ul>{% for conflict in row.conflicts %}<li>{{ conflict }}</li>{% endfor %}</ul></div>{% endif %}
+  <div class="popup-tabs enrichment-tabs" role="tablist" aria-label="Dados da faixa"><button type="button" role="tab" id="enriched-final-tab" aria-selected="true" aria-controls="enriched-final-panel">Campos atuais</button><button type="button" role="tab" id="enriched-sources-tab" aria-selected="false" aria-controls="enriched-sources-panel" tabindex="-1">Serviços externos</button><button type="button" role="tab" id="enriched-history-tab" aria-selected="false" aria-controls="enriched-history-panel" tabindex="-1">Origens e consultas</button></div>
+  <section role="tabpanel" id="enriched-final-panel" aria-labelledby="enriched-final-tab">
+    <p class="form-help">Valores salvos no catálogo. Correções manuais e decisões fixadas podem diferir das evidências recebidas depois. Horários de Brasília.</p>
+    {% for group,label in column_groups.items() %}<details class="enrichment-field-group section" {% if group in ['identity','classification'] %}open{% endif %}><summary>{{ label }}</summary><div class="table-wrap section"><table class="field-table"><thead><tr><th>Campo</th><th>Valor atual</th><th>Origem</th></tr></thead><tbody>{% for key,name in field_groups[group] %}<tr><th scope="row">{{ name }}</th><td class="field-value">{{ row.cells[key].value }}</td><td class="muted">{{ row.cells[key].origin if row.cells[key].present else '—' }}</td></tr>{% endfor %}</tbody></table></div></details>{% endfor %}
+  </section>
+  <section role="tabpanel" id="enriched-sources-panel" aria-labelledby="enriched-sources-tab" hidden>
+    <p class="form-help">Tags de álbum e artista são contexto. Correspondência válida não significa que todos os campos foram preenchidos. O texto das letras não é armazenado; aqui aparece apenas o resultado de idioma já salvo.</p>
+    {% for name,source in row.sources.items() %}<details class="panel section enrichment-source"><summary>{{ source.label }} · {{ source.state_label }}</summary>
+      <p>{{ source.scope_label }}</p>{% if source.failed %}<p class="error-text">A última tentativa falhou.{% if source.state == 'matched' %} Uma correspondência anterior ainda válida é preservada.{% endif %}</p>{% endif %}
+      {% if source.state == 'expired' %}<p class="notice-text">Os dados perderam validade ou não correspondem mais à identidade da faixa. {% if name == 'discogs' %}O conteúdo Discogs só é exibido dentro de sua validade de seis horas.{% endif %}</p>{% endif %}
+      {% if name == 'listenbrainz' %}<p class="form-help">As tags deste serviço podem vir do MusicBrainz e não representam uma confirmação independente.</p>{% endif %}
+      {% if source.url %}<a href="{{ source.url }}" target="_blank" rel="noreferrer">{{ 'Data provided by Discogs' if name == 'discogs' else 'Consultar referência da fonte' }}</a>{% endif %}
+      {% if source.state == 'unqueried' %}<p>Ainda não há consulta salva para este serviço.</p>{% else %}<div class="table-wrap section"><table class="field-table"><thead><tr><th>Campo da fonte</th><th>Valor salvo válido</th></tr></thead><tbody>{% for field in source.fields %}<tr><th scope="row">{{ field.label }}</th><td class="field-value">{{ field.value }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+    </details>{% endfor %}
+  </section>
+  <section role="tabpanel" id="enriched-history-panel" aria-labelledby="enriched-history-tab" hidden>
+    <h2 class="section">Origens importadas</h2>{% for origin in origins %}<p>{{ origin.source_name }}</p>{% else %}<p class="muted">Nenhum vínculo de origem disponível.</p>{% endfor %}
+    <h2 class="section">Últimas {{ attempts|length }} consultas registradas</h2><p class="form-help">Horários de Brasília. Um resultado “sem correspondência” é diferente de uma falha na consulta.</p>
+    <div class="table-wrap"><table><thead><tr><th>Quando</th><th>Serviço</th><th>Resultado</th><th>HTTP</th><th>Duração</th><th>Requisições</th></tr></thead><tbody>{% for attempt in attempts %}<tr><td>{{ display_time(attempt.finished_at) }}</td><td>{{ provider_names.get(attempt.provider,attempt.provider) }}</td><td>{{ outcomes.get(attempt.outcome,attempt.outcome) }}</td><td>{{ attempt.http_status if attempt.http_status is not none else '—' }}</td><td>{{ attempt.duration_ms }} ms</td><td>{{ attempt.request_count }}</td></tr>{% else %}<tr><td colspan="6" class="empty">Nenhuma consulta registrada.</td></tr>{% endfor %}</tbody></table></div>
+  </section>
+</div>
+{% endblock %}
