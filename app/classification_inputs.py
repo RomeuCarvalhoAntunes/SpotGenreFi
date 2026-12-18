@@ -8,8 +8,9 @@ from app.evidence import fresh
 from app.providers import context_tags, recording_tags
 from app.taxonomy import REFERENCES, normalize
 from app.track_data import recording_key
+from app.tag_families import FAMILIES
 
-ENGINE_VERSION = "rules-2"
+ENGINE_VERSION = "rules-3"
 
 
 def digest(value):
@@ -77,6 +78,7 @@ def input_fingerprint(track, evidence, genres, as_of):
     return digest(
         {
             "engine": ENGINE_VERSION,
+            "tag_families": FAMILIES,
             "identity": catalog_identity(track),
             "manual_language": track.manual_language,
             "manual_date": track.manual_date,

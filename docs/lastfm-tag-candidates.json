@@ -143,8 +143,8 @@
         "rock-int",
         "rock-br"
       ],
-      "treatment": "candidate",
-      "note": "Proposta editorial de reunir Metal no Rock amplo do usuário.",
+      "treatment": "family_active",
+      "note": "Família aprovada pelo usuário e ativa: Metal é agrupado no Rock existente conforme o idioma. Tags diretas podem sustentar classificação; álbum/artista são apenas contexto. Sem criar gênero Metal ou alterar decisões fixadas.",
       "sources": [
         "metal"
       ]

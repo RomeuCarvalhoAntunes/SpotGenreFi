@@ -9,6 +9,7 @@ from app.evidence import fresh
 from app.providers import recording_tags, context_tags
 from app.taxonomy import REFERENCES, normalize
 from app.review_reasons import CONTEXT_REASON
+from app.tag_families import family_candidates
 
 
 @dataclass
@@ -133,6 +134,12 @@ def classify(track, evidence, genres, *, as_of=None, tag_mappings=()):
                 candidates.add(genre.id)
             else:
                 unsupported.add(genre.id)
+    family_direct, family_context, family_unsupported = family_candidates(
+        valid_items, active, language, suppressed=suppressed
+    )
+    candidates.update(family_direct)
+    contextual.update(family_context)
+    unsupported.update(family_unsupported)
     if language == "es" and "latina" in active:
         return Decision(
             "automatic",

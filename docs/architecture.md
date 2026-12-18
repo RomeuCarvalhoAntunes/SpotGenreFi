@@ -73,6 +73,8 @@ O esquema atual é 2. A migração de 1 para 2 cria histórico de consultas, amo
 
 `tag_mapping.py` constrói o inventário de tags reais com escopo explícito, consulta a pesquisa editorial e valida rascunhos. `routes_tag_mapping.py` fornece `/tag-mappings`, detalhes, salvar/descartar e simulação. Rascunhos ficam em `Setting(lastfm_tag_drafts)`, com revisão individual para evitar sobrescrita, sob `Service.reviewing`, sem alterar a revisão da taxonomia. A simulação usa `classify(..., tag_mappings=[...])` somente em memória e `Preview(kind="tag_mapping")` com validade de 30 minutos. O fluxo normal de catalogação não carrega rascunhos nem recebe esse parâmetro. O Docker inclui o JSON da pesquisa. O histórico do modal preserva o formulário para voltar da simulação sem perder campos ainda não salvos.
 
+`tag_families.py` é o vocabulário controlado de famílias aprovadas, separado da pesquisa e dos rascunhos. O classificador incorpora destinos de tags Last.fm diretas em suas condições normais, e destinos de álbum/artista apenas nas sugestões contextuais. `classification_inputs.py` inclui o vocabulário na assinatura e registra `rules-3`; snapshots anteriores continuam preservados. O inventário identifica famílias ativas e `POST /tag-mappings/catalog-family` cataloga somente a família pedida com evidências locais, sob a trava de revisão e sem atualizar decisões fixadas implicitamente.
+
 
 ## Avaliação de critérios
 

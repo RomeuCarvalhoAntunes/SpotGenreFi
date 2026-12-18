@@ -24,6 +24,7 @@ from app.tag_mapping import (
 from app.taxonomy import normalize
 from app.domain import eligible
 from app.track_data import album_images
+from app.tag_families import family_for
 
 
 def tag_mapping_routes(service, render, redirect):
@@ -55,6 +56,7 @@ def tag_mapping_routes(service, render, redirect):
         def search_text(row):
             keys = (
                 set(row["existing"])
+                | set(row["family_targets"])
                 | set((row["research"] or {}).get("genre_targets", []))
                 | set((row["draft"] or {}).get("genre_ids", []))
             )
@@ -222,6 +224,33 @@ def tag_mapping_routes(service, render, redirect):
         return redirect(
             "/tag-mappings/details?" + urlencode({"tag": tag}),
             "Rascunho descartado. Os critérios existentes foram preservados.",
+        )
+
+    @router.post("/tag-mappings/catalog-family")
+    async def catalog_family(request: Request):
+        form = await request.form()
+        tag = normalize(form.get("tag", ""))
+        family = family_for(tag)
+        if family is None:
+            raise ValueError("Esta tag não possui uma família ativa.")
+
+        def apply():
+            with service.reviewing():
+                with db.session() as session:
+                    genres, tracks, evidence, drafts, rows = data(session)
+                    uris = set().union(
+                        *(
+                            row["recording"]
+                            for row in rows.values()
+                            if row["family"] and row["family"]["id"] == family["id"]
+                        )
+                    )
+                return service.classify_cached({"uris": sorted(uris)}, seal=True)
+
+        summary = await run_in_threadpool(apply)
+        return redirect(
+            "/tag-mappings/details?" + urlencode({"tag": tag}),
+            f"Família {family['name']}: {summary['evaluated']} faixas avaliadas; {summary['fixed']} decisões fixadas ou preservadas; {summary['changed']} atualizadas. Sem novas consultas.",
         )
 
     @router.get("/tag-mappings/preview/{preview_id}")

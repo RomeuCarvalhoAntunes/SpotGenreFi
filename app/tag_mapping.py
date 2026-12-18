@@ -9,6 +9,7 @@ from app.domain import LANGUAGES, eligible
 from app.evidence import fresh
 from app.providers import context_tags, recording_tags
 from app.taxonomy import normalize
+from app.tag_families import family_for, family_targets
 
 DRAFT_KEY = "lastfm_tag_drafts"
 MODES = {
@@ -22,6 +23,7 @@ STATES = {
     "researched": "Com pesquisa",
     "draft": "Com rascunho",
     "existing": "Critério existente",
+    "family": "Família ativa",
 }
 
 
@@ -83,11 +85,15 @@ def inventory(tracks, evidence, genres, drafts, *, as_of=None):
         row["research"] = proposals.get(tag)
         row["draft"] = drafts.get(tag)
         row["existing"] = aliases[tag]
+        row["family"] = family_for(tag)
+        row["family_targets"] = family_targets(tag, genres)
         row["state"] = (
             "draft"
             if row["draft"]
             else "existing"
             if row["existing"]
+            else "family"
+            if row["family_targets"]
             else "researched"
             if row["research"]
             else "unmapped"
@@ -102,6 +108,8 @@ def default_rule(tag, row, genres):
     targets = (
         row["existing"]
         if row and row["existing"]
+        else row["family_targets"]
+        if row and row["family_targets"]
         else proposal.get("genre_targets", [])
         if proposal
         else []
@@ -110,7 +118,9 @@ def default_rule(tag, row, genres):
     approved = proposal.get("language_rules", []) if proposal else []
     return {
         "tag": tag,
-        "mode": "automatic" if approved else "suggest",
+        "mode": "automatic"
+        if approved or (row and row["family_targets"])
+        else "suggest",
         "genre_ids": targets,
         "languages": sorted({item["language"] for item in approved}),
         "note": proposal["note"] if proposal else "",

@@ -24,7 +24,7 @@
     <tbody>{% for row in rows %}<tr>
       <td><a href="/tag-mappings/details?tag={{ row.tag|urlquote }}&amp;scope={{ selected_scope }}" data-modal-url="/tag-mappings/details?tag={{ row.tag|urlquote }}&amp;scope={{ selected_scope }}">{{ row.tag }}</a></td>
       <td>{{ row.recording|length }}</td><td>{{ row.release|length }}</td><td>{{ row.artist|length }}</td>
-      <td>{% if row.state == 'draft' %}<span class="badge muted">Rascunho</span>{% elif row.existing %}{% for key in row.existing %}{{ genre_map[key].name }}{{ ', ' if not loop.last }}{% endfor %}{% elif row.research %}<span class="badge muted">Proposta pesquisada</span>{% else %}<span class="muted">Sem correspondência</span>{% endif %}</td>
+      <td>{% if row.state == 'draft' %}<span class="badge muted">Rascunho</span>{% elif row.existing %}{% for key in row.existing %}{{ genre_map[key].name }}{{ ', ' if not loop.last }}{% endfor %}{% elif row.family_targets %}<span class="badge success">Família {{ row.family.name }}</span><small>{% for key in row.family_targets %}{{ genre_map[key].name }}{{ ', ' if not loop.last }}{% endfor %}</small>{% elif row.research %}<span class="badge muted">Proposta pesquisada</span>{% else %}<span class="muted">Sem correspondência</span>{% endif %}</td>
       <td><a href="/tag-mappings/details?tag={{ row.tag|urlquote }}&amp;scope={{ selected_scope }}" data-modal-url="/tag-mappings/details?tag={{ row.tag|urlquote }}&amp;scope={{ selected_scope }}">Preparar</a></td>
     </tr>{% else %}<tr><td colspan="6" class="empty">Nenhuma tag disponível nesta seleção. As tags aparecem após consultar músicas reais da biblioteca.</td></tr>{% endfor %}</tbody>
   </table>
