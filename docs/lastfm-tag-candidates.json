@@ -1,0 +1,481 @@
+{
+  "format_version": 1,
+  "status": "research_only",
+  "researched_at": "2026-12-17",
+  "provider": "lastfm",
+  "required_scope": "recording",
+  "requires_verified_match": true,
+  "language_policy": "unchanged",
+  "sources": {
+    "sertanejo_cambridge": "https://www.cambridge.org/core/journals/popular-music/article/abs/musica-sertaneja-and-migrant-identity-the-stylistic-development-of-a-brazilian-genre/B952381A6A3854FB4A3D1FB4BC59FF4B",
+    "sertaneja_dictionary": "https://dicionario.priberam.org/sertaneja",
+    "sertanejo_history": "https://dicionariompb.com.br/termo/musica-sertaneja/",
+    "forro_bahia": "https://www.ba.gov.br/cultura/sites/site-secult/files/migracao_2024/arquivos/File/Edital_CCPI_2Selecao/Edital_Credenciamento_CCPI_2_Selecao.pdf",
+    "funk_museum": "https://acervo.museudalinguaportuguesa.org.br/exposicoes/14563/funk-um-grito-de-ousadia-e-liberdade",
+    "funk_bh": "https://esquinamusical.com.br/entrevistas-especialistas-debatem-o-cenario-do-funk-em-bh/",
+    "house_berklee": "https://online.berklee.edu/takenote/how-to-make-electronic-house-music-at-home/",
+    "progressive_house": "https://en.wikipedia.org/wiki/Progressive_house",
+    "tropical_house": "https://en.wikipedia.org/wiki/Tropical_house",
+    "electronic_berklee": "https://www.berklee.edu/news/electronic-music-genres-guide-most-influential-styles",
+    "metal": "https://en.wikipedia.org/wiki/Heavy_metal_music",
+    "punk": "https://en.wikipedia.org/wiki/Punk_rock",
+    "southern_rock": "https://en.wikipedia.org/wiki/Southern_rock",
+    "rock_gaucho": "https://www12.senado.leg.br/radio/1/capitulo-rock/2020/05/15/rock-gaucho",
+    "alternative_rock": "https://en.wikipedia.org/wiki/Alternative_rock",
+    "gangsta_rap": "https://en.wikipedia.org/wiki/Gangsta_rap",
+    "southern_rap": "https://en.wikipedia.org/wiki/Southern_hip-hop",
+    "cloud_rap": "https://en.wikipedia.org/wiki/Cloud_rap",
+    "alternative_rb": "https://www.allmusic.com/style/alternative-r-b-ma0000013375",
+    "contemporary_rb": "https://www.allmusic.com/subgenre/contemporary-r-b-ma0000002969",
+    "reggae_bahia": "https://cultura.bnb.gov.br/cultura/ecossistema-musical/bahia",
+    "dance_pop": "https://en.wikipedia.org/wiki/Dance-pop",
+    "funk_us": "https://en.wikipedia.org/wiki/Funk",
+    "funk_br": "https://bndigital.bn.gov.br/artigos/o-endereco-dos-bailes-o-funk-como-representacao-cultural-carioca/",
+    "country_rock": "https://en.wikipedia.org/wiki/Country_rock",
+    "pop_rock": "https://en.wikipedia.org/wiki/Pop_rock",
+    "electropop": "https://en.wikipedia.org/wiki/Electropop",
+    "pop_rap": "https://en.wikipedia.org/wiki/Pop_rap",
+    "blues_rock": "https://en.wikipedia.org/wiki/Blues_rock",
+    "electro": "https://en.wikipedia.org/wiki/Electro_(music)",
+    "arrocha": "https://billboard.com.br/arrocha-entenda-mais-sobre-o-genero-que-virou-fenomeno-no-brasil/",
+    "bahia": "https://www.bnb.gov.br/cultura/ecossistema-musical/bahia"
+  },
+  "groups": [
+    {
+      "id": "sertanejo",
+      "tags": [
+        "brazilian country",
+        "sertaneja",
+        "setanejo universitario"
+      ],
+      "genre_targets": [
+        "sertanejo"
+      ],
+      "treatment": "candidate",
+      "note": "Equivalência de estilo ou variante explícita de escrita; não determina Modão.",
+      "sources": [
+        "sertanejo_cambridge",
+        "sertaneja_dictionary",
+        "sertanejo_history"
+      ]
+    },
+    {
+      "id": "forro",
+      "tags": [
+        "forro eletronico",
+        "forro universitario"
+      ],
+      "genre_targets": [
+        "forro"
+      ],
+      "treatment": "candidate",
+      "note": "Vertentes de Forró; manter o gênero principal.",
+      "sources": [
+        "forro_bahia"
+      ]
+    },
+    {
+      "id": "funk_br",
+      "tags": [
+        "funk paulista",
+        "funk bh"
+      ],
+      "genre_targets": [
+        "funk-br"
+      ],
+      "treatment": "candidate",
+      "note": "Cenas do funk brasileiro; não deduzir fusões específicas.",
+      "sources": [
+        "funk_museum",
+        "funk_bh"
+      ]
+    },
+    {
+      "id": "house",
+      "tags": [
+        "house",
+        "deep house",
+        "electro house",
+        "progressive house",
+        "tropical house"
+      ],
+      "genre_targets": [
+        "eletronica-int",
+        "eletronica-br"
+      ],
+      "treatment": "candidate",
+      "note": "Família eletrônica; decidir nacional/internacional pelo idioma já disponível.",
+      "sources": [
+        "house_berklee",
+        "progressive_house",
+        "tropical_house"
+      ]
+    },
+    {
+      "id": "electronic_styles",
+      "tags": [
+        "techno",
+        "drum and bass",
+        "idm",
+        "future bass"
+      ],
+      "genre_targets": [
+        "eletronica-int",
+        "eletronica-br"
+      ],
+      "treatment": "candidate",
+      "note": "Estilos eletrônicos; não converter automaticamente em Dubstep ou Dance.",
+      "sources": [
+        "electronic_berklee"
+      ]
+    },
+    {
+      "id": "metal",
+      "tags": [
+        "metal",
+        "heavy metal",
+        "nu metal",
+        "alternative metal",
+        "black metal",
+        "speed metal"
+      ],
+      "genre_targets": [
+        "rock-int",
+        "rock-br"
+      ],
+      "treatment": "candidate",
+      "note": "Proposta editorial de reunir Metal no Rock amplo do usuário.",
+      "sources": [
+        "metal"
+      ]
+    },
+    {
+      "id": "punk",
+      "tags": [
+        "punk",
+        "punk rock"
+      ],
+      "genre_targets": [
+        "rock-int",
+        "rock-br"
+      ],
+      "treatment": "candidate",
+      "note": "Família do rock.",
+      "sources": [
+        "punk"
+      ]
+    },
+    {
+      "id": "southern_rock",
+      "tags": [
+        "southern rock"
+      ],
+      "genre_targets": [
+        "rock-int",
+        "rock-br"
+      ],
+      "treatment": "candidate",
+      "note": "Rock amplo; não basta para afirmar Country rock.",
+      "sources": [
+        "southern_rock"
+      ]
+    },
+    {
+      "id": "rock_gaucho",
+      "tags": [
+        "rock gaucho"
+      ],
+      "genre_targets": [
+        "rock-br"
+      ],
+      "treatment": "candidate",
+      "note": "Cena brasileira de rock; preservar o pai MPB definido pelo usuário.",
+      "sources": [
+        "rock_gaucho"
+      ]
+    },
+    {
+      "id": "alt_rock",
+      "tags": [
+        "alt rock"
+      ],
+      "genre_targets": [
+        "alternativa"
+      ],
+      "treatment": "candidate",
+      "note": "Abreviação de alternative rock; manter a elegibilidade de inglês.",
+      "sources": [
+        "alternative_rock"
+      ]
+    },
+    {
+      "id": "rap_styles",
+      "tags": [
+        "gangsta rap",
+        "southern rap",
+        "dirty south",
+        "cloud rap"
+      ],
+      "genre_targets": [
+        "hiphop-rap-int",
+        "rap-br"
+      ],
+      "treatment": "candidate",
+      "note": "Família hip-hop/rap; idioma escolhe o destino. Não inferir Trap nacional.",
+      "sources": [
+        "gangsta_rap",
+        "southern_rap",
+        "cloud_rap"
+      ]
+    },
+    {
+      "id": "rb_styles",
+      "tags": [
+        "alternative rnb",
+        "contemporary rnb"
+      ],
+      "genre_targets": [
+        "rb-soul"
+      ],
+      "treatment": "candidate",
+      "note": "Família R&B; o qualificativo alternative não determina Alternativa.",
+      "sources": [
+        "alternative_rb",
+        "contemporary_rb"
+      ]
+    },
+    {
+      "id": "reggae_br",
+      "tags": [
+        "reggae brasileiro"
+      ],
+      "genre_targets": [
+        "reggae"
+      ],
+      "treatment": "candidate",
+      "note": "A tag identifica estilo; não comprova idioma.",
+      "sources": [
+        "reggae_bahia"
+      ]
+    },
+    {
+      "id": "dance_pop",
+      "tags": [
+        "dance-pop"
+      ],
+      "genre_targets": [
+        "pop-int",
+        "pop-br"
+      ],
+      "treatment": "candidate",
+      "note": "Variante da família dance pop; não converter dança em Dance eletrônico.",
+      "sources": [
+        "dance_pop"
+      ]
+    },
+    {
+      "id": "funk_ambiguous",
+      "tags": [
+        "funk"
+      ],
+      "genre_targets": [],
+      "treatment": "review",
+      "note": "Não equiparar funk americano e Funk nacional.",
+      "sources": [
+        "funk_us",
+        "funk_br"
+      ]
+    },
+    {
+      "id": "country_ambiguous",
+      "tags": [
+        "country",
+        "contemporary country",
+        "alt-country",
+        "americana"
+      ],
+      "genre_targets": [],
+      "treatment": "review",
+      "note": "Country genérico não comprova a fusão Country rock.",
+      "sources": [
+        "country_rock"
+      ]
+    },
+    {
+      "id": "pop_rock_ambiguous",
+      "tags": [
+        "pop rock",
+        "soft rock",
+        "pop punk"
+      ],
+      "genre_targets": [
+        "rock-int",
+        "rock-br",
+        "pop-int",
+        "pop-br"
+      ],
+      "treatment": "review",
+      "note": "Exige definição da preferência editorial entre Pop e Rock.",
+      "sources": [
+        "pop_rock"
+      ]
+    },
+    {
+      "id": "electropop",
+      "tags": [
+        "electropop"
+      ],
+      "genre_targets": [
+        "pop-int",
+        "pop-br",
+        "eletronica-int",
+        "eletronica-br"
+      ],
+      "treatment": "review",
+      "note": "Fusão Pop/Eletrônica sem desempate aprovado.",
+      "sources": [
+        "electropop"
+      ]
+    },
+    {
+      "id": "pop_rap",
+      "tags": [
+        "pop rap"
+      ],
+      "genre_targets": [
+        "pop-int",
+        "pop-br",
+        "hiphop-rap-int",
+        "rap-br"
+      ],
+      "treatment": "review",
+      "note": "Fusão Pop/Rap sem desempate aprovado.",
+      "sources": [
+        "pop_rap"
+      ]
+    },
+    {
+      "id": "blues_rock",
+      "tags": [
+        "blues rock"
+      ],
+      "genre_targets": [
+        "rock-int",
+        "rock-br",
+        "blues-jazz"
+      ],
+      "treatment": "review",
+      "note": "Fusão Blues/Rock; escolher a família exige definição editorial.",
+      "sources": [
+        "blues_rock"
+      ]
+    },
+    {
+      "id": "electro",
+      "tags": [
+        "electro"
+      ],
+      "genre_targets": [
+        "eletronica-int",
+        "eletronica-br"
+      ],
+      "treatment": "review",
+      "note": "Não equivale ao perfil pessoal Eletrofunk brasileiro.",
+      "sources": [
+        "electro"
+      ]
+    },
+    {
+      "id": "regional_unresolved",
+      "tags": [
+        "arrocha",
+        "brega",
+        "sofrencia",
+        "vaquejada"
+      ],
+      "genre_targets": [],
+      "treatment": "review",
+      "note": "Não forçar encaixe em Sertanejo, Forró ou Piseiro.",
+      "sources": [
+        "arrocha",
+        "bahia"
+      ]
+    },
+    {
+      "id": "descriptors",
+      "tags": [
+        "singer-songwriter",
+        "acoustic",
+        "ballad",
+        "chill",
+        "chillout"
+      ],
+      "genre_targets": [],
+      "treatment": "review",
+      "note": "Descrições insuficientes para escolher um gênero pessoal isoladamente.",
+      "sources": []
+    },
+    {
+      "id": "soundtrack_clues",
+      "tags": [
+        "soundtrack",
+        "ost"
+      ],
+      "genre_targets": [
+        "soundtrack"
+      ],
+      "treatment": "review",
+      "note": "A regra pessoal exige confirmar o álbum como trilha.",
+      "sources": []
+    },
+    {
+      "id": "instrumental_clue",
+      "tags": [
+        "instrumental"
+      ],
+      "genre_targets": [
+        "instrumental"
+      ],
+      "treatment": "review",
+      "note": "A tag isolada não comprova ausência de letra; discussão de letras pausada.",
+      "sources": []
+    },
+    {
+      "id": "origin_context",
+      "tags": [
+        "brazilian",
+        "brazil",
+        "brasil",
+        "british",
+        "american",
+        "portuguese",
+        "musica brasileira",
+        "brazilian music",
+        "latin",
+        "latin pop"
+      ],
+      "genre_targets": [],
+      "treatment": "context",
+      "note": "Não define gênero; novas inferências de idioma permanecem pausadas.",
+      "sources": []
+    },
+    {
+      "id": "non_genre",
+      "tags": [
+        "male vocalists",
+        "female vocalists",
+        "live",
+        "cover",
+        "love",
+        "party",
+        "80s",
+        "70s",
+        "90s"
+      ],
+      "genre_targets": [],
+      "treatment": "ignore",
+      "note": "Não usar como evidência suficiente de gênero.",
+      "sources": []
+    }
+  ]
+}
