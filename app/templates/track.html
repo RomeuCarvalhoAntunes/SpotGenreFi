@@ -13,6 +13,11 @@
         <section class="panel">
             <h2>Sua decisão</h2>
             <p class="notice-text">{{ track.reason }}</p>
+            {% if catalog_decision and track.status == 'automatic' %}
+            <p class="form-help">Classificação fixada. Novas consultas não substituem esta decisão. Para usar novos critérios, solicite uma recatalogação no catálogo.</p>
+            {% if catalog_decision.taxonomy_revision != taxonomy_revision %}<p class="error-text">Os critérios mudaram. Recatalogue esta faixa antes de incluí-la em novas sincronizações.</p>{% endif %}
+            <details><summary>Registro da decisão</summary><p class="form-help">Motor {{ catalog_decision.engine_version }} · critérios {{ catalog_decision.taxonomy_revision }} · assinatura {{ catalog_decision.input_hash[:12] }} · {{ catalog_decision.created_at[:19] }} UTC</p></details>
+            {% endif %}
             {% if track.suggestions %}
                 <p>Sugestões · {% for key in track.suggestions if key in genre_map %}
                     <strong>{{ genre_map[key].name }}</strong>{{ ', ' if not loop.last }}{% endfor %}

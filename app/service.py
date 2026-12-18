@@ -30,6 +30,7 @@ from app.domain import (
 )
 from app.models import (
     Evidence,
+    CatalogDecision,
     SourceAttempt,
     Genre,
     Job,
@@ -81,6 +82,7 @@ class Service:
                 CalibrationSample,
                 SourceAttempt,
                 Evidence,
+                CatalogDecision,
                 Origin,
                 Preview,
                 Proposal,
@@ -592,14 +594,14 @@ class Service:
     ):
         Analyzer(self, job_id, force, selection, providers).run()
 
-    def classify_one(self, uri):
+    def classify_one(self, uri, *, seal=False):
         with self.db.session() as session:
             track = session.get(Track, uri)
             evidence = list(
                 session.scalars(select(Evidence).where(Evidence.track_uri == uri))
             )
             genres = {item.id: item for item in session.scalars(select(Genre))}
-            if classify_track(session, track, evidence, genres):
+            if classify_track(session, track, evidence, genres, seal=seal):
                 bump(session)
 
     def record_source_result(self, uri, provider, outcome, payload, url, **details):
@@ -616,11 +618,20 @@ class Service:
             if classify_track(session, track, evidence, genres):
                 bump(session)
 
-    def classify_cached(self, selection=None):
+    def classify_cached(self, selection=None, *, seal=False, refresh=False):
         with self.reviewing(), self.db.session() as session:
-            summary = classify_saved(session, selected_tracks(select(Track), selection))
+            summary = classify_saved(
+                session,
+                selected_tracks(select(Track), selection),
+                seal=seal,
+                refresh=refresh,
+            )
             if summary["changed"]:
                 bump(session)
+            if seal:
+                set_setting(
+                    session, "cataloguing_last_run", {**summary, "at": utcnow()}
+                )
             return summary
 
     def provider_health(self):
@@ -739,6 +750,9 @@ class Service:
                 language,
             )
             track.status, track.manual_date = "confirmed", date_value
+            saved_decision = session.get(CatalogDecision, uri)
+            if saved_decision is not None:
+                session.delete(saved_decision)
             track.reviewed_at = utcnow()
             track.classified_at = utcnow()
             track.reason = "Decisão confirmada por você."
@@ -832,7 +846,12 @@ class Service:
                 if track.uri in selected:
                     track.manual_language = language
             session.flush()
-            classify_saved(session, select(Track).where(Track.uri.in_(selected)))
+            classify_saved(
+                session,
+                select(Track).where(Track.uri.in_(selected)),
+                seal=True,
+                refresh=True,
+            )
             bump(session)
 
     def marker(self, session, playlist):

@@ -8,7 +8,7 @@ from sqlalchemy import Text, or_, select
 
 from app.db import revision
 from app.domain import LANGUAGES, catalogued, publicable
-from app.models import Genre, Origin, Track
+from app.models import CatalogDecision, Genre, Origin, Track
 from app.cataloguing import review_category_sql
 from app.review_reasons import REVIEW_REASONS
 
@@ -86,6 +86,9 @@ def spreadsheet_text(value):
 
 def catalog_csv(session, **filters):
     genres = {item.id: item for item in session.scalars(select(Genre))}
+    decisions = {
+        item.track_uri: item for item in session.scalars(select(CatalogDecision))
+    }
     taxonomy_revision = revision(session)["taxonomy"]
     output = StringIO(newline="")
     writer = csv.writer(output, delimiter=";", quoting=csv.QUOTE_ALL)
@@ -106,9 +109,13 @@ def catalog_csv(session, **filters):
             "Origem da data",
             "Elegível para sincronização",
             "Revisada em",
+            "Decisão fixada",
+            "Versão do classificador",
+            "Assinatura da decisão",
         ]
     )
     for track in session.scalars(catalog_query(session, **filters)):
+        decision = decisions.get(track.uri)
         genre = genres.get(track.genre_id)
         parent = genres.get(genre.dominant) if genre and genre.dominant else genre
         date_source = (
@@ -141,6 +148,13 @@ def catalog_csv(session, **filters):
                     date_source,
                     "Sim" if publicable(track, genres, taxonomy_revision) else "Não",
                     track.reviewed_at,
+                    "Manual"
+                    if track.status == "confirmed"
+                    else "Sim"
+                    if decision
+                    else "Não",
+                    decision.engine_version if decision else "",
+                    decision.input_hash if decision else "",
                 ],
             )
         )

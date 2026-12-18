@@ -69,6 +69,8 @@ O esquema atual é 2. A migração de 1 para 2 cria histórico de consultas, amo
 
 `playlist_builder.py` monta seleções localmente e fornece o mesmo resultado a `domain.playlist_tracks`, usado pela sincronização. A definição mantém a árvore de inclusão no JSON `Playlist.rules` e acrescenta opções `exclude`, `sort`, `limit` e `deduplicate`, sem migração de banco. Definições antigas preservam sua ordenação. `routes_playlists.py` gerencia rascunhos e simulações; `playlist-editor.mjs` edita os grupos e as opções. Prévias locais usam `Preview(kind="assembly")`, não alteram a revisão do catálogo e não podem ser executadas como sincronização. Salvar regras durante a coleta usa a transação protegida por `Service.reviewing`; sincronização e manutenção continuam exclusivas.
 
+`classification_inputs.py` normaliza as entradas efetivas e define `ENGINE_VERSION`. `CatalogDecision` fixa apenas decisões automáticas aceitas e armazena resultado e hash, sem copiar letras ou respostas externas. `classify_saved(seal=True)` cataloga uma seleção; `refresh=True` autoriza substituição explícita das decisões automáticas. A coleta só fixa novas decisões ao concluir as fontes daquela faixa sem falhas. A migração de esquema 2 para 3 cria a tabela com backup prévio; restauração aceita versões 1, 2 e 3. Desconexão apaga as decisões com o restante dos dados da conta.
+
 
 ## Avaliação de critérios
 

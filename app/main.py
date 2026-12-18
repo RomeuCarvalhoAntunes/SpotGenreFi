@@ -43,6 +43,7 @@ from app.track_data import album_images, metadata
 from app.enrichment import Enricher
 from app.models import (
     Evidence,
+    CatalogDecision,
     SourceAttempt,
     Genre,
     Job,
@@ -611,11 +612,17 @@ def create_app(settings=None):
             total = session.scalar(select(func.count()).select_from(query.subquery()))
             items = list(session.scalars(query.offset((page - 1) * 100).limit(100)))
             covers = album_images(session, [item.uri for item in items])
+            fixed_count = session.scalar(
+                select(func.count()).select_from(CatalogDecision)
+            )
+            cataloguing_last_run = get_setting(session, "cataloguing_last_run", {})
         return render(
             request,
             "tracks.html",
             tracks=items,
             covers=covers,
+            fixed_count=fixed_count,
+            cataloguing_last_run=cataloguing_last_run,
             total=total,
             page=page,
             q=q,
@@ -655,6 +662,7 @@ def create_app(settings=None):
             origins = list(
                 session.scalars(select(Origin).where(Origin.track_uri == uri))
             )
+            catalog_decision = session.get(CatalogDecision, uri)
         return render(
             request,
             "track.html",
@@ -662,6 +670,7 @@ def create_app(settings=None):
             evidence=evidence,
             origins=origins,
             attempts=attempts,
+            catalog_decision=catalog_decision,
         )
 
     @app.post("/track/{uri:path}")
@@ -711,12 +720,14 @@ def create_app(settings=None):
                 selection = (
                     {"uris": filtered_uris(form)} if form.get("filters") else None
                 )
-                return service.classify_cached(selection)
+                return service.classify_cached(
+                    selection, seal=True, refresh=form.get("refresh") == "1"
+                )
 
         summary = await run_in_threadpool(apply_cached)
         return redirect(
             "/tracks",
-            f"{summary['evaluated']} faixas avaliadas com os dados salvos; {summary['changed']} atualizadas. Nenhuma nova consulta às fontes.",
+            f"{summary['evaluated']} faixas avaliadas; {summary['fixed']} classificações fixadas ou preservadas nesta seleção; {summary['changed']} atualizadas. Sem novas consultas.",
         )
 
     @app.get("/genres")

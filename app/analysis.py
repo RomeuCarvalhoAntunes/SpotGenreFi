@@ -291,18 +291,24 @@ class Analyzer:
                 ):
                     plan.musicbrainz_done(track.uri, evidence.payload)
         remaining = {track.uri: set(self.providers) for track in tracks}
+        unsettled = set()
         processed = failures = 0
 
         def finish(uri, provider, state):
             nonlocal processed, failures
             if state == "canceled":
                 canceled.add(uri)
+            if state in {"error", "paused", "canceled"}:
+                unsettled.add(uri)
             failures += state == "error"
             service.source_result(provider, state)
             remaining[uri].remove(provider)
             if not remaining[uri]:
                 if uri not in canceled:
                     processed += 1
+                if not self.diagnostic and uri not in unsettled:
+                    # Fixa apenas depois das fontes terminarem, independentemente da ordem.
+                    service.classify_one(uri, seal=True)
                 del remaining[uri]
 
         def cached(track, provider):

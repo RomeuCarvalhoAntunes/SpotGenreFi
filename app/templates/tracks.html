@@ -14,7 +14,7 @@
       <form method="post" action="/catalog/classify-cached">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="filters" value="{{ catalog_filters|tojson|forceescape }}">
-        <button class="secondary" data-review {% if not review_available %}disabled{% endif %}>Classificar dados salvos deste filtro</button>
+        <button class="secondary" data-review {% if not review_available %}disabled{% endif %}>Catalogar esta seleção</button>
       </form>
       <form method="post" action="/jobs/classify">
         <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -22,7 +22,17 @@
       </form>
     </div>
   </div>
-  <p class="form-help">A catalogação usa as evidências já disponíveis e continua sendo atualizada durante a coleta. Você pode revisar agora; decisões confirmadas ficam preservadas. Atualize a lista para ver novos resultados.</p>
+  <p class="form-help">{{ fixed_count }} decisões automáticas fixadas no catálogo completo. Catalogar usa os dados salvos e preserva as faixas já fixadas; novas consultas não trocam sua classificação. Confirmações manuais sempre têm prioridade.</p>
+  {% if cataloguing_last_run %}<p class="form-help">Última catalogação solicitada: {{ cataloguing_last_run.evaluated }} faixas avaliadas, {{ cataloguing_last_run.fixed }} classificações fixadas ou preservadas e {{ cataloguing_last_run.changed }} atualizadas.</p>{% endif %}
+  <details class="section">
+    <summary>Atualizar classificações já catalogadas</summary>
+    <p>Use somente quando quiser substituir as decisões automáticas desta seleção pelas evidências e regras atuais. Confirmações manuais são preservadas. Não faz novas consultas nem altera o Spotify.</p>
+    <form method="post" action="/catalog/classify-cached">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="filters" value="{{ catalog_filters|tojson|forceescape }}">
+      <button class="secondary" name="refresh" value="1" data-review {% if not review_available %}disabled{% endif %}>Recatalogar seleção com dados atuais</button>
+    </form>
+  </details>
   <form class="filters panel" method="get">
     <label class="search-field">
       Buscar música, artista ou álbum<input type="search"

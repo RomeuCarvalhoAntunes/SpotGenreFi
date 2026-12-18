@@ -59,7 +59,7 @@ class Database:
                     genre.parents = profile.parents
                     genre.dominant = profile.dominant
             if not session.get(Setting, "schema_version"):
-                session.add(Setting(key="schema_version", value={"number": 2}))
+                session.add(Setting(key="schema_version", value={"number": 3}))
             if not session.get(Setting, "revision"):
                 session.add(Setting(key="revision", value={"number": 1, "taxonomy": 1}))
             for job in session.scalars(select(Job).where(Job.state == "running")):
@@ -83,9 +83,9 @@ class Database:
                         "Catálogo sem versão compatível. Preserve o arquivo e confira sua origem."
                     ) from None
                 previous = json.loads(row[0]).get("number") if row else None
-                if previous not in (1, 2):
+                if previous not in (1, 2, 3):
                     raise ValueError("Versão de catálogo incompatível.")
-        if previous == 1 and backup:
+        if previous in (1, 2) and backup:
             self.backup()
         with self.engine.begin() as connection:
             connection.exec_driver_sql("BEGIN IMMEDIATE")
@@ -108,10 +108,11 @@ class Database:
                             request_count=0,
                         )
                     )
+            if previous in (1, 2):
                 connection.execute(
                     update(Setting)
                     .where(Setting.key == "schema_version")
-                    .values(value={"number": 2})
+                    .values(value={"number": 3})
                 )
 
     @staticmethod
@@ -183,7 +184,7 @@ class Database:
                 version = source.execute(
                     "SELECT value FROM settings WHERE key='schema_version'"
                 ).fetchone()
-                if not version or json.loads(version[0]).get("number") not in (1, 2):
+                if not version or json.loads(version[0]).get("number") not in (1, 2, 3):
                     raise ValueError("Versão de backup incompatível.")
                 # A cópia de segurança anterior à restauração pode expirar o arquivo
                 # escolhido. Preserve seu conteúdo antes de aplicar a retenção.

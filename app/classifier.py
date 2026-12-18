@@ -1,6 +1,7 @@
 """Decisões explicáveis e específicas da faixa, com revisão de ambiguidades."""
 
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 import re
 
 from app.domain import eligible
@@ -19,7 +20,8 @@ class Decision:
     reason: str = ""
 
 
-def classify(track, evidence, genres):
+def classify(track, evidence, genres, *, as_of=None):
+    as_of = as_of or datetime.now(timezone.utc)
     active = {key: item for key, item in genres.items() if not item.archived}
     textual_reference = None
     for reference in REFERENCES:
@@ -43,7 +45,7 @@ def classify(track, evidence, genres):
     payloads = [
         item.payload
         for item in evidence
-        if fresh(item, track=track) and item.payload.get("matched")
+        if fresh(item, now=as_of, track=track) and item.payload.get("matched")
     ]
     language_values = {
         item["language"]

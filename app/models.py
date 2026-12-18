@@ -90,6 +90,22 @@ class Origin(Base):
     source_name: Mapped[str] = mapped_column()
 
 
+class CatalogDecision(Base):
+    """Decisão automática fixada; evidências novas não a substituem implicitamente."""
+
+    __tablename__ = "catalog_decisions"
+    track_uri: Mapped[str] = mapped_column(
+        ForeignKey("tracks.uri", ondelete="CASCADE"), primary_key=True
+    )
+    identity: Mapped[str] = mapped_column(String(64))
+    input_hash: Mapped[str] = mapped_column(String(64))
+    engine_version: Mapped[str] = mapped_column(String(40))
+    taxonomy_revision: Mapped[int] = mapped_column(Integer)
+    manual_language: Mapped[str] = mapped_column(default="")
+    result: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[str] = mapped_column(default=utcnow)
+
+
 class Evidence(Base):
     __tablename__ = "evidence"
     __table_args__ = (UniqueConstraint("track_uri", "provider"),)
