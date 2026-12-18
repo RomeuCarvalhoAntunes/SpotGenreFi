@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 
 from app.analysis_queue import AnalysisQueue
-from app.providers import LISTENBRAINZ_BATCH_SIZE
+from app.providers import LISTENBRAINZ_BATCH_SIZE, LISTENBRAINZ_BATCH_WAIT
 
 
 def test_slow_musicbrainz_does_not_hold_other_provider_queue():
@@ -32,7 +32,9 @@ def test_listenbrainz_partial_batch_does_not_wait_for_slow_musicbrainz():
     )
     pending = {"mb:slow": ([tracks[1].uri], "musicbrainz")}
     assert plan.listenbrainz_batch(pending, now=100) == []
-    assert plan.listenbrainz_batch(pending, now=103) == [tracks[0]]
+    assert plan.listenbrainz_batch(pending, now=100 + LISTENBRAINZ_BATCH_WAIT) == [
+        tracks[0]
+    ]
     assert plan.recording_ids[tracks[0].uri] == "verified-recording"
     assert tracks[1].uri in plan.deferred
 
@@ -43,7 +45,7 @@ def test_batch_limit_and_cancel_preserve_only_inflight_work():
     ]
     plan = AnalysisQueue(tracks, {"musicbrainz": 1, "listenbrainz": 1})
     for track in tracks:
-        plan.musicbrainz_done(track.uri)
+        plan.musicbrainz_done(track.uri, {"matched": True, "recording_id": track.uri})
     batch = plan.listenbrainz_batch({}, now=0)
     assert len(batch) == LISTENBRAINZ_BATCH_SIZE and len(plan.deferred) == 3
     pending = {"batch": ([t.uri for t in batch], "listenbrainz")}
@@ -54,6 +56,18 @@ def test_batch_limit_and_cancel_preserve_only_inflight_work():
     assert plan.has_work(pending)
     pending.clear()
     assert not plan.has_work(pending)
+
+
+def test_missing_identities_are_skipped_without_posting_empty_batches():
+    tracks = [SimpleNamespace(uri=f"domain:{n}") for n in range(3)]
+    plan = AnalysisQueue(tracks, {"musicbrainz": 1, "listenbrainz": 1})
+    plan.musicbrainz_done(tracks[0].uri, {"matched": False})
+    plan.musicbrainz_done(tracks[1].uri, {"matched": True, "recording_id": "verified"})
+    assert plan.blocked_listenbrainz() == [tracks[0]]
+    assert plan.blocked_listenbrainz() == []
+    assert plan.listenbrainz_batch({}, now=0) == []
+    assert plan.listenbrainz_batch({}, now=LISTENBRAINZ_BATCH_WAIT) == [tracks[1]]
+    assert list(plan.deferred) == [tracks[2].uri]
 
 
 def test_context_queries_group_album_and_artist_without_changing_other_queues():

@@ -9,6 +9,7 @@ PROVIDER_NAMES = {
 }
 PROVIDERS = tuple(PROVIDER_NAMES)
 LISTENBRAINZ_BATCH_SIZE = 1000
+LISTENBRAINZ_BATCH_WAIT = 10
 PROVIDER_HOSTS = {
     "musicbrainz": "musicbrainz.org",
     "listenbrainz": "api.listenbrainz.org",

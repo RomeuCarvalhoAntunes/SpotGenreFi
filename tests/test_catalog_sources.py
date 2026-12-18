@@ -263,7 +263,7 @@ def test_resume_honors_new_provider_selection_instead_of_previous_sources(tmp_pa
     service.db.engine.dispose()
 
 
-def test_discogs_context_expires_from_original_fetch_and_album_changes(tmp_path):
+def test_discogs_context_has_no_time_expiry_but_album_changes_invalidate_it(tmp_path):
     track = SimpleNamespace(
         uri="local:domain",
         title="Domain",
@@ -286,7 +286,7 @@ def test_discogs_context_expires_from_original_fetch_and_album_changes(tmp_path)
         },
     )
     assert fresh(evidence, now=now, track=track)
-    assert not fresh(evidence, now=now + timedelta(hours=2), track=track)
+    assert fresh(evidence, now=now + timedelta(days=365), track=track)
     track.album = "Another album"
     assert not fresh(evidence, now=now, track=track)
     app = create_app(Settings(tmp_path))
@@ -309,8 +309,8 @@ def test_discogs_context_expires_from_original_fetch_and_album_changes(tmp_path)
     with TestClient(app) as client:
         page = client.get("/track/local%3Adomain")
         assert page.status_code == 200
-        assert "domain-expired-style" not in page.text
-        assert "aguardam atualização" in page.text
+        assert "domain-expired-style" in page.text
+        assert "aguardam atualização" not in page.text
         assert "Data provided by Discogs" in page.text
     app.state.db.engine.dispose()
 

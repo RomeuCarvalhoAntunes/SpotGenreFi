@@ -5,10 +5,9 @@ import time
 
 from sqlalchemy import select
 
-from app.db import bump, revision
-from app.domain import ACCEPTED
+from app.db import bump
 from app.jobs import OperationStopped, SourceStopped, check_stop
-from app.evidence import SourceError, FAILURES, fresh, latest_attempts
+from app.evidence import SourceError, fresh
 from app.models import Evidence, Origin, Track, utcnow
 from app.spotify import RateLimited
 from app.track_data import recording_key
@@ -215,15 +214,6 @@ class Analyzer:
     def run(self):
         service = self.service
         with self.db.session() as session:
-            version = revision(session)["taxonomy"]
-            retry = {
-                (item.track_uri, item.provider)
-                for item in latest_attempts(session)
-                if item.outcome in FAILURES
-            }
-            failed = {uri for uri, provider in retry} | set(
-                session.scalars(select(Evidence.track_uri).where(Evidence.error != ""))
-            )
             tracks = list(
                 session.scalars(
                     selected_tracks(
@@ -235,22 +225,21 @@ class Analyzer:
             saved = {}
             for item in session.scalars(select(Evidence)):
                 saved.setdefault(item.track_uri, {})[item.provider] = item
+            selected_count = len(tracks)
             tracks = [
                 track
                 for track in tracks
                 if self.force
                 or self.diagnostic
-                or track.uri in failed
-                or track.status not in ACCEPTED
-                or any(
-                    not self.usable_cache(saved.get(track.uri, {}).get(provider), track)
-                    for provider in self.providers
-                )
-                or (
-                    track.status == "automatic"
-                    and track.classification_revision != version
-                )
+                or self.pending_sources(track, saved.get(track.uri, {}), self.providers)
             ]
+        with service.progress_lock:
+            service.execution["workload"] = {
+                "selected": selected_count,
+                "pending": len(tracks),
+                "reused": selected_count - len(tracks),
+            }
+            service._publish_execution()
         if not self.diagnostic:
             service.classify_cached(self.selection)
         service.progress(
@@ -286,9 +275,7 @@ class Analyzer:
             # Identidades válidas já salvas não esperam uma busca MB lenta anterior.
             for track in tracks:
                 evidence = saved.get(track.uri, {}).get("musicbrainz")
-                if self.usable_cache(evidence, track) and evidence.payload.get(
-                    "matched"
-                ):
+                if self.usable_cache(evidence, track):
                     plan.musicbrainz_done(track.uri, evidence.payload)
         remaining = {track.uri: set(self.providers) for track in tracks}
         unsettled = set()
@@ -356,6 +343,25 @@ class Analyzer:
                             continue
                         future = pools[provider].submit(self.query, provider, [track])
                         pending[future] = ([track.uri], provider)
+                for track in plan.blocked_listenbrainz():
+                    previous = saved.get(track.uri, {}).get("listenbrainz")
+                    if not (previous and previous.payload.get("dependency_missing")):
+                        service.record_source_result(
+                            track.uri,
+                            "listenbrainz",
+                            "no_match",
+                            {
+                                "matched": False,
+                                "dependency_missing": True,
+                                "_identity": recording_key(track),
+                                "_schema": 2,
+                                "reason": "Sem identidade de gravação verificada no MusicBrainz.",
+                            },
+                            "https://listenbrainz.org",
+                            job_id=self.job_id,
+                            metadata={"requests": 0},
+                        )
+                    finish(track.uri, "listenbrainz", "skipped")
                 batch = plan.listenbrainz_batch(pending)
                 if batch:
                     future = pools["listenbrainz"].submit(
@@ -420,6 +426,22 @@ class Analyzer:
                 with self.db.session() as session:
                     bump(session)
         check_stop(service.cancel_event)
+
+    @staticmethod
+    def pending_sources(track, saved, providers):
+        pending = []
+        for provider in providers:
+            if Analyzer.usable_cache(saved.get(provider), track):
+                continue
+            mb = saved.get("musicbrainz")
+            if (
+                provider == "listenbrainz"
+                and Analyzer.usable_cache(mb, track)
+                and not mb.payload.get("matched")
+            ):
+                continue
+            pending.append(provider)
+        return pending
 
     @staticmethod
     def usable_cache(evidence, track):

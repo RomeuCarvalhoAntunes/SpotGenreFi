@@ -157,7 +157,7 @@ SOURCE_STATES = {
     "no_match": "Sem correspondência segura",
     "error": "Última consulta falhou",
     "unqueried": "Ainda não consultada",
-    "expired": "Dados vencidos ou inválidos",
+    "expired": "Dados incompatíveis com a faixa",
     "dependency": "Identidade dependente ausente",
     "stopped": "Consulta interrompida",
 }

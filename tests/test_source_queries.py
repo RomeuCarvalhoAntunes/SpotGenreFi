@@ -8,7 +8,66 @@ from app.main import create_app
 from app.models import Evidence, SourceAttempt, Track, Job
 from app.track_data import recording_key
 from app.evidence import fresh
+from app.analysis import Analyzer
 from app.enrichment import choose_recording, choose_lyrics, decode_reply
+
+
+def test_completed_results_never_expire_and_resume_has_no_remote_work(tmp_path):
+    from app.providers import PROVIDERS
+
+    app = create_app(Settings(tmp_path))
+    service = app.state.service
+    old = (datetime.now(timezone.utc) - timedelta(days=3650)).isoformat()
+    with service.db.session() as session:
+        track = Track(uri="local:complete", title="Completed input", album="Album")
+        session.add(track)
+        session.flush()
+        for provider in PROVIDERS:
+            session.add(
+                Evidence(
+                    track_uri=track.uri,
+                    provider=provider,
+                    fetched_at=old,
+                    payload={
+                        "matched": False,
+                        "_schema": 2,
+                        "_identity": recording_key(track),
+                        "_album": track.album,
+                        "source_fetched_at": old,
+                        **(
+                            {"dependency_missing": True}
+                            if provider == "listenbrainz"
+                            else {}
+                        ),
+                    },
+                )
+            )
+    with service.db.session() as session:
+        track = session.get(Track, "local:complete")
+        saved = {e.provider: e for e in session.scalars(select(Evidence))}
+        assert not Analyzer.pending_sources(track, saved, PROVIDERS)
+        for provider in PROVIDERS:
+            if provider != "listenbrainz":
+                assert fresh(saved[provider], track=track)
+                saved[provider].payload = {**saved[provider].payload, "matched": True}
+                assert fresh(saved[provider], track=track)
+        track.title += " - Live"
+        assert set(Analyzer.pending_sources(track, saved, PROVIDERS)) == set(PROVIDERS)
+        session.rollback()
+    job_id = service.start("classify", providers=list(PROVIDERS))
+    deadline = time.monotonic() + 5
+    while service.work_lock.locked() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    with service.db.session() as session:
+        job = session.get(Job, job_id)
+        assert job.state == "done" and job.total == 0
+        assert session.scalar(select(SourceAttempt)) is None
+        assert get_setting(session, "job:" + job_id)["workload"] == {
+            "selected": 1,
+            "pending": 0,
+            "reused": 1,
+        }
+    service.db.engine.dispose()
 
 
 def test_successful_cache_is_reused_even_after_failure_and_old_date(tmp_path):
@@ -52,7 +111,13 @@ def test_successful_cache_is_reused_even_after_failure_and_old_date(tmp_path):
     with db.session() as session:
         assert session.get(Job, job_id).state == "done"
         counter = get_setting(session, "job:" + job_id)["providers"]["musicbrainz"]
-        assert counter["cached"] == 1 and counter["done"] == 0
+        assert counter["done"] == 0
+        assert get_setting(session, "job:" + job_id)["workload"] == {
+            "selected": 1,
+            "pending": 0,
+            "reused": 1,
+        }
+        assert session.get(Job, job_id).total == 0
         assert len(list(session.scalars(select(SourceAttempt)))) == 1
         track = session.get(Track, "local:domain")
         evidence = session.scalar(select(Evidence))

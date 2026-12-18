@@ -10,6 +10,7 @@
         </div>
         <a class="button secondary" href="/library">Escolher playlists</a>
     </div>
+    <p class="form-help" id="workload-summary">{% if stats.execution.workload %}{{ stats.execution.workload.reused }} músicas com consultas concluídas preservadas; {{ stats.execution.workload.pending }} com consultas pendentes de {{ stats.execution.workload.selected }} selecionadas.{% endif %}</p>
     <section class="panel"
              id="session-panel"
              data-running="{{ '1' if busy else '0' }}">

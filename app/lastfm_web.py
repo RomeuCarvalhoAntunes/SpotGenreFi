@@ -252,7 +252,7 @@ class LastfmWeb:
                 "Esta página já foi recusada nesta sessão e não foi consultada novamente.",
             )
         cached = self.page_cache.get(key)
-        if cached and time.monotonic() - cached[0] < 21600:
+        if cached:
             self.page_cache.move_to_end(key)
             metadata["page_cache_hits"] = metadata.get("page_cache_hits", 0) + 1
             report(

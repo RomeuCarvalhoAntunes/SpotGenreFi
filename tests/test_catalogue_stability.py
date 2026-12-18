@@ -136,7 +136,7 @@ def test_new_sources_and_expiration_cannot_silently_replace_fixed_genre(tmp_path
                 track_uri="domain:stable",
                 provider="discogs",
                 fetched_at="2000-01-01T00:00:00+00:00",
-                payload={"matched": True, "soundtrack": True},
+                payload={"matched": True, "soundtrack": True, "_album": "Previous album"},
             )
         )
     with db.session() as session:

@@ -80,7 +80,7 @@
                 {% if item.error %}
                     <p class="error-text">{{ item.error }}</p>
                 {% elif item.provider == 'discogs' and not evidence_fresh(item, track=track) %}
-                    <p>Os dados do Discogs aguardam atualização. A fonte exige dados exibidos com até seis horas.</p>
+                    <p>Os dados do Discogs não correspondem à faixa ou ao álbum atual e aguardam atualização.</p>
                 {% else %}
                     <dl>
                         {% if item.payload.method == 'public_page' %}

@@ -2,7 +2,7 @@
 
 import time
 
-from app.providers import LISTENBRAINZ_BATCH_SIZE
+from app.providers import LISTENBRAINZ_BATCH_SIZE, LISTENBRAINZ_BATCH_WAIT
 
 
 class AnalysisQueue:
@@ -61,7 +61,11 @@ class AnalysisQueue:
     def listenbrainz_batch(self, pending, now=None):
         if self.pending_count("listenbrainz", pending):
             return []
-        ready = [track for uri, track in self.deferred.items() if uri in self.mb_ready]
+        ready = [
+            track
+            for uri, track in self.deferred.items()
+            if uri in self.mb_ready and self.recording_ids.get(uri)
+        ]
         if not ready:
             self.ready_since = None
             return []
@@ -74,7 +78,7 @@ class AnalysisQueue:
         if (
             len(ready) < LISTENBRAINZ_BATCH_SIZE
             and not mb_finished
-            and now - self.ready_since < 2
+            and now - self.ready_since < LISTENBRAINZ_BATCH_WAIT
         ):
             return []
         batch = ready[:LISTENBRAINZ_BATCH_SIZE]
@@ -82,6 +86,17 @@ class AnalysisQueue:
             del self.deferred[track.uri]
         self.ready_since = None
         return batch
+
+    def blocked_listenbrainz(self):
+        """Dependência encerrada sem identidade: nenhuma requisição é necessária."""
+        blocked = [
+            track
+            for uri, track in self.deferred.items()
+            if uri in self.mb_ready and not self.recording_ids.get(uri)
+        ]
+        for track in blocked:
+            del self.deferred[track.uri]
+        return blocked
 
     def cancel(self):
         self.exhausted.update(self.queues)

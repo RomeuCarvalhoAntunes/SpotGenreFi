@@ -104,6 +104,7 @@ def seed(app):
                         "release_title": "Expired release title",
                         "album_tags": ["Expired genre"],
                         "source_fetched_at": old,
+                        "_album": "Previous album",
                     },
                 ),
                 Evidence(

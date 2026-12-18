@@ -277,6 +277,7 @@ class Enricher:
         }
         self.discogs_cache = OrderedDict()
         self.discogs_search_cache = OrderedDict()
+        self.musicbrainz_cache = OrderedDict()
         self.discogs_lock = threading.RLock()
         self.lastfm_browser = None
         self.gates["www.last.fm"] = RequestGate(5)
@@ -291,6 +292,10 @@ class Enricher:
     def reset_sources(self):
         for event in self.provider_events.values():
             event.clear()
+        self.musicbrainz_cache.clear()
+        with self.discogs_lock:
+            self.discogs_cache.clear()
+            self.discogs_search_cache.clear()
 
     def defer_provider(self, provider, seconds):
         host = (
@@ -327,6 +332,25 @@ class Enricher:
         provider = next(
             name for name, domain in PROVIDER_HOSTS.items() if domain == host
         )
+        cache_key = (url, tuple(sorted((params or {}).items())))
+        if (
+            provider == "musicbrainz"
+            and json_body is None
+            and cache_key in self.musicbrainz_cache
+        ):
+            check_stop(self.cancel_event)
+            if self.provider_events[provider].is_set():
+                from app.jobs import SourceStopped
+
+                raise SourceStopped()
+            self.musicbrainz_cache.move_to_end(cache_key)
+            report = getattr(self.context, "report", None)
+            if report:
+                report(
+                    "cached",
+                    "Resposta MusicBrainz idêntica reutilizada nesta execução; sem nova requisição.",
+                )
+            return self.musicbrainz_cache[cache_key]
         for attempt in range(3):
             report = getattr(self.context, "report", None) or (
                 lambda state, message: None
@@ -396,6 +420,10 @@ class Enricher:
                 )
                 if provider == "musicbrainz":
                     gate.recovered()
+                    if reply is not None:
+                        self.musicbrainz_cache[cache_key] = reply
+                        if len(self.musicbrainz_cache) > 512:
+                            self.musicbrainz_cache.popitem(last=False)
                 return reply
             except SourceError as error:
                 error.retry_after = retry_after_seconds(
@@ -522,7 +550,7 @@ class Enricher:
 
                 raise SourceStopped()
             cached = self.discogs_cache.get(identity)
-            if cached and time.monotonic() - cached[0] < 21600:
+            if cached:
                 self.discogs_cache.move_to_end(identity)
                 report = getattr(self.context, "report", None)
                 if report:
@@ -585,7 +613,7 @@ class Enricher:
 
                 raise SourceStopped()
             cached = self.discogs_search_cache.get(key)
-            if cached and time.monotonic() - cached[0] < 21600:
+            if cached:
                 self.discogs_search_cache.move_to_end(key)
                 report = getattr(self.context, "report", None)
                 if report:

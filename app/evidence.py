@@ -1,7 +1,5 @@
 """Validade das evidências e histórico de consultas, sem dados de autenticação."""
 
-from datetime import datetime, timedelta, timezone
-
 from sqlalchemy import func, select
 
 from app.models import Evidence, SourceAttempt, utcnow
@@ -55,25 +53,9 @@ def fresh(item, now=None, track=None):
         != getattr(track, "album", "")
     ):
         return False
-    if item.payload.get("matched") and item.provider != "discogs":
-        return True
-    try:
-        stamp = datetime.fromisoformat(
-            (
-                item.payload.get("source_fetched_at")
-                if item.provider == "discogs"
-                else None
-            )
-            or item.fetched_at
-        )
-        if stamp.tzinfo is None:
-            stamp = stamp.replace(tzinfo=timezone.utc)
-        lifetime = (
-            timedelta(hours=6) if item.provider == "discogs" else timedelta(days=30)
-        )
-        return stamp >= (now or datetime.now(timezone.utc)) - lifetime
-    except (ValueError, TypeError):
-        return False
+    # A idade não invalida resultados locais. `now` permanece aceito para os
+    # chamadores que calculam snapshots; identidade e falhas continuam relevantes.
+    return True
 
 
 def latest_attempts(session, track_uri=None):

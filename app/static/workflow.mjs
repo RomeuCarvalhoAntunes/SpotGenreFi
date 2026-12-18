@@ -44,6 +44,11 @@ function elapsed() {
 setInterval(elapsed, 1000);
 document.addEventListener('genrefi:progress', (event) => {
   const { job, execution = {}, busy } = event.detail;
+  const workload = document.querySelector('#workload-summary');
+  if (workload && execution.workload) {
+    const { reused, pending, selected } = execution.workload;
+    workload.textContent = `${reused} músicas com consultas concluídas preservadas; ${pending} com consultas pendentes de ${selected} selecionadas.`;
+  }
   const report = document.querySelector('#analysis-report-link');
   if (report && job) {
     report.hidden = busy || job.state !== 'done' || !['import', 'classify'].includes(job.kind);
