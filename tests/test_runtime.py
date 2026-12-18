@@ -20,6 +20,7 @@ def test_real_application_starts_empty_and_exposes_connection(tmp_path):
             "/settings",
             "/tracks",
             "/genres",
+            "/tag-mappings",
             "/playlists",
             "/cleanup",
             "/library",
@@ -69,6 +70,7 @@ def test_persisted_genres_match_approved_hierarchy_and_remain_editable(tmp_path)
 def test_callback_uses_the_existing_spotify_registration():
     assert valid_callback("http://127.0.0.1:5173/api/auth/callback")
     assert not valid_callback("http://127.0.0.1:5173/settings")
+    assert not valid_callback("http://127.0.0.1:5173/tag-mappings")
     assert not valid_callback("http://127.0.0.1:5173/auth/start")
     assert not valid_callback("http://127.0.0.1:5173/callback/{path}")
     assert not valid_callback("https://example.com/callback")

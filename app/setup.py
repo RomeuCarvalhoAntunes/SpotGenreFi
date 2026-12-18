@@ -22,6 +22,7 @@ def valid_callback(uri):
             "/tracks",
             "/track",
             "/genres",
+            "/tag-mappings",
             "/playlists",
             "/cleanup",
             "/static",

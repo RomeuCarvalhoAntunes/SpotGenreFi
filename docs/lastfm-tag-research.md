@@ -72,6 +72,6 @@ Décadas, anos, avaliações, emoções, nomes de artistas, `male vocalists`, `f
 
 ## Próxima aplicação
 
-O arquivo [lastfm-tag-candidates.json](lastfm-tag-candidates.json) guarda as propostas estruturadas e suas fontes, com status `research_only`. Ele não é carregado pelo classificador. Os totais da biblioteca e a simulação local de cobertura ficam fora do repositório, sem publicar faixas ou dados da conta.
+O arquivo [lastfm-tag-candidates.json](lastfm-tag-candidates.json) guarda as propostas estruturadas e suas fontes, com status `research_only`. A página Tags do Last.fm consulta essa pesquisa para preparar rascunhos e simulações; o classificador normal não ativa essas propostas. Os totais da biblioteca e a simulação local de cobertura ficam fora do repositório, sem publicar faixas ou dados da conta.
 
 Uma adoção futura deve ativar somente os grupos escolhidos, restritos às tags diretas do Last.fm, conservar o idioma atual, respeitar prioridades e subgêneros e manter as decisões fixadas até recatalogação explícita. Fontes de álbum ou artista não podem ser promovidas automaticamente por estas correspondências.

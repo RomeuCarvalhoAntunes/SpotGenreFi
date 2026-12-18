@@ -71,6 +71,8 @@ O esquema atual é 2. A migração de 1 para 2 cria histórico de consultas, amo
 
 `classification_inputs.py` normaliza as entradas efetivas e define `ENGINE_VERSION`. `CatalogDecision` fixa apenas decisões automáticas aceitas e armazena resultado e hash, sem copiar letras ou respostas externas. `classify_saved(seal=True)` cataloga uma seleção; `refresh=True` autoriza substituição explícita das decisões automáticas. A coleta só fixa novas decisões ao concluir as fontes daquela faixa sem falhas. A migração de esquema 2 para 3 cria a tabela com backup prévio; restauração aceita versões 1, 2 e 3. Desconexão apaga as decisões com o restante dos dados da conta.
 
+`tag_mapping.py` constrói o inventário de tags reais com escopo explícito, consulta a pesquisa editorial e valida rascunhos. `routes_tag_mapping.py` fornece `/tag-mappings`, detalhes, salvar/descartar e simulação. Rascunhos ficam em `Setting(lastfm_tag_drafts)`, com revisão individual para evitar sobrescrita, sob `Service.reviewing`, sem alterar a revisão da taxonomia. A simulação usa `classify(..., tag_mappings=[...])` somente em memória e `Preview(kind="tag_mapping")` com validade de 30 minutos. O fluxo normal de catalogação não carrega rascunhos nem recebe esse parâmetro. O Docker inclui o JSON da pesquisa. O histórico do modal preserva o formulário para voltar da simulação sem perder campos ainda não salvos.
+
 
 ## Avaliação de critérios
 

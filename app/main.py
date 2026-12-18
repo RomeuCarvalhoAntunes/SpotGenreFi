@@ -31,6 +31,7 @@ from app.calibration import Calibration
 from app.routes_calibration import calibration_routes
 from app.routes_review import review_routes
 from app.routes_playlists import playlist_routes
+from app.routes_tag_mapping import tag_mapping_routes
 from app.cataloguing import review_category, review_token
 from app.review_reasons import REVIEW_REASONS
 from starlette.concurrency import run_in_threadpool
@@ -1104,5 +1105,6 @@ def create_app(settings=None):
         )
 
     app.include_router(review_routes(service, render, redirect))
+    app.include_router(tag_mapping_routes(service, render, redirect))
     app.include_router(calibration_routes(calibration, render, redirect, local_edit))
     return app

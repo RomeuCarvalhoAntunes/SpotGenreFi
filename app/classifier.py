@@ -20,7 +20,7 @@ class Decision:
     reason: str = ""
 
 
-def classify(track, evidence, genres, *, as_of=None):
+def classify(track, evidence, genres, *, as_of=None, tag_mappings=()):
     as_of = as_of or datetime.now(timezone.utc)
     active = {key: item for key, item in genres.items() if not item.archived}
     textual_reference = None
@@ -42,11 +42,12 @@ def classify(track, evidence, genres, *, as_of=None):
             and normalize(reference.get("artist", "")) in artists
         ):
             textual_reference = reference
-    payloads = [
-        item.payload
+    valid_items = [
+        item
         for item in evidence
         if fresh(item, now=as_of, track=track) and item.payload.get("matched")
     ]
+    payloads = [item.payload for item in valid_items]
     language_values = {
         item["language"]
         for item in payloads
@@ -81,7 +82,33 @@ def classify(track, evidence, genres, *, as_of=None):
         return Decision(
             "suggested", language, reason="Evidências conflitantes sobre a gravação."
         )
-    tags = {normalize(tag) for item in payloads for tag in recording_tags(item)}
+    mapped, mapped_suggestions, mapped_unsupported, suppressed = (
+        set(),
+        set(),
+        set(),
+        set(),
+    )
+    if tag_mappings:
+        from app.tag_mapping import mapping_candidates
+
+        mapped, mapped_suggestions, mapped_unsupported, suppressed = mapping_candidates(
+            track,
+            evidence,
+            active,
+            tag_mappings,
+            as_of,
+            language=language,
+        )
+    tags = {
+        normalize(tag)
+        for item in valid_items
+        for tag in recording_tags(item.payload)
+        if not (
+            item.provider == "lastfm"
+            and item.payload.get("scope") == "recording"
+            and normalize(tag) in suppressed
+        )
+    }
     album_tags = {normalize(tag) for item in payloads for tag in context_tags(item)}
     if "pagode baiano" in tags:
         return Decision(
@@ -90,8 +117,8 @@ def classify(track, evidence, genres, *, as_of=None):
             candidates=[key for key in ("pagode", "axe") if key in active],
             reason="Pagode baiano requer sua definição editorial.",
         )
-    candidates = set()
-    unsupported = set()
+    candidates = set(mapped)
+    unsupported = set(mapped_unsupported)
     contextual = {
         genre.id
         for genre in active.values()
@@ -128,8 +155,17 @@ def classify(track, evidence, genres, *, as_of=None):
         return Decision(
             "suggested",
             language,
-            candidates=sorted(candidates | unsupported | contextual),
+            candidates=sorted(
+                candidates | unsupported | contextual | mapped_suggestions
+            ),
             reason="Confirme o idioma predominante e, para português, a variante brasileira.",
+        )
+    if mapped_suggestions - candidates:
+        return Decision(
+            "suggested",
+            language,
+            candidates=sorted(candidates | mapped_suggestions | contextual),
+            reason="Correspondência de tag preparada como sugestão; confira o gênero da faixa.",
         )
     if len(candidates) == 1:
         selected = next(iter(candidates))

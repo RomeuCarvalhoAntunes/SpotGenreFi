@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "_album_thumb.html" import album_thumb %}
+{% block title %}Simulação · {{ rule.tag }}{% endblock %}
+{% block content %}
+<div data-modal-content data-popup-title="Simulação de correspondência">
+  <p class="eyebrow">Prévia local</p><h1>Simulação · {{ rule.tag }}</h1>
+  <p>{{ total }} músicas com tag direta avaliadas.</p><p class="form-help">Esta simulação usa os idiomas atuais e preserva decisões fixadas ou manuais. Não salva o rascunho, não ativa regras e não modifica o Spotify. O resultado acompanha os dados locais e a prévia expira em 30 minutos.</p>
+  <dl class="assembly-counts">{% for key,label in outcome_labels.items() %}<div><dt>{{ label }}</dt><dd>{{ counts[key] }}</dd></div>{% endfor %}</dl>
+  <div class="table-wrap section"><table><thead><tr><th>Música</th><th>Resultado</th><th>Gênero na simulação</th></tr></thead><tbody>{% for row in rows %}<tr><td><div class="track-with-cover">{{ album_thumb(images.get(row.track.uri),row.track.title) }}<a href="/music-details?uri={{ row.track.uri|urlquote }}" data-modal-url="/music-details?uri={{ row.track.uri|urlquote }}">{{ row.track.title }}</a></div></td><td>{{ outcome_labels[row.outcome] }}</td><td>{% if row.outcome == 'preserved' and row.track.genre_id in genre_map %}{{ genre_map[row.track.genre_id].name }}{% elif row.decision and row.decision.genre_id in genre_map %}{{ genre_map[row.decision.genre_id].name }}{% elif row.decision %}{% for key in row.decision.candidates if key in genre_map %}{{ genre_map[key].name }}{{ ', ' if not loop.last }}{% else %}Sem resultado único{% endfor %}{% else %}—{% endif %}</td></tr>{% else %}<tr><td colspan="3" class="empty">Nenhuma faixa com esta tag direta disponível.</td></tr>{% endfor %}</tbody></table></div>
+  <div class="pagination"><span>Página {{ page }}</span><div>{% if page > 1 %}<a href="/tag-mappings/preview/{{ preview.id }}?page={{ page - 1 }}" data-modal-url="/tag-mappings/preview/{{ preview.id }}?page={{ page - 1 }}" data-modal-replace>Anterior</a>{% endif %}{% if page * 50 < total %}<a href="/tag-mappings/preview/{{ preview.id }}?page={{ page + 1 }}" data-modal-url="/tag-mappings/preview/{{ preview.id }}?page={{ page + 1 }}" data-modal-replace>Próxima</a>{% endif %}</div></div>
+</div>
+{% endblock %}

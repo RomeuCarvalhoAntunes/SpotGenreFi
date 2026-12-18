@@ -13,6 +13,7 @@ RUN pip install --disable-pip-version-check -r requirements.txt \
     && mkdir -p /app/data \
     && chown -R genrefi:genrefi /app
 COPY --chown=genrefi:genrefi app ./app
+COPY --chown=genrefi:genrefi docs/lastfm-tag-candidates.json ./docs/lastfm-tag-candidates.json
 USER genrefi
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \

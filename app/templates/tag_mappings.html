@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Tags do Last.fm{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">Da evidência ao seu gênero</p><h1>Tags do Last.fm</h1><p class="lead">Compare as tags encontradas com seus gêneros e prepare correspondências.</p></div>
+</div>
+<section class="playlist-overview" aria-label="Cobertura das tags">
+  <div><strong>{{ direct_tracks }}</strong><span>Faixas com tags diretas</span></div>
+  <div><strong>{{ direct_tags }}</strong><span>Tags diretas distintas</span></div>
+  <div><strong>{{ drafts_count }}</strong><span>Rascunhos preparados</span></div>
+</section>
+<p class="form-help">Os dados vêm das consultas já salvas. Abrir esta página não consulta o Last.fm. Rascunhos e simulações preservam as regras ativas, os idiomas e as decisões fixadas.</p>
+{% if lastfm_mode == 'web' %}<p class="form-help">Coleta configurada: Last.fm por scraping das páginas públicas.</p>{% endif %}
+<form class="filters panel" method="get" action="/tag-mappings">
+  <label class="search-field">Buscar tag ou gênero<input name="q" type="search" value="{{ q }}" placeholder="Ex.: house, funk, Sertanejo"></label>
+  <label>Correspondência<select name="state">{% for key, label in states.items() %}<option value="{{ key }}" {% if key == selected_state %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label>Origem<select name="scope"><option value="recording" {% if selected_scope == 'recording' %}selected{% endif %}>Direta na faixa</option><option value="context" {% if selected_scope == 'context' %}selected{% endif %}>Álbum ou artista · contexto</option></select></label>
+  <button>Filtrar</button>
+</form>
+<p>{{ total }} tags nesta seleção · ordenadas pela quantidade de faixas.</p>
+{% if selected_scope == 'context' %}<p class="notice-text">Tags de álbum ou artista servem como apoio à revisão. As correspondências automáticas exigem tags diretas da faixa.</p>{% endif %}
+<div class="table-wrap">
+  <table><thead><tr><th>Tag</th><th>Direta na faixa</th><th>Álbum</th><th>Artista</th><th>Correspondência</th><th></th></tr></thead>
+    <tbody>{% for row in rows %}<tr>
+      <td><a href="/tag-mappings/details?tag={{ row.tag|urlquote }}&amp;scope={{ selected_scope }}" data-modal-url="/tag-mappings/details?tag={{ row.tag|urlquote }}&amp;scope={{ selected_scope }}">{{ row.tag }}</a></td>
+      <td>{{ row.recording|length }}</td><td>{{ row.release|length }}</td><td>{{ row.artist|length }}</td>
+      <td>{% if row.state == 'draft' %}<span class="badge muted">Rascunho</span>{% elif row.existing %}{% for key in row.existing %}{{ genre_map[key].name }}{{ ', ' if not loop.last }}{% endfor %}{% elif row.research %}<span class="badge muted">Proposta pesquisada</span>{% else %}<span class="muted">Sem correspondência</span>{% endif %}</td>
+      <td><a href="/tag-mappings/details?tag={{ row.tag|urlquote }}&amp;scope={{ selected_scope }}" data-modal-url="/tag-mappings/details?tag={{ row.tag|urlquote }}&amp;scope={{ selected_scope }}">Preparar</a></td>
+    </tr>{% else %}<tr><td colspan="6" class="empty">Nenhuma tag disponível nesta seleção. As tags aparecem após consultar músicas reais da biblioteca.</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+<div class="pagination"><span>Página {{ page }} de {{ [(total + 49) // 50,1]|max }}</span><div>{% if page > 1 %}<a href="/tag-mappings?{{ query_string }}&amp;page={{ page - 1 }}">Anterior</a>{% endif %}{% if page * 50 < total %}<a href="/tag-mappings?{{ query_string }}&amp;page={{ page + 1 }}">Próxima</a>{% endif %}</div></div>
+{% endblock %}
