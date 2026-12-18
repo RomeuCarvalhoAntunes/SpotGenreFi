@@ -147,6 +147,26 @@ class Analyzer:
                             "https://listenbrainz.org",
                         ),
                     )
+            elif provider == "lrclib" and self.force:
+                with self.db.session() as session:
+                    saved = session.scalar(
+                        select(Evidence).where(
+                            Evidence.track_uri == tracks[0].uri,
+                            Evidence.provider == "lrclib",
+                        )
+                    )
+                    record_id = (
+                        saved.payload.get("record_id")
+                        if saved and fresh(saved, track=tracks[0])
+                        else None
+                    )
+                values[tracks[0].uri] = service.enricher.lrclib(
+                    tracks[0],
+                    record_id=record_id,
+                    fallback_only=bool(
+                        service.execution.get("language_search_missing")
+                    ),
+                )
             else:
                 values[tracks[0].uri] = getattr(service.enricher, provider)(tracks[0])
             for track in tracks:

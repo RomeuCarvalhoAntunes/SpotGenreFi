@@ -269,7 +269,25 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
                 "Idioma identificado",
                 LANGUAGES.get(available.get("language"), available.get("language")),
             ),
-            ("Contagem de palavras por idioma", available.get("languages")),
+            (
+                "Palavras nos blocos por idioma"
+                if available.get("analysis_method") == "weighted_text_blocks"
+                else "Contagem de palavras por idioma",
+                available.get("languages"),
+            ),
+            (
+                "Versão da identificação do idioma",
+                available.get("language_analysis_version"),
+            ),
+            ("Método de identificação do idioma", available.get("analysis_method")),
+            ("Versão da busca de letra", payload.get("query_version")),
+            ("Palavras analisadas", available.get("analyzed_words")),
+            ("Palavras em blocos sem idioma seguro", available.get("unresolved_words")),
+            ("Blocos analisados", available.get("analysis_blocks")),
+            (
+                "Confiança interna do detector · não representa acurácia",
+                available.get("detector_confidence"),
+            ),
             (
                 "Participação do idioma mais frequente",
                 f"{available['dominant_share'] * 100:.1f}%"

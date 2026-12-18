@@ -1,7 +1,6 @@
 """Consultas por gravação. Letras permanecem somente na memória da análise."""
 
-from collections import Counter, OrderedDict
-from functools import lru_cache
+from collections import OrderedDict
 import re
 import time
 import threading
@@ -13,39 +12,21 @@ import httpx
 from app.taxonomy import normalize
 from app.jobs import RequestGate, check_stop
 from app.evidence import SourceError
-from app.providers import PROVIDERS, LISTENBRAINZ_BATCH_SIZE, PROVIDER_HOSTS
+from app.providers import (
+    PROVIDERS,
+    LISTENBRAINZ_BATCH_SIZE,
+    PROVIDER_HOSTS,
+    LRCLIB_QUERY_VERSION,
+)
 from app.models import utcnow
 from app.retry import retry_after_seconds, retry_delay, register_failure
 
 
-@lru_cache(maxsize=1)
-def language_detector():
-    from lingua import LanguageDetectorBuilder
-
-    return LanguageDetectorBuilder.from_all_languages().with_low_accuracy_mode().build()
-
-
-def analyze_lyrics(text):
-    text = re.sub(r"\[[^\]]*\]", "", text)
-    if len(text.split()) < 8:
-        return {
-            "language": "und",
-            "reason": "Letra curta para identificação confiável.",
-        }
-    counts = Counter()
-    for result in language_detector().detect_multiple_languages_of(text):
-        counts[result.language.iso_code_639_1.name.lower()] += result.word_count
-    if not counts:
-        return {"language": "und"}
-    winner, count = counts.most_common(1)[0]
-    total = sum(counts.values())
-    language = winner if count / total > 0.5 else "mul"
-    # O identificador reconhece português; a variante brasileira requer evidência explícita.
-    return {
-        "language": language,
-        "languages": dict(counts),
-        "dominant_share": round(count / total, 3),
-    }
+from app.language_detection import (
+    LANGUAGE_ANALYSIS_VERSION,
+    analyze_lyrics,
+    language_detector as language_detector,
+)
 
 
 def words(value):
@@ -729,7 +710,7 @@ class Enricher:
             "reason": "Evidência consultada por faixa.",
         }, url
 
-    def lrclib(self, track):
+    def lrclib(self, track, *, record_id=None, fallback_only=False):
         artist = track.artists[0]["name"] if track.artists else ""
         params = {"artist_name": artist, "track_name": track.title}
         if track.album:
@@ -739,17 +720,22 @@ class Enricher:
         if not artist or not track.title:
             return {
                 "matched": False,
+                "query_version": LRCLIB_QUERY_VERSION,
                 "reason": "Título ou créditos ausentes.",
             }, "https://lrclib.net"
         item = (
-            self.request("https://lrclib.net/api/get", params)
-            if track.album and track.duration_ms
+            self.request(f"https://lrclib.net/api/get/{record_id}")
+            if not fallback_only and type(record_id) is int and record_id > 0
             else None
         )
+        if item is not None and choose_lyrics(track, [item]) is None:
+            item = None
+        if not fallback_only and item is None and track.album and track.duration_ms:
+            item = self.request("https://lrclib.net/api/get", params)
         url = "https://lrclib.net"
         candidates = [item] if item else []
         selected = choose_lyrics(track, candidates)
-        if selected is None:
+        if selected is None and not fallback_only:
             candidates = (
                 self.request(
                     "https://lrclib.net/api/search",
@@ -760,8 +746,20 @@ class Enricher:
             )
             selected = choose_lyrics(track, candidates)
         if selected is None:
+            # Busca alternativa explícita: remove acentos/pontuação da consulta,
+            # mantendo a conferência rigorosa de versão, créditos e duração.
+            query = title_identity(track.title)[0] + " " + artist_words(artist)
+            candidates = (
+                self.request(
+                    "https://lrclib.net/api/search", {"q": query}, collection=True
+                )
+                or []
+            )
+            selected = choose_lyrics(track, candidates)
+        if selected is None:
             return {
                 "matched": False,
+                "query_version": LRCLIB_QUERY_VERSION,
                 "reason": "Letra ausente ou identidade e versão ambíguas após as buscas.",
             }, url
         item = selected
@@ -774,8 +772,17 @@ class Enricher:
                 "reason": "A fonte indicou instrumental e também forneceu letra.",
             }, url
         analysis = (
-            {"language": "zxx", "instrumental": True}
+            {
+                "language": "zxx",
+                "instrumental": True,
+                "language_analysis_version": LANGUAGE_ANALYSIS_VERSION,
+            }
             if instrumental
             else analyze_lyrics(text)
         )
-        return {"matched": True, **analysis, "record_id": item.get("id")}, url
+        return {
+            "matched": True,
+            **analysis,
+            "record_id": item.get("id"),
+            "query_version": LRCLIB_QUERY_VERSION,
+        }, url

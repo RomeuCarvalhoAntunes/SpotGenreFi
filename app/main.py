@@ -33,6 +33,7 @@ from app.routes_review import review_routes
 from app.routes_playlists import playlist_routes
 from app.routes_tag_mapping import tag_mapping_routes
 from app.routes_enrichment import enrichment_routes
+from app.routes_languages import language_routes, language_queue
 from app.cataloguing import review_category, review_token
 from app.review_reasons import REVIEW_REASONS
 from starlette.concurrency import run_in_threadpool
@@ -486,6 +487,9 @@ def create_app(settings=None):
             )
         service.require_idle()
         selection = None
+        language_reprocess = False
+        language_search_missing = False
+        force = form.get("force") == "1"
         providers = (
             form.getlist("providers") if form.get("providers_present") == "1" else None
         )
@@ -529,6 +533,23 @@ def create_app(settings=None):
             selection = execution.get("selection")
             if providers is None:
                 providers = list(execution.get("providers", {})) or None
+            if execution.get("language_reprocess") or execution.get(
+                "language_search_missing"
+            ):
+                language_reprocess = bool(execution.get("language_reprocess"))
+                language_search_missing = bool(execution.get("language_search_missing"))
+                force, providers = True, ["lrclib"]
+                previous_uris = set((selection or {}).get("uris", []))
+                with database.session() as session:
+                    queue = language_queue(session)
+                    task = "search_missing" if language_search_missing else "reprocess"
+                    uris = [track.uri for track in queue[task] if track.uri in previous_uris]
+                if not uris:
+                    return redirect(
+                        "/languages",
+                        "As análises de idioma desta seleção já foram atualizadas.",
+                    )
+                selection = {"uris": uris}
             if (
                 previous
                 and previous.kind == "import"
@@ -539,9 +560,11 @@ def create_app(settings=None):
             raise ValueError("Seleção de análise inválida.")
         service.start(
             kind,
-            force=form.get("force") == "1",
+            force=force,
             selection=selection,
             providers=providers,
+            language_reprocess=language_reprocess,
+            language_search_missing=language_search_missing,
         )
         return redirect(
             "/analysis", "Sessão iniciada. Acompanhe as faixas e fontes abaixo."
@@ -1108,5 +1131,6 @@ def create_app(settings=None):
     app.include_router(review_routes(service, render, redirect))
     app.include_router(tag_mapping_routes(service, render, redirect))
     app.include_router(enrichment_routes(service, render))
+    app.include_router(language_routes(service, render, redirect))
     app.include_router(calibration_routes(calibration, render, redirect, local_edit))
     return app

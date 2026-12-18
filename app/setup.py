@@ -24,6 +24,7 @@ def valid_callback(uri):
             "/genres",
             "/tag-mappings",
             "/enrichment",
+            "/languages",
             "/playlists",
             "/cleanup",
             "/static",

@@ -176,7 +176,10 @@ class Service:
             self.edit_owner.reset(token)
             self.work_lock.release()
 
-    def start(self, kind, preview_id=None, force=False, selection=None, providers=None):
+    def start(
+        self, kind, preview_id=None, force=False, selection=None, providers=None,
+        *, language_reprocess=False, language_search_missing=False,
+    ):
         if kind not in {"import", "classify", "diagnose", "sync", "cleanup"}:
             raise ValueError("Operação desconhecida.")
         providers = resolve_providers(providers)
@@ -189,6 +192,8 @@ class Service:
         self.running_kind = kind
         self.execution = {
             "selection": selection,
+            "language_reprocess": language_reprocess,
+            "language_search_missing": language_search_missing,
             "providers": {
                 name: {"state": "ready", "done": 0, "errors": 0}
                 for name in (providers or PROVIDERS)
