@@ -10,6 +10,7 @@ from app.providers import recording_tags, context_tags
 from app.taxonomy import REFERENCES, normalize
 from app.review_reasons import CONTEXT_REASON
 from app.tag_families import family_candidates
+from app.language_resolution import resolve_language
 
 
 @dataclass
@@ -49,14 +50,8 @@ def classify(track, evidence, genres, *, as_of=None, tag_mappings=()):
         if fresh(item, now=as_of, track=track) and item.payload.get("matched")
     ]
     payloads = [item.payload for item in valid_items]
-    language_values = {
-        item["language"]
-        for item in payloads
-        if item.get("language") not in (None, "und")
-    }
-    language = track.manual_language or (
-        next(iter(language_values)) if len(language_values) == 1 else "und"
-    )
+    language_result = resolve_language(track, valid_items, as_of=as_of)
+    language = language_result.language
     soundtrack = any(item.get("soundtrack") is True for item in payloads)
     if soundtrack and "soundtrack" in active:
         return Decision(
@@ -73,11 +68,11 @@ def classify(track, evidence, genres, *, as_of=None, tag_mappings=()):
             candidates=[textual_reference["genre"]],
             reason="Referência editorial fornecida por você. Confirme a gravação desta entrada do catálogo.",
         )
-    if len(language_values) > 1 and not track.manual_language:
+    if language_result.conflict and not track.manual_language:
         return Decision(
             "suggested",
             "und",
-            reason="As fontes divergem sobre o idioma ou a presença de letra.",
+            reason="As evidências de idioma são divergentes ou não informam predominância segura.",
         )
     if any(item.get("conflict") for item in payloads):
         return Decision(
@@ -146,7 +141,7 @@ def classify(track, evidence, genres, *, as_of=None, tag_mappings=()):
             language,
             "latina",
             ["latina"],
-            "A letra tem espanhol como idioma predominante.",
+            "O idioma predominante informado para a faixa é espanhol.",
         )
     if language == "zxx":
         electronic = {"eletronica-int", "dubstep", "trance", "dance-int"} & candidates

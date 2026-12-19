@@ -136,7 +136,11 @@ def test_new_sources_and_expiration_cannot_silently_replace_fixed_genre(tmp_path
                 track_uri="domain:stable",
                 provider="discogs",
                 fetched_at="2000-01-01T00:00:00+00:00",
-                payload={"matched": True, "soundtrack": True, "_album": "Previous album"},
+                payload={
+                    "matched": True,
+                    "soundtrack": True,
+                    "_album": "Previous album",
+                },
             )
         )
     with db.session() as session:
@@ -189,3 +193,67 @@ def test_migration_from_v2_and_restore_preserve_catalogue(tmp_path):
         assert get_setting(session, "schema_version")["number"] == 3
         assert session.get(Track, "domain:stable") is not None
         assert session.get(CatalogDecision, "domain:stable") is None
+
+
+def test_explicit_language_resolution_refines_frozen_language_only(tmp_path):
+    from app.classification_inputs import catalog_identity
+
+    app = create_app(Settings(tmp_path))
+    service = app.state.service
+    with service.db.session() as session:
+        track = Track(
+            uri="domain:language-only",
+            title="Domain",
+            artists=[],
+            status="automatic",
+            language="und",
+            genre_id="soundtrack",
+            recording_date="2001",
+            manual_date="2002",
+        )
+        session.add(track)
+        session.flush()
+        session.add(
+            CatalogDecision(
+                track_uri=track.uri,
+                identity=catalog_identity(track),
+                input_hash="old",
+                engine_version="rules-3",
+                taxonomy_revision=1,
+                manual_language="",
+                result={
+                    "status": "automatic",
+                    "language": "und",
+                    "genre_id": "soundtrack",
+                    "recording_date": "2001",
+                    "suggestions": [],
+                    "reason": "Fixed",
+                },
+            )
+        )
+        session.add(
+            Evidence(
+                track_uri=track.uri,
+                provider="lastfm",
+                payload={"matched": True, "scope": "recording", "tags": ["brazilian"]},
+            )
+        )
+    service.classify_cached(seal=True)
+    with service.db.session() as session:
+        assert session.get(Track, "domain:language-only").language == "und"
+    summary = service.resolve_language_data()
+    assert summary["languages_changed"] == summary["refined_catalogued_languages"] == 1
+    with service.db.session() as session:
+        track = session.get(Track, "domain:language-only")
+        assert (
+            track.status,
+            track.language,
+            track.genre_id,
+            track.recording_date,
+            track.manual_date,
+        ) == ("automatic", "pt-BR", "soundtrack", "2001", "2002")
+        assert session.get(CatalogDecision, track.uri).result["language"] == "pt-BR"
+        stamp = track.classified_at
+    assert service.resolve_language_data()["languages_changed"] == 0
+    with service.db.session() as session:
+        assert session.get(Track, "domain:language-only").classified_at == stamp

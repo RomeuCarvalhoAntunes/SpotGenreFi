@@ -7,6 +7,7 @@ ACCEPTED = {"automatic", "confirmed"}
 LANGUAGES = {
     "pt-BR": "Português brasileiro",
     "pt": "Português · variante incerta",
+    "pt-PT": "Português europeu",
     "en": "Inglês",
     "es": "Espanhol",
     "zxx": "Instrumental",

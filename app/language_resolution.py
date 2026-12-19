@@ -1,0 +1,166 @@
+"""Resolução determinística do idioma por dados da faixa, sem áudio ou letra."""
+
+from dataclasses import dataclass
+
+from app.evidence import fresh
+from app.language_detection import LANGUAGE_ANALYSIS_VERSION
+from app.providers import PROVIDER_NAMES
+from app.taxonomy import normalize
+from app.domain import LANGUAGES
+
+LANGUAGE_TAGS = {
+    "english": "en",
+    "english lyrics": "en",
+    "in english": "en",
+    "spanish": "es",
+    "espanhol": "es",
+    "espanol": "es",
+    "spanish lyrics": "es",
+    "portuguese": "pt",
+    "portugues": "pt",
+    "portuguese lyrics": "pt",
+    "brazilian portuguese": "pt-BR",
+    "portugues brasileiro": "pt-BR",
+    "pt-br": "pt-BR",
+    "french lyrics": "fr",
+    "in french": "fr",
+    "japanese lyrics": "ja",
+}
+BRAZIL_TAGS = frozenset(
+    {
+        "brazilian",
+        "brazil",
+        "brasil",
+        "brasileiro",
+        "brasileira",
+        "musica brasileira",
+        "brazilian music",
+        "brazilian country",
+        "brazilian rock",
+        "brazilian funk",
+        "brazilian pop",
+        "brazilian rap",
+        "brazilian reggae",
+        "rock brasileiro",
+        "funk brasileiro",
+        "rap brasileiro",
+        "reggae brasileiro",
+    }
+)
+LANGUAGE_RULES = {
+    "version": "metadata-language-1",
+    "language_tags": LANGUAGE_TAGS,
+    "brazil_tags": sorted(BRAZIL_TAGS),
+    "country_tag_fallback": "pt-BR",
+}
+
+
+@dataclass(frozen=True)
+class LanguageResolution:
+    language: str
+    candidates: tuple[str, ...]
+    origin: str
+    inferred: bool = False
+    conflict: bool = False
+
+
+def resolve_language(track, evidence, *, as_of=None):
+    if track.manual_language:
+        return LanguageResolution(
+            track.manual_language, (track.manual_language,), "Confirmado por você"
+        )
+    values, origins, brazil = set(), set(), set()
+    mixed = legacy_mixed = metadata_ambiguous = False
+    for item in evidence:
+        payload = item.payload
+        if not payload.get("matched") or not fresh(item, now=as_of, track=track):
+            continue
+        metadata_ambiguous = metadata_ambiguous or bool(
+            payload.get("language_metadata_ambiguous")
+        )
+        language = payload.get("language")
+        if not isinstance(language, str) or language not in LANGUAGES:
+            language = None
+        if (
+            payload.get("instrumental") is True
+            and not payload.get("conflict")
+            and language in {None, "und"}
+        ):
+            language = "zxx"
+        if language == "mul":
+            if (
+                item.provider == "lrclib"
+                and payload.get("language_analysis_version")
+                != LANGUAGE_ANALYSIS_VERSION
+            ):
+                legacy_mixed = True
+            else:
+                mixed = True
+        elif language not in {None, "und"}:
+            values.add(language)
+            origins.add(
+                PROVIDER_NAMES.get(item.provider, item.provider)
+                + (
+                    " · idioma da obra vinculada"
+                    if payload.get("language_metadata_version")
+                    else ""
+                )
+            )
+        if payload.get("scope") != "recording" or item.provider not in {
+            "lastfm",
+            "musicbrainz",
+            "listenbrainz",
+        }:
+            continue
+        tags = {
+            normalize(tag) for tag in payload.get("tags", []) if isinstance(tag, str)
+        }
+        explicit = {LANGUAGE_TAGS[tag] for tag in tags if tag in LANGUAGE_TAGS}
+        if explicit:
+            values.update(explicit)
+            origins.add("Tag de idioma da faixa · " + PROVIDER_NAMES[item.provider])
+        if tags & BRAZIL_TAGS:
+            brazil.add(PROVIDER_NAMES[item.provider])
+    # Português geral e variante brasileira são compatíveis; inglês e português
+    # ou uma mistura realmente equilibrada continuam exigindo revisão.
+    if {"pt-BR", "pt-PT"} & values:
+        values.discard("pt")
+    candidates = tuple(sorted(values | ({"mul"} if mixed else set())))
+    if len(values) > 1 or (mixed and values):
+        return LanguageResolution(
+            "und", candidates, "Metadados de idioma divergentes", conflict=True
+        )
+    if mixed:
+        return LanguageResolution(
+            "mul", ("mul",), "Mistura sem idioma dominante informado"
+        )
+    if values:
+        language = next(iter(values))
+        if language == "pt" and brazil:
+            return LanguageResolution(
+                "pt-BR",
+                ("pt-BR",),
+                "Português informado + tag brasileira direta · "
+                + ", ".join(sorted(brazil)),
+                inferred=True,
+            )
+        return LanguageResolution(language, (language,), " / ".join(sorted(origins)))
+    if metadata_ambiguous:
+        return LanguageResolution(
+            "und",
+            (),
+            "Metadado de obra sem idioma predominante confiável",
+            conflict=True,
+        )
+    if brazil:
+        return LanguageResolution(
+            "pt-BR",
+            ("pt-BR",),
+            "Regra pessoal · tag brasileira direta · " + ", ".join(sorted(brazil)),
+            inferred=True,
+        )
+    if legacy_mixed:
+        return LanguageResolution(
+            "mul", ("mul",), "Análise antiga sem idioma dominante confiável"
+        )
+    return LanguageResolution("und", (), "Sem metadado confiável de idioma")

@@ -10,6 +10,7 @@ from app.domain import LANGUAGES, catalogued
 from app.evidence import FAILURES, OUTCOMES, fresh
 from app.providers import PROVIDERS, PROVIDER_NAMES, recording_tags
 from app.track_data import recording_key
+from app.language_resolution import resolve_language
 
 GROUPS = {
     "identity": "Identificação",
@@ -282,10 +283,28 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
             ("Método de identificação do idioma", available.get("analysis_method")),
             ("Versão da busca de letra", payload.get("query_version")),
             (
+                "Versão dos metadados de idioma",
+                payload.get("language_metadata_version"),
+            ),
+            ("Obras vinculadas · IDs", available.get("language_metadata_work_ids")),
+            (
+                "Idiomas informados nas obras",
+                available.get("language_metadata_candidates"),
+            ),
+            (
+                "Resultado dos metadados de idioma",
+                payload.get("language_metadata_reason"),
+            ),
+            (
+                "Metadados de idioma consultados em",
+                timestamp(payload.get("language_metadata_fetched_at")),
+            ),
+            (
                 "Verificação da letra",
                 {
                     "full_credit": "Créditos completos",
                     "exact_album_duration_primary_credit": "Crédito principal, título, versão, álbum e duração coincidentes; créditos secundários não informados",
+                    "same_verified_isrc": "Mesma gravação verificada por ISRC, título, versão, créditos e duração · dados locais reutilizados",
                 }.get(
                     available.get("identity_method"), available.get("identity_method")
                 ),
@@ -483,6 +502,9 @@ def build_row(
         if fixed
         else None
     )
+    resolved = resolve_language(track, evidence, as_of=as_of)
+    if resolved.language == track.language and track.language != "und":
+        language_origin = resolved.origin
     direct_tags = {
         name: source["payload"].get("tags", [])
         if source["scope"] == "recording"

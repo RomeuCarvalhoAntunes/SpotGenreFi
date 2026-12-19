@@ -14,7 +14,12 @@ from sqlalchemy import delete, select
 
 from app.classifier import classify
 from app.analysis import Analyzer, selected_tracks
-from app.cataloguing import classify_saved, classify_track, review_token
+from app.cataloguing import (
+    classify_saved,
+    classify_track,
+    review_token,
+    refine_catalogued_languages,
+)
 from app.providers import PROVIDERS, provider_labels, resolve_providers
 from app.jobs import OperationStopped, check_stop
 from app.evidence import fresh, latest_attempts, OUTCOMES, FAILURES, save_result
@@ -177,12 +182,27 @@ class Service:
             self.work_lock.release()
 
     def start(
-        self, kind, preview_id=None, force=False, selection=None, providers=None,
-        *, language_reprocess=False, language_search_missing=False,
+        self,
+        kind,
+        preview_id=None,
+        force=False,
+        selection=None,
+        providers=None,
+        *,
+        language_task="",
     ):
         if kind not in {"import", "classify", "diagnose", "sync", "cleanup"}:
             raise ValueError("Operação desconhecida.")
         providers = resolve_providers(providers)
+        from app.language_tasks import TASK_PROVIDERS
+
+        if language_task and (
+            language_task not in TASK_PROVIDERS
+            or providers != (TASK_PROVIDERS[language_task],)
+        ):
+            raise ValueError(
+                "Tarefa de idioma incompatível com as fontes selecionadas."
+            )
         if not self.work_lock.acquire(blocking=False):
             raise ValueError("Já existe uma operação em andamento.")
         job_id = uuid.uuid4().hex
@@ -192,8 +212,7 @@ class Service:
         self.running_kind = kind
         self.execution = {
             "selection": selection,
-            "language_reprocess": language_reprocess,
-            "language_search_missing": language_search_missing,
+            "language_task": language_task,
             "providers": {
                 name: {"state": "ready", "done": 0, "errors": 0}
                 for name in (providers or PROVIDERS)
@@ -624,19 +643,52 @@ class Service:
                 bump(session)
 
     def classify_cached(self, selection=None, *, seal=False, refresh=False):
+        from app.recording_reuse import reuse_verified_languages
+
         with self.reviewing(), self.db.session() as session:
+            query = selected_tracks(select(Track), selection)
+            reused = reuse_verified_languages(session, query) if seal else 0
+            session.flush()
             summary = classify_saved(
                 session,
-                selected_tracks(select(Track), selection),
+                query,
                 seal=seal,
                 refresh=refresh,
             )
-            if summary["changed"]:
+            if seal:
+                summary["reused_recordings"] = reused
+            if summary["changed"] or reused:
                 bump(session)
             if seal:
                 set_setting(
                     session, "cataloguing_last_run", {**summary, "at": utcnow()}
                 )
+            return summary
+
+    def resolve_language_data(self):
+        """Usa somente metadados locais; não agenda consultas ou áudio."""
+        from app.recording_reuse import reuse_verified_languages
+
+        with self.reviewing(), self.db.session() as session:
+            query = select(Track)
+            tracks = list(session.scalars(query))
+            before = {track.uri: track.language for track in tracks}
+            reused = reuse_verified_languages(session, query)
+            session.flush()
+            refined = refine_catalogued_languages(session, query)
+            summary = classify_saved(session, query, seal=True)
+            summary.update(
+                reused_recordings=reused,
+                refined_catalogued_languages=refined,
+                languages_changed=sum(
+                    track.language != before[track.uri] for track in tracks
+                ),
+            )
+            if summary["changed"] or reused or refined:
+                bump(session)
+            set_setting(
+                session, "language_last_resolution", {**summary, "at": utcnow()}
+            )
             return summary
 
     def provider_health(self):

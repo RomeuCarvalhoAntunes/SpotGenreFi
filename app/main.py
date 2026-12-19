@@ -34,6 +34,7 @@ from app.routes_playlists import playlist_routes
 from app.routes_tag_mapping import tag_mapping_routes
 from app.routes_enrichment import enrichment_routes
 from app.routes_languages import language_routes, language_queue
+from app.language_tasks import TASK_PROVIDERS, language_task as execution_language_task
 from app.cataloguing import review_category, review_token
 from app.review_reasons import REVIEW_REASONS
 from starlette.concurrency import run_in_threadpool
@@ -491,8 +492,7 @@ def create_app(settings=None):
             )
         service.require_idle()
         selection = None
-        language_reprocess = False
-        language_search_missing = False
+        selected_language_task = ""
         force = form.get("force") == "1"
         providers = (
             form.getlist("providers") if form.get("providers_present") == "1" else None
@@ -537,16 +537,13 @@ def create_app(settings=None):
             selection = execution.get("selection")
             if providers is None:
                 providers = list(execution.get("providers", {})) or None
-            if execution.get("language_reprocess") or execution.get(
-                "language_search_missing"
-            ):
-                language_reprocess = bool(execution.get("language_reprocess"))
-                language_search_missing = bool(execution.get("language_search_missing"))
-                force, providers = True, ["lrclib"]
+            selected_language_task = execution_language_task(execution)
+            if selected_language_task:
+                force, providers = True, [TASK_PROVIDERS[selected_language_task]]
                 previous_uris = set((selection or {}).get("uris", []))
                 with database.session() as session:
                     queue = language_queue(session)
-                    task = "search_missing" if language_search_missing else "reprocess"
+                    task = selected_language_task
                     uris = [track.uri for track in queue[task] if track.uri in previous_uris]
                 if not uris:
                     return redirect(
@@ -567,8 +564,7 @@ def create_app(settings=None):
             force=force,
             selection=selection,
             providers=providers,
-            language_reprocess=language_reprocess,
-            language_search_missing=language_search_missing,
+            language_task=selected_language_task,
         )
         return redirect(
             "/analysis", "Sessão iniciada. Acompanhe as faixas e fontes abaixo."
@@ -736,7 +732,7 @@ def create_app(settings=None):
 
         await run_in_threadpool(apply_languages)
         return redirect(
-            "/tracks",
+            "/languages" if form.get("return_to") == "/languages" else "/tracks",
             "Idioma aplicado às faixas em revisão. As evidências salvas foram reavaliadas.",
         )
 
@@ -756,7 +752,8 @@ def create_app(settings=None):
         summary = await run_in_threadpool(apply_cached)
         return redirect(
             "/" if form.get("return_to") == "/" else "/tracks",
-            f"{summary['evaluated']} faixas avaliadas; {summary['fixed']} classificações fixadas ou preservadas nesta seleção; {summary['changed']} atualizadas. Sem novas consultas.",
+            f"{summary['evaluated']} faixas avaliadas; {summary['fixed']} classificações fixadas ou preservadas nesta seleção; {summary['changed']} atualizadas. Sem novas consultas."
+            + (f" {summary['reused_recordings']} idiomas reaproveitados de gravações idênticas." if summary.get("reused_recordings") else ""),
         )
 
     @app.get("/genres")

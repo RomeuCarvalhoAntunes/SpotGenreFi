@@ -15,7 +15,8 @@ from app.classification_inputs import (
     recording_date,
 )
 from app.db import revision
-from app.domain import ACCEPTED
+from app.domain import ACCEPTED, eligible
+from app.language_resolution import resolve_language
 from app.evidence import fresh
 from app.models import CatalogDecision, Evidence, Genre, Track, utcnow
 from app.track_data import recording_key
@@ -229,3 +230,43 @@ def classify_saved(session, query, *, seal=False, refresh=False):
         "confirmed_preserved": preserved,
         "fixed": len(decisions) + sum(track.status == "confirmed" for track in tracks),
     }
+
+
+def refine_catalogued_languages(session, query):
+    """Ação explícita de idioma: mantém gênero, datas e confirmações manuais."""
+    tracks = list(session.scalars(query))
+    genres = {g.id: g for g in session.scalars(select(Genre))}
+    decisions = {d.track_uri: d for d in session.scalars(select(CatalogDecision))}
+    evidence = defaultdict(list)
+    for item in session.scalars(select(Evidence)):
+        evidence[item.track_uri].append(item)
+    count = 0
+    for track in tracks:
+        saved = decisions.get(track.uri)
+        genre = genres.get(track.genre_id)
+        if (
+            track.status != "automatic"
+            or track.manual_language
+            or track.language not in {"und", "mul", "pt"}
+            or not saved
+            or not genre
+            or saved.identity != catalog_identity(track)
+            or saved.manual_language != track.manual_language
+        ):
+            continue
+        result = resolve_language(track, evidence[track.uri])
+        if (
+            result.language in {"und", "mul"}
+            or result.language == track.language
+            or not eligible(genre, result.language)
+        ):
+            continue
+        track.language = result.language
+        saved.result = {**saved.result, "language": result.language}
+        saved.input_hash = input_fingerprint(
+            track, evidence[track.uri], genres, datetime.now(timezone.utc)
+        )
+        saved.engine_version = ENGINE_VERSION
+        saved.created_at = track.classified_at = utcnow()
+        count += 1
+    return count

@@ -38,7 +38,7 @@ def musicbrainz_payload(recording):
                 and count > 0
             ):
                 tags.add(name.strip())
-    return {
+    payload = {
         "matched": True,
         "scope": "recording",
         "source_family": "musicbrainz",
@@ -46,6 +46,11 @@ def musicbrainz_payload(recording):
         "recording_id": identity.lower(),
         "recording_date": recording.get("first-release-date", ""),
     }
+    if "relations" in recording:
+        from app.language_metadata import work_language_payload
+
+        payload.update(work_language_payload(recording))
+    return payload
 
 
 def listenbrainz_payload(recording_id, data):

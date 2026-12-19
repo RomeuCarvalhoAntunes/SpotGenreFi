@@ -464,7 +464,7 @@ class Enricher:
         if re.fullmatch(r"[A-Za-z0-9]{12}", track.isrc or ""):
             data = self.request(
                 f"https://musicbrainz.org/ws/2/isrc/{track.isrc.upper()}",
-                {"inc": "artists+tags", "fmt": "json"},
+                {"inc": "artists+tags+work-rels", "fmt": "json"},
             )
             if data is not None:
                 returned_isrc = data.get("isrc")
@@ -506,7 +506,7 @@ class Enricher:
         details = (
             self.request(
                 f"https://musicbrainz.org/ws/2/recording/{identity}",
-                {"inc": "tags+genres+isrcs", "fmt": "json"},
+                {"inc": "tags+genres+isrcs+work-rels", "fmt": "json"},
             )
             or {}
         )
@@ -548,6 +548,53 @@ class Enricher:
             )
             for identity in identities
         }
+
+    def musicbrainz_language(self, track, cached):
+        """Busca somente metadados da gravação já identificada; sem áudio/letra."""
+        from app.catalog_sources import valid_mbid
+        from app.language_metadata import work_language_payload
+
+        if not self.settings.contact:
+            raise SourceError(
+                "configuration",
+                "Configure MUSICBRAINZ_CONTACT para consultar metadados de idioma.",
+            )
+        identity = cached.get("recording_id")
+        if not valid_mbid(identity):
+            raise SourceError(
+                "invalid_response",
+                "Sem identidade MusicBrainz verificada para consultar o idioma.",
+            )
+        data = (
+            self.request(
+                f"https://musicbrainz.org/ws/2/recording/{identity}",
+                {"inc": "artists+work-rels", "fmt": "json"},
+            )
+            or {}
+        )
+        credits = [
+            c.get("artist", {}).get("name", c.get("name", ""))
+            for c in data.get("artist-credit", [])
+            if isinstance(c, dict)
+        ]
+        if data.get("id") != identity or not same_recording(
+            track, data.get("title", ""), credits, data.get("length")
+        ):
+            raise SourceError(
+                "invalid_response",
+                "Os metadados de idioma não correspondem à gravação atual.",
+            )
+        return {
+            **{
+                key: value
+                for key, value in cached.items()
+                if key != "_original_fetched_at"
+            },
+            **work_language_payload(data),
+            "source_fetched_at": cached.get("source_fetched_at")
+            or cached.get("_original_fetched_at", ""),
+            "language_metadata_fetched_at": utcnow(),
+        }, "https://musicbrainz.org/recording/" + identity
 
     def discogs_release(self, identity):
         # A trava evita consultas duplicadas do mesmo lançamento entre workers.

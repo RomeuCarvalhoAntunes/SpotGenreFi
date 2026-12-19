@@ -75,7 +75,9 @@ def catalog_query(
         query = query.where(Track.status == status)
     if review_reason:
         query = query.where(review_category_sql() == review_reason)
-    if language:
+    if language == "unresolved":
+        query = query.where(Track.language.in_(["und", "mul"]))
+    elif language:
         query = query.where(Track.language == language)
     if genre:
         children = list(

@@ -4,7 +4,7 @@
     <div class="page-heading">
         <div>
             <p class="eyebrow">Acompanhamento da sessão</p>
-            <h1>{{ 'Identificação dos idiomas' if stats.execution.language_reprocess or stats.execution.language_search_missing else 'Análise por faixa' }}</h1>
+            <h1>{{ 'Identificação dos idiomas' if stats.execution.language_task or stats.execution.language_reprocess or stats.execution.language_search_missing else 'Análise por faixa' }}</h1>
             <p class="lead">Veja as músicas e as fontes que estão sendo consultadas.</p>
             <p class="form-help">As sugestões acompanham os dados disponíveis. Decisões já catalogadas ficam fixadas; novas faixas são fixadas ao concluir as fontes sem falhas. Você também pode <a href="/tracks">catalogar os dados salvos agora</a>.</p>
         </div>

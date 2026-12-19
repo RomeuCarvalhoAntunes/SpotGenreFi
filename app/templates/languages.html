@@ -3,19 +3,79 @@
 {% block title %}Idiomas das músicas{% endblock %}
 {% block content %}
 <a class="back-link" href="/">Voltar à visão geral</a>
-<div class="page-heading"><div><p class="eyebrow">Antes de categorizar</p><h1>Idiomas das músicas</h1><p class="lead">Identifique o idioma dominante da letra e resolva as dúvidas.</p></div><a class="button secondary" href="/tracks?status=review">Ver músicas para revisar</a></div>
-<p><strong>{{ identified }} de {{ library_total }}</strong> músicas com idioma registrado{% if library_total %} · {{ (identified / library_total * 100)|round(1) }}%{% endif %}.</p><p class="form-help">Instrumentais confirmados entram nesse total. Português é um idioma identificado; a variante brasileira é revisada à parte. Misturas sem idioma dominante e ausência de dados continuam pendentes.</p>
+<div class="page-heading">
+  <div><p class="eyebrow">Antes de categorizar</p><h1>Idiomas das músicas</h1>
+    <p class="lead">Defina o idioma pelos metadados da música. Áudio e letras não são obrigatórios.</p>
+  </div>
+</div>
+<p><strong>{{ identified }} de {{ library_total }}</strong> músicas com idioma registrado{% if library_total %} · {{ (identified / library_total * 100)|round(1) }}%{% endif %}.</p>
+<p class="form-help">Instrumentais informados entram nesse total. Português é um idioma identificado; a variante brasileira pode ser definida pelas suas regras.</p>
 <section class="playlist-overview" aria-label="Pendências de idioma">
-<div><strong>{{ counts.reprocess }}</strong><span>Análises antigas para reprocessar</span></div>
-<div><strong>{{ counts.portuguese }}</strong><span>Português · variante a confirmar</span><a href="/review/portuguese">Conferir variante brasileira</a></div>
-<div><strong>{{ counts.missing }}</strong><span>Sem letra segura disponível</span><a href="/enrichment?provider=lrclib&amp;result=no_match">Conferir a fonte</a></div>
+  <div><strong>{{ counts.unresolved }}</strong><span>Ainda sem idioma dominante definido</span></div>
+  <div><strong>{{ counts.metadata }}</strong><span>Com metadados MusicBrainz por consultar</span></div>
+  <div><strong>{{ counts.portuguese }}</strong><span>Português com variante incerta</span><p class="form-help"><a href="/review/portuguese">Conferir variante brasileira</a></p></div>
 </section>
-<section class="panel section"><h2>Corrigir falsas misturas de idiomas</h2><p>O novo detector avalia blocos da letra, em vez de fragmentar frases curtas. Um idioma só é escolhido quando aparece em mais da metade das palavras dos blocos analisados. Casos sem maioria segura continuam em revisão.</p>
-<p class="form-help">Esta ação consulta novamente apenas o LRCLIB para análises antigas marcadas como mistura ou sem idioma, usando o registro já identificado. Letras ficam somente na memória. Idiomas manuais e classificações aceitas são preservados. A versão {{ analysis_version }} evita repetir esse reprocessamento.</p>
-<form method="post" action="/languages/reprocess" class="actions"><input type="hidden" name="csrf" value="{{ csrf }}"><button name="limit" value="50" data-idle data-blocked="{{ '1' if not counts.reprocess else '0' }}" {% if busy or not counts.reprocess %}disabled{% endif %}>Reprocessar até 50 pendentes</button><button class="secondary" name="limit" value="all" data-idle data-blocked="{{ '1' if not counts.reprocess else '0' }}" {% if busy or not counts.reprocess %}disabled{% endif %}>Reprocessar todas as {{ counts.reprocess }} pendentes</button></form>
+<section class="panel section">
+  <h2>1. Usar os dados já salvos</h2>
+  <p>Combina os idiomas informados pelas fontes, tags diretas da faixa e gravações idênticas já verificadas.</p>
+  <p class="form-help">Sua regra: “brazilian/brasil” e variações diretas definem português brasileiro quando não há outro idioma confiável. Informações do artista ou álbum, isoladamente, não definem o idioma. Decisões manuais são preservadas.</p>
+  <form method="post" action="/languages/resolve">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button data-review {% if not review_available %}disabled{% endif %}>Definir idiomas com dados salvos</button>
+  </form>
 </section>
-<p class="form-help">Português identificado na letra permanece “Português · variante incerta” até confirmação brasileira. O país do artista não determina o idioma da música. Ausência de letra não significa instrumental.</p>
-<section class="panel section"><h2>Buscar letras ainda não encontradas</h2><p>Há {{ counts.search_missing }} faixas elegíveis para uma busca alternativa por título e crédito normalizados. A versão, os artistas e a duração continuam sendo conferidos; nenhuma correspondência é aceita por aproximação de gênero ou artista.</p><p class="form-help">Essa ação faz apenas a busca alternativa no LRCLIB, sem repetir as consultas anteriores. O resultado fica salvo mesmo quando nenhuma letra é encontrada.</p><form method="post" action="/languages/search-missing" class="actions"><input type="hidden" name="csrf" value="{{ csrf }}"><button name="limit" value="50" data-idle data-blocked="{{ '1' if not counts.search_missing else '0' }}" {% if busy or not counts.search_missing %}disabled{% endif %}>Buscar até 50 letras pendentes</button><button class="secondary" name="limit" value="all" data-idle data-blocked="{{ '1' if not counts.search_missing else '0' }}" {% if busy or not counts.search_missing %}disabled{% endif %}>Buscar todas as {{ counts.search_missing }} letras pendentes</button></form></section>
-<div class="table-wrap section"><table><thead><tr><th>Música</th><th>Idioma atual</th><th>Ação</th></tr></thead><tbody>{% for track in tracks %}<tr><td><div class="track-with-cover">{{ album_thumb(covers.get(track.uri,''),track.title) }}<div>{{ track.title }}<span class="table-secondary">{{ track.artist_names }}</span></div></div></td><td>{{ languages.get(track.language,track.language) }}</td><td><a href="/enrichment/details?uri={{ track.uri|urlquote }}" data-modal-url="/enrichment/details?uri={{ track.uri|urlquote }}">Ver dados da letra</a></td></tr>{% else %}<tr><td colspan="3" class="empty">Nenhuma análise antiga nesta fila. Outras dúvidas de idioma continuam disponíveis para revisão.</td></tr>{% endfor %}</tbody></table></div>
-<div class="pagination"><span>Página {{ page }} · 50 músicas por página</span><div>{% if page > 1 %}<a href="?page={{ page - 1 }}">Anterior</a>{% endif %}{% if page * 50 < counts.reprocess %}<a href="?page={{ page + 1 }}">Próxima</a>{% endif %}</div></div>
+<section class="panel section">
+  <h2>2. Consultar apenas os metadados que faltam</h2>
+  <p>Busca o idioma declarado na obra vinculada à gravação MusicBrainz já identificada, sem obter áudio nem texto da letra.</p>
+  <form method="post" action="/languages/query-metadata" class="actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button name="limit" value="all" data-idle data-blocked="{{ '1' if not counts.metadata else '0' }}" {% if busy or not counts.metadata %}disabled{% endif %}>Consultar {{ counts.metadata }} metadados pendentes</button>
+    <button class="secondary" name="limit" value="50" data-idle data-blocked="{{ '1' if not counts.metadata else '0' }}" {% if busy or not counts.metadata %}disabled{% endif %}>Consultar até 50</button>
+  </form>
+  <p class="form-help">Resultados concluídos ficam salvos. Traduções e metadados sem idioma predominante seguro continuam em revisão.</p>
+</section>
+<section class="section">
+  <h2>3. Conferir as dúvidas restantes</h2>
+  <p class="form-help">Abra os dados de uma faixa ou confirme o idioma das selecionadas. Confirmar idioma reavalia a classificação com os dados locais.</p>
+  <form method="post" action="/tracks/language">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="return_to" value="/languages">
+    <input type="hidden" name="filters" value='{"language":"unresolved"}'>
+    <div class="bulk-actions">
+      <label class="check"><input type="checkbox" id="select-all">Selecionar página</label>
+      <label class="check"><input type="checkbox" name="all_filtered" value="1" data-select-filtered>Selecionar todas as {{ counts.unresolved }} pendentes</label>
+      <select name="language" aria-label="Idioma das músicas selecionadas" required>
+        <option value="">Escolha o idioma</option>
+        {% for code,label in languages.items() if code not in ['und','mul','pt'] %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+      </select>
+      <button class="secondary" data-review data-blocked="{{ '1' if not counts.unresolved else '0' }}" {% if not review_available or not counts.unresolved %}disabled{% endif %}>Confirmar idioma das selecionadas</button>
+    </div>
+    <div class="table-wrap">
+      <table><thead><tr><th>Selecionar</th><th>Música</th><th>Idioma atual</th><th>Dados disponíveis</th></tr></thead>
+        <tbody>{% for track in tracks %}
+          <tr><td><input type="checkbox" name="uris" value="{{ track.uri }}" aria-label="Selecionar {{ track.title }}" {% if track.status == 'confirmed' %}disabled{% endif %}></td>
+            <td><div class="track-with-cover">{{ album_thumb(covers.get(track.uri,''),track.title) }}<div>{{ track.title }}<span class="table-secondary">{{ track.artist_names }}</span></div></div></td>
+            <td>{{ languages.get(track.language,track.language) }}</td>
+            <td><a href="/enrichment/details?uri={{ track.uri|urlquote }}" data-modal-url="/enrichment/details?uri={{ track.uri|urlquote }}">Conferir fontes</a></td>
+          </tr>
+        {% else %}<tr><td colspan="4" class="empty">Nenhuma música com idioma indefinido nesta seleção.</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </form>
+  <div class="pagination"><span>Página {{ page }} · 50 músicas por página</span><div>{% if page > 1 %}<a href="?page={{ page - 1 }}">Anterior</a>{% endif %}{% if page * 50 < counts.unresolved %}<a href="?page={{ page + 1 }}">Próxima</a>{% endif %}</div></div>
+</section>
+<details class="panel section">
+  <summary>Opções adicionais · análise de letra no LRCLIB</summary>
+  <p>Etapa opcional para reavaliar análises antigas ou procurar outra evidência. Letras ficam somente na memória e não são necessárias quando os metadados já definem o idioma.</p>
+  <form method="post" action="/languages/reprocess" class="actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button name="limit" value="50" data-idle data-blocked="{{ '1' if not counts.reprocess else '0' }}" {% if busy or not counts.reprocess %}disabled{% endif %}>Reprocessar até 50 pendentes</button>
+    <button class="secondary" name="limit" value="all" data-idle data-blocked="{{ '1' if not counts.reprocess else '0' }}" {% if busy or not counts.reprocess %}disabled{% endif %}>Reprocessar todas as {{ counts.reprocess }} pendentes</button>
+  </form>
+  <form method="post" action="/languages/search-missing" class="actions section">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="secondary" name="limit" value="all" data-idle data-blocked="{{ '1' if not counts.search_missing else '0' }}" {% if busy or not counts.search_missing %}disabled{% endif %}>Buscar {{ counts.search_missing }} letras pendentes</button>
+  </form>
+  <p class="form-help">Versão de análise {{ analysis_version }}. As versões impedem repetir trabalho já concluído.</p>
+</details>
 {% endblock %}

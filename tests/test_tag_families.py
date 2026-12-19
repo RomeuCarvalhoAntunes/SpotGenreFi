@@ -176,7 +176,7 @@ def test_family_cataloguing_is_idempotent_and_does_not_query_sources(tmp_path):
                 track = session.get(Track, "domain:metal")
                 assert (track.status, track.genre_id) == ("automatic", "rock-int")
                 assert (
-                    session.get(CatalogDecision, track.uri).engine_version == "rules-3"
+                    session.get(CatalogDecision, track.uri).engine_version == "rules-4"
                 )
                 assert (
                     session.scalar(select(func.count()).select_from(SourceAttempt)) == 0

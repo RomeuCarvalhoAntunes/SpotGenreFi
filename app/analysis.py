@@ -13,6 +13,7 @@ from app.spotify import RateLimited
 from app.track_data import recording_key
 from app.providers import resolve_providers
 from app.analysis_queue import AnalysisQueue
+from app.language_tasks import language_task
 
 
 def selected_tracks(query, selection):
@@ -147,6 +148,25 @@ class Analyzer:
                             "https://listenbrainz.org",
                         ),
                     )
+            elif (
+                provider == "musicbrainz"
+                and language_task(service.execution) == "metadata"
+            ):
+                with self.db.session() as session:
+                    saved = session.scalar(
+                        select(Evidence).where(
+                            Evidence.track_uri == tracks[0].uri,
+                            Evidence.provider == "musicbrainz",
+                        )
+                    )
+                    cached = (
+                        {**saved.payload, "_original_fetched_at": saved.fetched_at}
+                        if saved and fresh(saved, track=tracks[0])
+                        else {}
+                    )
+                values[tracks[0].uri] = service.enricher.musicbrainz_language(
+                    tracks[0], cached
+                )
             elif provider == "lrclib" and self.force:
                 with self.db.session() as session:
                     saved = session.scalar(
@@ -163,9 +183,7 @@ class Analyzer:
                 values[tracks[0].uri] = service.enricher.lrclib(
                     tracks[0],
                     record_id=record_id,
-                    fallback_only=bool(
-                        service.execution.get("language_search_missing")
-                    ),
+                    fallback_only=language_task(service.execution) == "search_missing",
                 )
             else:
                 values[tracks[0].uri] = getattr(service.enricher, provider)(tracks[0])

@@ -9,8 +9,9 @@ from app.providers import context_tags, recording_tags
 from app.taxonomy import REFERENCES, normalize
 from app.track_data import recording_key
 from app.tag_families import FAMILIES
+from app.language_resolution import LANGUAGE_RULES
 
-ENGINE_VERSION = "rules-3"
+ENGINE_VERSION = "rules-4"
 
 
 def digest(value):
@@ -68,9 +69,18 @@ def input_fingerprint(track, evidence, genres, as_of):
             {
                 "provider": item.provider,
                 "scope": payload.get("scope", "recording"),
+                "explicit_scope": payload.get("scope"),
                 "tags": sorted({normalize(tag) for tag in recording_tags(payload)}),
                 "context": sorted({normalize(tag) for tag in context_tags(payload)}),
                 "language": payload.get("language", "und"),
+                "language_analysis_version": payload.get("language_analysis_version"),
+                "language_metadata_version": payload.get("language_metadata_version"),
+                "language_metadata_ambiguous": bool(
+                    payload.get("language_metadata_ambiguous")
+                ),
+                "language_metadata_candidates": sorted(
+                    payload.get("language_metadata_candidates", [])
+                ),
                 "soundtrack": payload.get("soundtrack") is True,
                 "conflict": bool(payload.get("conflict")),
             }
@@ -79,6 +89,7 @@ def input_fingerprint(track, evidence, genres, as_of):
         {
             "engine": ENGINE_VERSION,
             "tag_families": FAMILIES,
+            "language_rules": LANGUAGE_RULES,
             "identity": catalog_identity(track),
             "manual_language": track.manual_language,
             "manual_date": track.manual_date,

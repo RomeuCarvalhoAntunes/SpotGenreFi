@@ -73,7 +73,10 @@ def test_reprocessing_excludes_current_analyses_missing_lyrics_and_protected_dec
         assert (
             page.status_code == 200 and "Reprocessar todas as 2 pendentes" in page.text
         )
-        assert "domain%3Afixed" not in page.text
+        # A decisão fixa não entra no reprocessamento, mas permanece visível
+        # para uma revisão explícita de idioma.
+        assert "domain%3Afixed" in page.text
+        assert "Definir idiomas com dados salvos" in page.text
         assert client.post("/languages/reprocess").status_code == 403
         assert client.post("/languages/search-missing").status_code == 403
         csrf = re.search(r'name="csrf-token" content="([^"]+)"', page.text)[1]
@@ -145,3 +148,44 @@ def test_resume_does_not_restart_completed_language_work(tmp_path):
             assert not app.state.service.work_lock.locked()
     with app.state.db.session() as session:
         assert session.scalar(select(SourceAttempt)) is None
+
+
+def test_metadata_queue_reuses_verified_identity_and_skips_completed_checks(tmp_path):
+    from app.language_metadata import METADATA_LANGUAGE_VERSION
+
+    app = create_app(Settings(tmp_path))
+    seed(app)
+    with app.state.db.session() as session:
+        for key in ("old", "new", "fixed", "manual", "no-lyrics"):
+            session.add(
+                Evidence(
+                    track_uri="domain:" + key,
+                    provider="musicbrainz",
+                    payload={
+                        "matched": True,
+                        "scope": "recording",
+                        "recording_id": "12345678-1234-1234-1234-123456789012",
+                        **(
+                            {"language_metadata_version": METADATA_LANGUAGE_VERSION}
+                            if key == "new"
+                            else {}
+                        ),
+                        **({"recording_id": "invalid"} if key == "no-lyrics" else {}),
+                    },
+                )
+            )
+    with app.state.db.session() as session:
+        assert {t.uri for t in language_queue(session)["metadata"]} == {
+            "domain:old",
+            "domain:fixed",
+        }
+    with TestClient(app) as client:
+        page = client.get("/languages")
+        csrf = re.search(r'name="csrf-token" content="([^"]+)"', page.text)[1]
+        assert client.post("/languages/query-metadata").status_code == 403
+        assert (
+            client.post(
+                "/languages/query-metadata", data={"csrf": csrf, "limit": "bad"}
+            ).status_code
+            == 400
+        )
