@@ -11,6 +11,7 @@ from app.track_data import album_images
 from app.providers import LRCLIB_QUERY_VERSION
 from app.language_metadata import METADATA_LANGUAGE_VERSION
 from app.catalog_sources import valid_mbid
+from app.language_pending import PENDING_REASONS, pending_language_reasons
 
 
 def language_queue(session):
@@ -111,6 +112,9 @@ def language_routes(service, render, redirect):
             page = max(1, min(page, max(1, (counts["unresolved"] + 49) // 50)))
             tracks = queue["unresolved"][(page - 1) * 50 : page * 50]
             covers = album_images(session, [track.uri for track in tracks])
+            pending_reasons, reason_counts = pending_language_reasons(
+                session, queue["unresolved"]
+            )
         return render(
             request,
             "languages.html",
@@ -121,6 +125,9 @@ def language_routes(service, render, redirect):
             analysis_version=LANGUAGE_ANALYSIS_VERSION,
             library_total=total,
             identified=total - counts["unresolved"],
+            pending_reasons=pending_reasons,
+            reason_counts=reason_counts,
+            reason_labels=PENDING_REASONS,
         )
 
     @router.post("/languages/reprocess")

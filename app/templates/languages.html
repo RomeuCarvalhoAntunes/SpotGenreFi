@@ -10,11 +10,19 @@
 </div>
 <p><strong>{{ identified }} de {{ library_total }}</strong> músicas com idioma registrado{% if library_total %} · {{ (identified / library_total * 100)|round(1) }}%{% endif %}.</p>
 <p class="form-help">Instrumentais informados entram nesse total. Português é um idioma identificado; a variante brasileira pode ser definida pelas suas regras.</p>
+<p class="form-help">Idioma registrado não significa confirmação manual. Análises automáticas e a regra pessoal de nacionalidade têm suas origens indicadas na ficha da música.</p>
 <section class="playlist-overview" aria-label="Pendências de idioma">
   <div><strong>{{ counts.unresolved }}</strong><span>Ainda sem idioma dominante definido</span></div>
   <div><strong>{{ counts.metadata }}</strong><span>Com metadados MusicBrainz por consultar</span></div>
   <div><strong>{{ counts.portuguese }}</strong><span>Português com variante incerta</span><p class="form-help"><a href="/review/portuguese">Conferir variante brasileira</a></p></div>
 </section>
+{% if counts.unresolved %}
+<details class="panel section">
+  <summary>Por que ainda faltam idiomas?</summary>
+  <ul>{% for key,label in reason_labels.items() if reason_counts.get(key) %}<li><strong>{{ reason_counts[key] }}</strong> · {{ label }}</li>{% endfor %}</ul>
+  <p class="form-help">Ausência de letra não indica instrumental. Texto insuficiente ou sem predominância segura permanece pendente.</p>
+</details>
+{% endif %}
 <section class="panel section">
   <h2>1. Usar os dados já salvos</h2>
   <p>Combina os idiomas informados pelas fontes, tags diretas da faixa e gravações idênticas já verificadas.</p>
@@ -51,14 +59,15 @@
       <button class="secondary" data-review data-blocked="{{ '1' if not counts.unresolved else '0' }}" {% if not review_available or not counts.unresolved %}disabled{% endif %}>Confirmar idioma das selecionadas</button>
     </div>
     <div class="table-wrap">
-      <table><thead><tr><th>Selecionar</th><th>Música</th><th>Idioma atual</th><th>Dados disponíveis</th></tr></thead>
+      <table><thead><tr><th>Selecionar</th><th>Música</th><th>Idioma atual</th><th>Motivo da pendência</th><th>Dados disponíveis</th></tr></thead>
         <tbody>{% for track in tracks %}
           <tr><td><input type="checkbox" name="uris" value="{{ track.uri }}" aria-label="Selecionar {{ track.title }}" {% if track.status == 'confirmed' %}disabled{% endif %}></td>
             <td><div class="track-with-cover">{{ album_thumb(covers.get(track.uri,''),track.title) }}<div>{{ track.title }}<span class="table-secondary">{{ track.artist_names }}</span></div></div></td>
             <td>{{ languages.get(track.language,track.language) }}</td>
+            <td>{{ reason_labels.get(pending_reasons.get(track.uri), 'Conferir evidências') }}</td>
             <td><a href="/enrichment/details?uri={{ track.uri|urlquote }}" data-modal-url="/enrichment/details?uri={{ track.uri|urlquote }}">Conferir fontes</a></td>
           </tr>
-        {% else %}<tr><td colspan="4" class="empty">Nenhuma música com idioma indefinido nesta seleção.</td></tr>{% endfor %}</tbody>
+        {% else %}<tr><td colspan="5" class="empty">Nenhuma música com idioma indefinido nesta seleção.</td></tr>{% endfor %}</tbody>
       </table>
     </div>
   </form>
