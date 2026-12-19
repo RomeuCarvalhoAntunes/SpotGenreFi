@@ -36,27 +36,33 @@
       </label>
     </div>
     <p class="filter-summary" data-source-selection-count role="status">Selecione as origens abaixo.</p>
+    <p class="form-help">Clique no card para selecionar. Use “Ver músicas” para abrir a playlist.</p>
     <div class="source-grid library-sources">
       {% for item in sources %}
         <article class="panel source-card"
                  data-source-card
                  data-source-name="{{ item.name }}">
-<a class="source-cover" href="/library/source/{{ item.id|urlquote }}" data-modal-url="/library/source/{{ item.id|urlquote }}" aria-label="Abrir {{ item.name }}">{% if item.id == 'liked' %}<img src="/static/brand/liked-songs.svg" alt="Músicas curtidas" loading="lazy">{% elif item.image %}<img src="{{ item.image }}" alt="Capa de {{ item.name }}" loading="lazy">{% else %}<span class="source-cover-fallback" aria-hidden="true">♫</span>{% endif %}</a>
-
-          <div class="source-card-tools"><label class="check source-title">
-            <input type="checkbox"
+          <input type="checkbox"
+                   class="sr-only source-card-input"
+                   id="source-{{ loop.index }}"
                    name="sources"
                    value="{{ item.id }}"
                    aria-label="Selecionar {{ item.name }}"
                    {% if item.selected %}checked{% endif %}
                    {% if item.unavailable %}disabled{% endif %}>
-            <span>Selecionar</span>
+          <label class="source-card-select" for="source-{{ loop.index }}">
+            <span class="sr-only">Selecionar {{ item.name }}</span>
           </label>
-          <span class="badge muted">{{ 'Curtidas' if item.id == 'liked' else 'Playlist' }}</span></div>
-          <h2>
-            <a href="/library/source/{{ item.id|urlquote }}"
-               data-modal-url="/library/source/{{ item.id|urlquote }}" title="{{ item.name }}">{{ item.name }}</a>
-          </h2>
+          <div class="source-cover" aria-hidden="true">
+            {% if item.id == 'liked' %}<img src="/static/brand/liked-songs.svg" alt="" loading="lazy">
+            {% elif item.image %}<img src="{{ item.image }}" alt="" loading="lazy">
+            {% else %}<span class="source-cover-fallback">♫</span>{% endif %}
+          </div>
+          <div class="source-card-tools">
+            <span class="badge muted">{{ 'Curtidas' if item.id == 'liked' else 'Playlist' }}</span>
+            <span class="source-selected" aria-hidden="true">Selecionada</span>
+          </div>
+          <h2 title="{{ item.name }}">{{ item.name }}</h2>
           <dl class="source-counts">
             <div>
               <dt>No Spotify</dt>
@@ -77,7 +83,12 @@
               </dd>
             </div>
           </dl>
-          <a href="/tracks?source={{ item.id|urlquote }}">Ver músicas importadas</a>
+          <div class="source-card-links">
+            <a href="/library/source/{{ item.id|urlquote }}"
+               data-modal-url="/library/source/{{ item.id|urlquote }}"
+               aria-label="Ver músicas de {{ item.name }}">Ver músicas</a>
+            <a href="/tracks?source={{ item.id|urlquote }}">Ver músicas importadas</a>
+          </div>
           {% if item.unavailable %}
             <p class="form-help">Origem anterior. Atualize a lista para conferir o acesso.</p>
           {% endif %}

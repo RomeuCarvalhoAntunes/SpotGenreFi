@@ -238,19 +238,24 @@ html[data-motion='paused'] [data-reveal], html[data-motion='reduced'] [data-reve
 
 /* Cinco cards por fileira no desktop, com conteúdo alinhado. */
 .library-sources { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; align-items: stretch; }
-.library-sources .source-card { padding: 1rem; display: flex; flex-direction: column; }
+.library-sources .source-card { position: relative; padding: 1rem; display: flex; flex-direction: column; transition: border-color .15s ease, box-shadow .15s ease; }
+.library-sources .source-card-select { position: absolute; inset: 0; z-index: 1; border-radius: inherit; cursor: pointer; }
+.library-sources .source-card:has(.source-card-input:checked:not(:disabled)) { border-color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
+.library-sources .source-card:has(.source-card-input:focus-visible) { outline: 3px solid var(--green); outline-offset: 3px; }
+.library-sources .source-card:has(.source-card-input:disabled) .source-card-select { cursor: not-allowed; }
+.library-sources .source-card:has(.source-card-input:not(:checked):not(:disabled)):hover { border-color: var(--muted); }
+.library-sources .source-selected { visibility: hidden; font-size: .7rem; font-weight: 650; color: var(--accent-ink); }
+.library-sources .source-card:has(.source-card-input:checked:not(:disabled)) .source-selected { visibility: visible; }
 .library-sources .source-cover { width: 100%; max-width: 160px; height: auto; aspect-ratio: 1; margin: 0 auto .85rem; flex-shrink: 0; }
 .source-card-tools { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.library-sources .source-title { margin: 0; align-items: center; font-size: .75rem; gap: .4rem; }
-.library-sources .source-title input { margin: 0; flex-shrink: 0; }
 .library-sources .badge { font-size: .7rem; padding: .2rem .4rem; }
 .library-sources .source-card h2 { margin: .75rem 0; font-size: .95rem; line-height: 1.4; min-height: 2.8em; }
-.library-sources .source-card h2 a { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; text-decoration: none; }
+.library-sources .source-card h2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .library-sources .source-counts { display: grid; grid-template-columns: 1fr; gap: .4rem; margin: 0 0 .75rem; }
 .library-sources .source-counts > div { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; min-width: 0; }
 .library-sources .source-counts dt { margin: 0; font-size: .75rem; }
 .library-sources .source-counts dd { margin: 0; font-size: 1rem; font-variant-numeric: tabular-nums; }
-.library-sources .source-card > a:last-of-type { font-size: .8rem; margin-top: auto; padding-top: .5rem; }
+.library-sources .source-card-links { position: relative; z-index: 2; display: grid; gap: .4rem; font-size: .8rem; margin-top: auto; padding-top: .5rem; }
 .account-metrics .metric, .library-counts .metric { min-width: 0; text-decoration: none; }
 .account-metrics .metric > span, .library-counts .metric > span { min-height: 2.8em; line-height: 1.4; }
 .account-metrics .metric strong, .library-counts .metric strong { font-size: clamp(1.65rem, 2.5vw, 2.3rem); white-space: nowrap; }
