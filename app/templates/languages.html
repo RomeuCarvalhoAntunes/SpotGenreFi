@@ -43,6 +43,17 @@
   <p class="form-help">Resultados concluídos ficam salvos. Traduções e metadados sem idioma predominante seguro continuam em revisão.</p>
 </section>
 <section class="section">
+  <details class="panel">
+    <summary>Outra fonte · idioma declarado no Musixmatch</summary>
+    <p>Há {{ counts.declared_language }} faixas com ISRC, créditos e duração suficientes para uma consulta adicional. A aplicação confere a gravação e usa o idioma declarado somente em registros marcados como verificados pelo provedor. Isso não representa confirmação humana.</p>
+    <p class="form-help">A chave do provedor é necessária. Cada faixa pode consumir até duas consultas; a cota depende do seu acesso. Não armazena letras nem recataloga os gêneros nesta etapa.</p>
+    {% if not musixmatch_configured %}<p>Preencha <code>MUSIXMATCH_API_KEY</code> no <code>.env</code> e reinicie a aplicação. Não envie a chave no chat.</p>{% endif %}
+    <form method="post" action="/languages/query-declared" class="actions">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button name="limit" value="50" data-idle data-blocked="{{ '1' if not counts.declared_language or not musixmatch_configured else '0' }}" {% if busy or not counts.declared_language or not musixmatch_configured %}disabled{% endif %}>Consultar até 50 idiomas declarados</button>
+      <button class="secondary" name="limit" value="all" data-idle data-blocked="{{ '1' if not counts.declared_language or not musixmatch_configured else '0' }}" {% if busy or not counts.declared_language or not musixmatch_configured %}disabled{% endif %}>Consultar {{ counts.declared_language }} pendentes</button>
+    </form>
+  </details>
   <h2>3. Conferir as dúvidas restantes</h2>
   <p class="form-help">Abra os dados de uma faixa ou confirme o idioma das selecionadas. Confirmar idioma reavalia a classificação com os dados locais.</p>
   <form method="post" action="/tracks/language">

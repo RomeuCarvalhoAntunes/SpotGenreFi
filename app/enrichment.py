@@ -206,6 +206,10 @@ def lyrics_fallback_queries(track, previous_query_version=""):
 
 
 def decode_reply(provider, status, data, collection=False, content_type=""):
+    if provider == "musixmatch" and status == 200:
+        from app.musixmatch import decode_musixmatch
+
+        return decode_musixmatch(data)
     code = (
         data.get("error") if provider == "lastfm" and isinstance(data, dict) else None
     )
@@ -297,6 +301,7 @@ class Enricher:
             "musicbrainz.org": RequestGate(1.1),
             "ws.audioscrobbler.com": RequestGate(0.5),
             "lrclib.net": RequestGate(0.25),
+            "api.musixmatch.com": RequestGate(1.1),
             "api.listenbrainz.org": RequestGate(1.1),
             "api.discogs.com": RequestGate(1.1),
         }
@@ -914,3 +919,39 @@ class Enricher:
             "query_strategy": strategy,
             "identity_method": identity_method,
         }, url
+
+    def musixmatch(self, track):
+        from app.musixmatch import validate_recording, language_payload, valid_isrc
+
+        if not self.settings.musixmatch_key:
+            raise SourceError(
+                "configuration",
+                "Configure MUSIXMATCH_API_KEY para consultar idiomas declarados.",
+            )
+        if not valid_isrc(track.isrc):
+            return {
+                "matched": False,
+                "reason": "Sem ISRC válido; não será feita associação aproximada.",
+            }, "https://www.musixmatch.com"
+        base = "https://api.musixmatch.com/ws/1.1/"
+        auth = {"apikey": self.settings.musixmatch_key, "format": "json"}
+        body = self.request(
+            base + "track.get", {**auth, "track_isrc": track.isrc.upper()}
+        )
+        recording = body.get("track") if body else None
+        if not validate_recording(track, recording):
+            return {
+                "matched": False,
+                "reason": "Gravação não confirmada por ISRC, título, versão, créditos e duração.",
+            }, "https://www.musixmatch.com"
+        body = self.request(
+            base + "track.lyrics.get", {**auth, "track_id": recording["track_id"]}
+        )
+        if not body:
+            return {
+                "matched": False,
+                "reason": "Idioma não disponibilizado pelo provedor.",
+            }, "https://www.musixmatch.com"
+        return language_payload(
+            recording, body.get("lyrics")
+        ), "https://www.musixmatch.com"

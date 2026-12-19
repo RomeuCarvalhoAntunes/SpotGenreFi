@@ -283,7 +283,10 @@ class Analyzer:
                 "reused": selected_count - len(tracks),
             }
             service._publish_execution()
-        if not self.diagnostic:
+        if (
+            not self.diagnostic
+            and language_task(service.execution) != "declared_language"
+        ):
             service.classify_cached(self.selection)
         service.progress(
             self.job_id,
@@ -304,6 +307,7 @@ class Analyzer:
             "discogs": settings.discogs_workers,
             "lastfm": 1 if settings.lastfm_mode == "web" else settings.lastfm_workers,
             "lrclib": settings.lrclib_workers,
+            "musixmatch": 1,
         }
         pools = {
             provider: ThreadPoolExecutor(
@@ -337,12 +341,15 @@ class Analyzer:
                 if uri not in canceled:
                     processed += 1
                 if not self.diagnostic and uri not in unsettled:
-                    # Fixa apenas depois das fontes terminarem, independentemente da ordem.
-                    service.classify_one(
-                        uri,
-                        seal=True,
-                        refine_language=bool(language_task(service.execution)),
-                    )
+                    if language_task(service.execution) == "declared_language":
+                        service.resolve_language_one(uri)
+                    else:
+                        # Fixa apenas depois das fontes terminarem, independentemente da ordem.
+                        service.classify_one(
+                            uri,
+                            seal=True,
+                            refine_language=bool(language_task(service.execution)),
+                        )
                 del remaining[uri]
 
         def cached(track, provider):

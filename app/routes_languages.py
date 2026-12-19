@@ -12,6 +12,7 @@ from app.providers import LRCLIB_QUERY_VERSION
 from app.language_metadata import METADATA_LANGUAGE_VERSION
 from app.catalog_sources import valid_mbid
 from app.language_pending import PENDING_REASONS, pending_language_reasons
+from app.musixmatch import valid_isrc
 
 
 def language_queue(session):
@@ -27,6 +28,13 @@ def language_queue(session):
             select(Evidence).where(Evidence.provider == "musicbrainz")
         )
     }
+    musixmatch = {
+        e.track_uri: e
+        for e in session.scalars(
+            select(Evidence).where(Evidence.provider == "musixmatch")
+        )
+    }
+    declared_language = []
     reprocess, missing, portuguese, search_missing, unresolved, metadata = (
         [],
         [],
@@ -38,6 +46,17 @@ def language_queue(session):
     for track in tracks:
         if track.language in {"mul", "und"}:
             unresolved.append(track)
+            extra = musixmatch.get(track.uri)
+            if (
+                not track.manual_language
+                and track.status != "confirmed"
+                and valid_isrc(track.isrc)
+                and track.duration_ms > 0
+                and track.title
+                and track.artist_names
+                and not (extra and fresh(extra, track=track))
+            ):
+                declared_language.append(track)
             source = mb.get(track.uri)
             if (
                 not track.manual_language
@@ -97,6 +116,7 @@ def language_queue(session):
         "search_missing": search_missing,
         "unresolved": unresolved,
         "metadata": metadata,
+        "declared_language": declared_language,
     }
 
 
@@ -128,6 +148,7 @@ def language_routes(service, render, redirect):
             pending_reasons=pending_reasons,
             reason_counts=reason_counts,
             reason_labels=PENDING_REASONS,
+            musixmatch_configured=bool(service.enricher.settings.musixmatch_key),
         )
 
     @router.post("/languages/reprocess")
@@ -238,6 +259,40 @@ def language_routes(service, render, redirect):
         return redirect(
             "/analysis",
             f"Consultando metadados de idioma de {total} gravações MusicBrainz já identificadas. Sem áudio ou texto de letras.",
+        )
+
+    @router.post("/languages/query-declared")
+    async def query_declared(request: Request):
+        form = await request.form()
+        limit = form.get("limit", "50")
+        if limit not in {"50", "all"}:
+            raise ValueError("Selecione até 50 ou todas as faixas pendentes.")
+
+        def start():
+            service.require_idle()
+            if not service.enricher.settings.musixmatch_key:
+                raise ValueError(
+                    "Preencha MUSIXMATCH_API_KEY no .env e reinicie a aplicação. Nenhuma consulta foi executada."
+                )
+            with db.session() as session:
+                tracks = language_queue(session)["declared_language"]
+                uris = [t.uri for t in (tracks[:50] if limit == "50" else tracks)]
+            if not uris:
+                raise ValueError(
+                    "Não há consultas pendentes com ISRC, créditos e duração suficientes."
+                )
+            service.start(
+                "classify",
+                selection={"uris": uris},
+                providers=["musixmatch"],
+                language_task="declared_language",
+            )
+            return len(uris)
+
+        total = await run_in_threadpool(start)
+        return redirect(
+            "/analysis",
+            f"Consultando idioma declarado de {total} gravações no Musixmatch; gêneros preservados.",
         )
 
     return router

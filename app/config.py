@@ -24,6 +24,7 @@ class Settings:
     lastfm_mode: str = "api"
     lastfm_browser_channel: str = ""
     lastfm_browser_headless: bool = True
+    musixmatch_key: str = ""
 
     @classmethod
     def from_env(cls):
@@ -33,6 +34,7 @@ class Settings:
             spotify_client_id=os.getenv("SPOTIFY_CLIENT_ID", ""),
             redirect_uri=os.getenv("SPOTIFY_REDIRECT_URI", cls.redirect_uri),
             lastfm_key=os.getenv("LASTFM_API_KEY", ""),
+            musixmatch_key=os.getenv("MUSIXMATCH_API_KEY", ""),
             contact=os.getenv("MUSICBRAINZ_CONTACT", ""),
             lastfm_workers=max(1, min(8, int(os.getenv("LASTFM_WORKERS", "4")))),
             lrclib_workers=max(1, min(8, int(os.getenv("LRCLIB_WORKERS", "4")))),

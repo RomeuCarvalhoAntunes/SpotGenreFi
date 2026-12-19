@@ -150,9 +150,10 @@ def create_app(settings=None):
     )
     app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
     templates = Jinja2Templates(directory=ROOT / "templates")
-    from app.providers import provider_labels
+    from app.providers import provider_labels, DEFAULT_PROVIDERS
 
     templates.env.globals["provider_names"] = provider_labels(settings)
+    templates.env.globals["default_providers"] = DEFAULT_PROVIDERS
     templates.env.filters["urlquote"] = lambda value: quote(str(value), safe="")
     templates.env.filters["pretty"] = lambda value: json.dumps(
         value, ensure_ascii=False, indent=2

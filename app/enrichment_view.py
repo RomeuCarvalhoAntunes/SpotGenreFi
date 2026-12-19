@@ -283,6 +283,16 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
             ("Método de identificação do idioma", available.get("analysis_method")),
             ("Versão da busca de letra", payload.get("query_version")),
             (
+                "ID Musixmatch da faixa",
+                available.get("track_id") if provider == "musixmatch" else None,
+            ),
+            ("ID da letra", available.get("lyrics_id")),
+            ("Verificação indicada pelo provedor", available.get("provider_verified")),
+            (
+                "Idioma sugerido em registro não verificado",
+                LANGUAGES.get(available.get("language_candidate")),
+            ),
+            (
                 "Estratégia da busca de letra",
                 {
                     "record_lookup": "Registro identificado ou busca exata",

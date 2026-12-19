@@ -642,12 +642,56 @@ class Service:
             if details.get("diagnostic") or outcome == "stopped":
                 return
             session.flush()
+            from app.language_tasks import language_task
+
+            if language_task(self.execution) == "declared_language":
+                return
             track = session.get(Track, uri)
             evidence = list(
                 session.scalars(select(Evidence).where(Evidence.track_uri == uri))
             )
             genres = {item.id: item for item in session.scalars(select(Genre))}
             if classify_track(session, track, evidence, genres):
+                bump(session)
+
+    def resolve_language_one(self, uri):
+        """Aplica somente idioma em tarefa dedicada; não recataloga gêneros."""
+        from app.language_resolution import resolve_language
+
+        with self.db.session() as session:
+            track = session.get(Track, uri)
+            if track is None or track.status == "confirmed" or track.manual_language:
+                return
+            source = session.scalar(
+                select(Evidence).where(
+                    Evidence.track_uri == uri, Evidence.provider == "musixmatch"
+                )
+            )
+            if not (
+                source
+                and fresh(source, track=track)
+                and source.payload.get("matched")
+                and source.payload.get("provider_verified") is True
+                and source.payload.get("language") not in {None, "und", "mul"}
+            ):
+                return
+            if track.status == "automatic":
+                changed = refine_catalogued_languages(
+                    session, select(Track).where(Track.uri == uri)
+                )
+            else:
+                evidence = list(
+                    session.scalars(select(Evidence).where(Evidence.track_uri == uri))
+                )
+                result = resolve_language(track, evidence)
+                changed = (
+                    result.language not in {"und", "mul"}
+                    and result.language != track.language
+                    and not result.conflict
+                )
+                if changed:
+                    track.language = result.language
+            if changed:
                 bump(session)
 
     def classify_cached(self, selection=None, *, seal=False, refresh=False):

@@ -4,6 +4,7 @@ TASK_PROVIDERS = {
     "reprocess": "lrclib",
     "search_missing": "lrclib",
     "metadata": "musicbrainz",
+    "declared_language": "musixmatch",
 }
 
 
