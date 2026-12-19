@@ -333,7 +333,11 @@ class Analyzer:
                     processed += 1
                 if not self.diagnostic and uri not in unsettled:
                     # Fixa apenas depois das fontes terminarem, independentemente da ordem.
-                    service.classify_one(uri, seal=True)
+                    service.classify_one(
+                        uri,
+                        seal=True,
+                        refine_language=bool(language_task(service.execution)),
+                    )
                 del remaining[uri]
 
         def cached(track, provider):

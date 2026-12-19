@@ -257,3 +257,52 @@ def test_explicit_language_resolution_refines_frozen_language_only(tmp_path):
     assert service.resolve_language_data()["languages_changed"] == 0
     with service.db.session() as session:
         assert session.get(Track, "domain:language-only").classified_at == stamp
+
+
+def test_successful_language_task_refines_only_the_completed_recording(tmp_path):
+    app = create_app(Settings(tmp_path))
+    service = app.state.service
+    with service.db.session() as session:
+        for key in ("one", "two"):
+            session.add(Track(uri="domain:" + key, title="Domain", manual_date="2002"))
+            session.flush()
+            session.add(
+                Evidence(
+                    track_uri="domain:" + key,
+                    provider="discogs",
+                    payload={"matched": True, "soundtrack": True},
+                )
+            )
+    service.classify_cached(seal=True)
+    for key in ("one", "two"):
+        service.record_source_result(
+            "domain:" + key,
+            "lrclib",
+            "matched",
+            {
+                "matched": True,
+                "language": "en",
+                "language_analysis_version": "lyrics-2",
+            },
+            "https://lrclib.net",
+        )
+    service.classify_one("domain:one", seal=True)
+    with service.db.session() as session:
+        assert session.get(Track, "domain:one").language == "und"
+        before = {
+            key: session.get(Track, "domain:" + key).classified_at
+            for key in ("one", "two")
+        }
+    service.classify_one("domain:one", seal=True, refine_language=True)
+    with service.db.session() as session:
+        one, two = (session.get(Track, "domain:" + key) for key in ("one", "two"))
+        assert (one.language, two.language) == ("en", "und")
+        assert one.genre_id == two.genre_id == "soundtrack"
+        assert one.recording_date == two.recording_date == ""
+        assert one.manual_date == two.manual_date == "2002"
+        assert session.get(CatalogDecision, one.uri).result["language"] == "en"
+        assert two.classified_at == before["two"]
+        stamp = one.classified_at
+    service.classify_one("domain:one", seal=True, refine_language=True)
+    with service.db.session() as session:
+        assert session.get(Track, "domain:one").classified_at == stamp

@@ -618,14 +618,22 @@ class Service:
     ):
         Analyzer(self, job_id, force, selection, providers).run()
 
-    def classify_one(self, uri, *, seal=False):
+    def classify_one(self, uri, *, seal=False, refine_language=False):
         with self.db.session() as session:
+            refined = (
+                refine_catalogued_languages(
+                    session, select(Track).where(Track.uri == uri)
+                )
+                if refine_language
+                else 0
+            )
             track = session.get(Track, uri)
             evidence = list(
                 session.scalars(select(Evidence).where(Evidence.track_uri == uri))
             )
             genres = {item.id: item for item in session.scalars(select(Genre))}
-            if classify_track(session, track, evidence, genres, seal=seal):
+            changed = classify_track(session, track, evidence, genres, seal=seal)
+            if changed or refined:
                 bump(session)
 
     def record_source_result(self, uri, provider, outcome, payload, url, **details):

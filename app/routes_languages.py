@@ -49,10 +49,18 @@ def language_queue(session):
                 != METADATA_LANGUAGE_VERSION
             ):
                 metadata.append(track)
+        frozen_uncertain = (
+            track.status == "automatic"
+            and track.language in {"und", "mul"}
+            and track.uri in fixed
+        )
         if (
-            track.status in {"confirmed", "automatic"}
+            track.status == "confirmed"
             or track.manual_language
-            or track.uri in fixed
+            or (
+                (track.status == "automatic" or track.uri in fixed)
+                and not frozen_uncertain
+            )
         ):
             continue
         evidence = sources.get(track.uri)

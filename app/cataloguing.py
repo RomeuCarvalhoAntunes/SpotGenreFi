@@ -235,10 +235,18 @@ def classify_saved(session, query, *, seal=False, refresh=False):
 def refine_catalogued_languages(session, query):
     """Ação explícita de idioma: mantém gênero, datas e confirmações manuais."""
     tracks = list(session.scalars(query))
+    if not tracks:
+        return 0
+    uris = [track.uri for track in tracks]
     genres = {g.id: g for g in session.scalars(select(Genre))}
-    decisions = {d.track_uri: d for d in session.scalars(select(CatalogDecision))}
+    decisions = {
+        d.track_uri: d
+        for d in session.scalars(
+            select(CatalogDecision).where(CatalogDecision.track_uri.in_(uris))
+        )
+    }
     evidence = defaultdict(list)
-    for item in session.scalars(select(Evidence)):
+    for item in session.scalars(select(Evidence).where(Evidence.track_uri.in_(uris))):
         evidence[item.track_uri].append(item)
     count = 0
     for track in tracks:

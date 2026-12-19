@@ -189,3 +189,56 @@ def test_metadata_queue_reuses_verified_identity_and_skips_completed_checks(tmp_
             ).status_code
             == 400
         )
+
+
+def test_frozen_uncertain_language_can_be_reprocessed_without_reopening_known_or_manual(
+    tmp_path,
+):
+    from app.classification_inputs import catalog_identity
+
+    app = create_app(Settings(tmp_path))
+    with app.state.db.session() as session:
+        for key, language, manual, status, version in (
+            ("uncertain", "mul", "", "automatic", ""),
+            ("current", "mul", "", "automatic", LANGUAGE_ANALYSIS_VERSION),
+            ("known", "en", "", "automatic", ""),
+            ("manual", "mul", "en", "automatic", ""),
+            ("confirmed", "mul", "", "confirmed", ""),
+        ):
+            track = Track(
+                uri="domain:" + key,
+                title="Domain",
+                language=language,
+                status=status,
+                manual_language=manual,
+                genre_id="soundtrack",
+            )
+            session.add(track)
+            session.flush()
+            session.add(
+                CatalogDecision(
+                    track_uri=track.uri,
+                    identity=catalog_identity(track),
+                    input_hash="domain",
+                    engine_version="rules-3",
+                    taxonomy_revision=1,
+                    manual_language=manual,
+                    result={"language": language, "genre_id": "soundtrack"},
+                )
+            )
+            session.add(
+                Evidence(
+                    track_uri=track.uri,
+                    provider="lrclib",
+                    payload={
+                        "matched": True,
+                        "record_id": 123,
+                        "language": language,
+                        "language_analysis_version": version,
+                    },
+                )
+            )
+    with app.state.db.session() as session:
+        assert {t.uri for t in language_queue(session)["reprocess"]} == {
+            "domain:uncertain"
+        }
