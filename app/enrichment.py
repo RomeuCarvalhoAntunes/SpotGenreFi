@@ -164,6 +164,8 @@ def choose_lyrics(track, records, *, allow_primary_credit=False):
             if isinstance(duration, (int, float)) and duration > 0
             else None
         )
+        if track.duration_ms and duration is None:
+            continue
         if same_recording(
             track, item.get("trackName", ""), [item.get("artistName", "")], duration
         ) or (allow_primary_credit and lyrics_primary_credit_match(track, item)):
@@ -186,6 +188,21 @@ def choose_lyrics(track, records, *, allow_primary_credit=False):
         for item in candidates
     }
     return candidates[0] if len(identities) == 1 else None
+
+
+def lyrics_fallback_queries(track, previous_query_version=""):
+    """Amplia a recuperação de candidatos, sem alterar a validação da gravação."""
+    if previous_query_version == LRCLIB_QUERY_VERSION:
+        return []
+    title = title_identity(track.title)[0]
+    artist = artist_words(track.artists[0].get("name", "")) if track.artists else ""
+    if not title or not artist:
+        return []
+    queries = []
+    if previous_query_version != "lyrics-search-3":
+        queries.append(("normalized_credit", {"q": title + " " + artist}))
+    queries.append(("title_search", {"q": title}))
+    return queries
 
 
 def decode_reply(provider, status, data, collection=False, content_type=""):
@@ -784,7 +801,9 @@ class Enricher:
             "reason": "Evidência consultada por faixa.",
         }, url
 
-    def lrclib(self, track, *, record_id=None, fallback_only=False):
+    def lrclib(
+        self, track, *, record_id=None, fallback_only=False, previous_query_version=""
+    ):
         artist = track.artists[0]["name"] if track.artists else ""
         params = {"artist_name": artist, "track_name": track.title}
         if track.album:
@@ -810,9 +829,11 @@ class Enricher:
         if not fallback_only and item is None and track.album and track.duration_ms:
             item = self.request("https://lrclib.net/api/get", params)
         url = "https://lrclib.net"
+        strategy = "record_lookup" if not fallback_only else "no_query"
         candidates = [item] if item else []
         selected = choose_lyrics(track, candidates, allow_primary_credit=True)
         if selected is None and not fallback_only:
+            strategy = "track_and_artist"
             candidates = (
                 self.request(
                     "https://lrclib.net/api/search",
@@ -822,13 +843,24 @@ class Enricher:
                 or []
             )
             selected = choose_lyrics(track, candidates, allow_primary_credit=True)
-        if selected is None:
-            # Busca alternativa explícita: remove acentos/pontuação da consulta,
-            # mantendo a conferência rigorosa de versão, créditos e duração.
-            query = title_identity(track.title)[0] + " " + artist_words(artist)
+        alternatives = lyrics_fallback_queries(
+            track, previous_query_version if fallback_only else ""
+        )
+        for alternative_strategy, query_params in alternatives:
+            if selected is not None:
+                break
+            strategy = alternative_strategy
+            report = getattr(self.context, "report", None)
+            if report:
+                report(
+                    "fallback",
+                    "Buscando candidatos por título; os critérios de gravação permanecem obrigatórios."
+                    if strategy == "title_search"
+                    else "Buscando candidatos por título e crédito normalizados.",
+                )
             candidates = (
                 self.request(
-                    "https://lrclib.net/api/search", {"q": query}, collection=True
+                    "https://lrclib.net/api/search", query_params, collection=True
                 )
                 or []
             )
@@ -837,6 +869,7 @@ class Enricher:
             return {
                 "matched": False,
                 "query_version": LRCLIB_QUERY_VERSION,
+                "query_strategy": strategy,
                 "reason": "Letra ausente ou identidade e versão ambíguas após as buscas.",
             }, url
         item = selected
@@ -858,6 +891,10 @@ class Enricher:
             return {
                 "matched": True,
                 "conflict": True,
+                "query_version": LRCLIB_QUERY_VERSION,
+                "query_strategy": strategy,
+                "record_id": item.get("id"),
+                "identity_method": identity_method,
                 "reason": "A fonte indicou instrumental e também forneceu letra.",
             }, url
         analysis = (
@@ -874,5 +911,6 @@ class Enricher:
             **analysis,
             "record_id": item.get("id"),
             "query_version": LRCLIB_QUERY_VERSION,
+            "query_strategy": strategy,
             "identity_method": identity_method,
         }, url

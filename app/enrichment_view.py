@@ -283,6 +283,16 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
             ("Método de identificação do idioma", available.get("analysis_method")),
             ("Versão da busca de letra", payload.get("query_version")),
             (
+                "Estratégia da busca de letra",
+                {
+                    "record_lookup": "Registro identificado ou busca exata",
+                    "track_and_artist": "Título e artista",
+                    "normalized_credit": "Título e crédito normalizados",
+                    "title_search": "Busca por título, com validação completa dos candidatos",
+                    "no_query": "Busca desta versão já concluída",
+                }.get(payload.get("query_strategy")),
+            ),
+            (
                 "Versão dos metadados de idioma",
                 payload.get("language_metadata_version"),
             ),

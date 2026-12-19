@@ -184,6 +184,11 @@ class Analyzer:
                     tracks[0],
                     record_id=record_id,
                     fallback_only=language_task(service.execution) == "search_missing",
+                    previous_query_version=(
+                        saved.payload.get("query_version", "")
+                        if saved and fresh(saved, track=tracks[0])
+                        else ""
+                    ),
                 )
             else:
                 values[tracks[0].uri] = getattr(service.enricher, provider)(tracks[0])

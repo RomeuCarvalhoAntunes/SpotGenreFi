@@ -168,3 +168,36 @@ def test_compound_artist_credits_match_equivalent_connectors():
     )
     assert same_recording(track, "Domain", ["First e Second"], 180000)
     assert not same_recording(track, "Domain", ["Other"], 180000)
+
+
+def test_title_fallback_skips_queries_already_completed_and_still_validates_identity():
+    from app.enrichment import lyrics_fallback_queries
+    from app.providers import LRCLIB_QUERY_VERSION
+
+    track = SimpleNamespace(
+        title="Domain - Live",
+        artists=[{"name": "Credit"}],
+        duration_ms=180000,
+        album="Album",
+    )
+    assert lyrics_fallback_queries(track, "lyrics-search-3") == [
+        ("title_search", {"q": "domain live"})
+    ]
+    assert lyrics_fallback_queries(track, LRCLIB_QUERY_VERSION) == []
+    assert len(lyrics_fallback_queries(track)) == 2
+    item = {
+        "id": 1,
+        "trackName": "Domain - Live",
+        "artistName": "Credit",
+        "duration": 180,
+        "albumName": "Album",
+        "plainLyrics": "domain words",
+    }
+    assert choose_lyrics(track, [item]) == item
+    for field, value in [
+        ("artistName", "Other"),
+        ("trackName", "Domain"),
+        ("duration", None),
+        ("duration", 183),
+    ]:
+        assert choose_lyrics(track, [{**item, field: value}]) is None
