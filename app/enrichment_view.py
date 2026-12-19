@@ -281,6 +281,15 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
             ),
             ("Método de identificação do idioma", available.get("analysis_method")),
             ("Versão da busca de letra", payload.get("query_version")),
+            (
+                "Verificação da letra",
+                {
+                    "full_credit": "Créditos completos",
+                    "exact_album_duration_primary_credit": "Crédito principal, título, versão, álbum e duração coincidentes; créditos secundários não informados",
+                }.get(
+                    available.get("identity_method"), available.get("identity_method")
+                ),
+            ),
             ("Palavras analisadas", available.get("analyzed_words")),
             ("Palavras em blocos sem idioma seguro", available.get("unresolved_words")),
             ("Blocos analisados", available.get("analysis_blocks")),

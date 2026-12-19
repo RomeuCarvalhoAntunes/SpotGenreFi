@@ -126,7 +126,34 @@ def choose_recording(track, records):
     return next(iter(candidates.values())) if len(candidates) == 1 else None
 
 
-def choose_lyrics(track, records):
+def lyrics_primary_credit_match(track, item):
+    """Aceita crédito secundário omitido somente com álbum e duração exatos."""
+    if len(track.artists) < 2 or not track.album or not track.duration_ms:
+        return False
+    if (
+        artist_words(item.get("artistName", ""))
+        != artist_words(track.artists[0].get("name", ""))
+        or words(item.get("albumName", "")) != words(track.album)
+        or words(item.get("trackName", "")) != words(track.title)
+    ):
+        return False
+    duration = item.get("duration")
+    if type(duration) not in (int, float) or duration <= 0:
+        return False
+    from types import SimpleNamespace
+
+    primary = SimpleNamespace(
+        title=track.title, artists=track.artists[:1], duration_ms=track.duration_ms
+    )
+    return same_recording(
+        primary,
+        item.get("trackName", ""),
+        [item.get("artistName", "")],
+        round(duration * 1000),
+    )
+
+
+def choose_lyrics(track, records, *, allow_primary_credit=False):
     candidates = []
     for item in records:
         if not isinstance(item, dict):
@@ -139,7 +166,7 @@ def choose_lyrics(track, records):
         )
         if same_recording(
             track, item.get("trackName", ""), [item.get("artistName", "")], duration
-        ):
+        ) or (allow_primary_credit and lyrics_primary_credit_match(track, item)):
             candidates.append(item)
     exact_album = [
         item
@@ -728,13 +755,16 @@ class Enricher:
             if not fallback_only and type(record_id) is int and record_id > 0
             else None
         )
-        if item is not None and choose_lyrics(track, [item]) is None:
+        if (
+            item is not None
+            and choose_lyrics(track, [item], allow_primary_credit=True) is None
+        ):
             item = None
         if not fallback_only and item is None and track.album and track.duration_ms:
             item = self.request("https://lrclib.net/api/get", params)
         url = "https://lrclib.net"
         candidates = [item] if item else []
-        selected = choose_lyrics(track, candidates)
+        selected = choose_lyrics(track, candidates, allow_primary_credit=True)
         if selected is None and not fallback_only:
             candidates = (
                 self.request(
@@ -744,7 +774,7 @@ class Enricher:
                 )
                 or []
             )
-            selected = choose_lyrics(track, candidates)
+            selected = choose_lyrics(track, candidates, allow_primary_credit=True)
         if selected is None:
             # Busca alternativa explícita: remove acentos/pontuação da consulta,
             # mantendo a conferência rigorosa de versão, créditos e duração.
@@ -755,7 +785,7 @@ class Enricher:
                 )
                 or []
             )
-            selected = choose_lyrics(track, candidates)
+            selected = choose_lyrics(track, candidates, allow_primary_credit=True)
         if selected is None:
             return {
                 "matched": False,
@@ -763,6 +793,18 @@ class Enricher:
                 "reason": "Letra ausente ou identidade e versão ambíguas após as buscas.",
             }, url
         item = selected
+        identity_method = (
+            "full_credit"
+            if same_recording(
+                track,
+                item.get("trackName", ""),
+                [item.get("artistName", "")],
+                round(item["duration"] * 1000)
+                if type(item.get("duration")) in (int, float) and item["duration"] > 0
+                else None,
+            )
+            else "exact_album_duration_primary_credit"
+        )
         instrumental = item.get("instrumental") is True
         text = item.get("plainLyrics") or item.get("syncedLyrics") or ""
         if instrumental and text.strip():
@@ -785,4 +827,5 @@ class Enricher:
             **analysis,
             "record_id": item.get("id"),
             "query_version": LRCLIB_QUERY_VERSION,
+            "identity_method": identity_method,
         }, url

@@ -10,7 +10,7 @@ PROVIDER_NAMES = {
 PROVIDERS = tuple(PROVIDER_NAMES)
 LISTENBRAINZ_BATCH_SIZE = 1000
 LISTENBRAINZ_BATCH_WAIT = 10
-LRCLIB_QUERY_VERSION = "lyrics-search-2"
+LRCLIB_QUERY_VERSION = "lyrics-search-3"
 PROVIDER_HOSTS = {
     "musicbrainz": "musicbrainz.org",
     "listenbrainz": "api.listenbrainz.org",
