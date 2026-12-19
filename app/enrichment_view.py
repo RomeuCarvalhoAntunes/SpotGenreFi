@@ -513,7 +513,12 @@ def build_row(
         else None
     )
     resolved = resolve_language(track, evidence, as_of=as_of)
-    if resolved.language == track.language and track.language != "und":
+    if (
+        not track.manual_language
+        and track.status != "confirmed"
+        and resolved.language == track.language
+        and track.language != "und"
+    ):
         language_origin = resolved.origin
     direct_tags = {
         name: source["payload"].get("tags", [])

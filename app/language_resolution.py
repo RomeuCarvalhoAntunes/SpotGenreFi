@@ -98,8 +98,16 @@ def resolve_language(track, evidence, *, as_of=None):
                 mixed = True
         elif language not in {None, "und"}:
             values.add(language)
+            provider = PROVIDER_NAMES.get(item.provider, item.provider)
             origins.add(
-                PROVIDER_NAMES.get(item.provider, item.provider)
+                (
+                    "Instrumental informado pela fonte · "
+                    if payload.get("instrumental") is True
+                    else "Análise automática da letra · "
+                )
+                + provider
+                if item.provider == "lrclib"
+                else provider
                 + (
                     " · idioma da obra vinculada"
                     if payload.get("language_metadata_version")
@@ -140,7 +148,8 @@ def resolve_language(track, evidence, *, as_of=None):
             return LanguageResolution(
                 "pt-BR",
                 ("pt-BR",),
-                "Português informado + tag brasileira direta · "
+                " / ".join(sorted(origins))
+                + " · variante brasileira pela regra pessoal de tag direta · "
                 + ", ".join(sorted(brazil)),
                 inferred=True,
             )

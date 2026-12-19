@@ -382,3 +382,14 @@ def test_divergences_and_local_time(tmp_path):
         == "https://service.example/path"
     )
     assert public_link("https://user:password@service.example/path") == ""
+
+
+def test_matching_external_language_does_not_hide_manual_confirmation(tmp_path):
+    app = create_app(Settings(tmp_path))
+    seed(app)
+    with app.state.db.session() as session:
+        track = session.get(Track, "domain:complete")
+        track.status = "confirmed"
+    row = row_for(app, "domain:complete")
+    assert row["values"]["language_origin"] == "Confirmado por você"
+    assert row["cells"]["language"]["origin"] == "Confirmado por você"

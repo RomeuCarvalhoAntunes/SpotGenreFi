@@ -94,3 +94,17 @@ def test_explicit_language_tags_conflicts_and_current_mixed_results():
         ).language
         == "und"
     )
+
+
+def test_lyrics_detection_and_regional_rule_are_never_presented_as_manual_confirmation():
+    result = resolve_language(
+        track(),
+        [evidence("lrclib", language="en", language_analysis_version="lyrics-2")],
+    )
+    assert result.language == "en" and "Análise automática da letra" in result.origin
+    result = resolve_language(
+        track(),
+        [evidence("lrclib", language="pt"), evidence("lastfm", tags=["brasil"])],
+    )
+    assert result.language == "pt-BR" and result.inferred
+    assert "Análise automática" in result.origin and "regra pessoal" in result.origin
