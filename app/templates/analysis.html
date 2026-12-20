@@ -129,7 +129,7 @@
                 {% for item in provider_health %}<label class="check"><input type="checkbox"
                                                                              name="providers"
                                                                              value="{{ item.provider }}"
-                                                                             {% if item.provider in default_providers %}checked{% endif %}>{{ item.name }}</label>{% endfor %}
+                                                                             checked>{{ item.name }}</label>{% endfor %}
             </div>
             <button data-idle
                     data-blocked="{{ '1' if not stats.total else '0' }}"
@@ -163,7 +163,7 @@
                 <div class="inline-controls">
                     {% for provider,label in provider_names.items() %}
                         <label class="check">
-                            <input type="checkbox" name="providers" value="{{ provider }}" {% if provider in default_providers %}checked{% endif %}>{{ label }}
+                            <input type="checkbox" name="providers" value="{{ provider }}" checked>{{ label }}
                         </label>
                     {% endfor %}
                 </div>

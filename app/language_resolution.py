@@ -110,8 +110,7 @@ def resolve_language(track, evidence, *, as_of=None):
                 else provider
                 + (
                     " · idioma da obra vinculada"
-                    if item.provider == "musicbrainz"
-                    and payload.get("language_metadata_version")
+                    if payload.get("language_metadata_version")
                     else ""
                 )
             )

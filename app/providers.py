@@ -6,10 +6,8 @@ PROVIDER_NAMES = {
     "discogs": "Discogs",
     "lastfm": "Last.fm",
     "lrclib": "LRCLIB",
-    "musixmatch": "Musixmatch",
 }
 PROVIDERS = tuple(PROVIDER_NAMES)
-DEFAULT_PROVIDERS = tuple(name for name in PROVIDERS if name != "musixmatch")
 LISTENBRAINZ_BATCH_SIZE = 1000
 LISTENBRAINZ_BATCH_WAIT = 10
 LRCLIB_QUERY_VERSION = "lyrics-search-4"
@@ -19,7 +17,6 @@ PROVIDER_HOSTS = {
     "discogs": "api.discogs.com",
     "lastfm": "ws.audioscrobbler.com",
     "lrclib": "lrclib.net",
-    "musixmatch": "api.musixmatch.com",
 }
 
 
@@ -45,7 +42,7 @@ def context_tags(payload):
 
 def resolve_providers(providers=None):
     """ListenBrainz precisa da identidade da gravação verificada no MusicBrainz."""
-    selected = set(DEFAULT_PROVIDERS if providers is None else providers)
+    selected = set(PROVIDERS if providers is None else providers)
     if not selected or not selected <= set(PROVIDERS):
         raise ValueError("Selecione ao menos uma fonte de análise válida.")
     if "listenbrainz" in selected:

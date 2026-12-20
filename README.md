@@ -230,11 +230,3 @@ Letras não são obrigatórias. Não há garantia de identificar 100% da bibliot
 Ao **Categorizar com dados salvos**, o sistema também reaproveita idiomas de registros LRCLIB já verificados para a mesma gravação em outras URIs. Exige ISRC válido coincidente, título/versão, créditos completos em ambos os sentidos e duração compatível. Fontes com idiomas divergentes e decisões manuais ficam fora. O registro conserva a data original e informa reaproveitamento com zero requisições; letras e tags de gênero não são copiadas.
 
 A tela **Idiomas** mostra o motivo de cada pendência e um resumo recolhido por causa: letra não localizada, texto insuficiente, predominância indefinida, divergências ou evidência ausente. A contagem de idiomas registrados descreve preenchimento, não confirmação manual nem garantia de precisão. Ausência de letra nunca classifica uma faixa como instrumental.
-
-## Idioma declarado no Musixmatch
-
-A ação opcional em **Idiomas → Outra fonte** usa a [API oficial](https://www.postman.com/musixmatch-dev/musixmatch-apis/collection/pqm8o6w/lyrics-api). Preencha `MUSIXMATCH_API_KEY` no `.env` e reinicie. A chave e a cota dependem do seu acesso ao provedor; a integração não presume gratuidade ou volume de consultas disponível. Teste até 50 faixas antes de selecionar toda a fila.
-
-A consulta exige ISRC, título, créditos, versão e duração compatíveis. O idioma só é aplicado quando vem do campo explícito `lyrics_language` e o registro indica `verified=1`. Registros não verificados oferecem apenas uma indicação para revisão; ausência, restrição e conflito não criam idioma. O código não armazena letras nem as expõe em logs. Cada faixa pode exigir duas consultas, com intervalo mínimo de 1,1 segundo.
-
-A fonte fica desmarcada nas análises e diagnósticos padrão. A tarefa dedicada considera apenas idiomas pendentes e consultas ausentes ou com falha; resultados concluídos não vencem. Pode ser parada e retomada com os mesmos controles das outras fontes. A tarefa aplica somente o idioma, preservando gêneros, sugestões e revisões. A marca de verificação é informação do provedor, não confirmação humana nem garantia absoluta de precisão. Sem uma chave válida, é possível validar os contratos localmente, mas não atestar a cobertura real dessa fonte.
