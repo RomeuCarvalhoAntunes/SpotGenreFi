@@ -64,7 +64,8 @@ def reuse_verified_languages(session, query):
     reused = 0
     for track in targets:
         if (
-            track.status in {"automatic", "confirmed"}
+            track.status == "confirmed"
+            or track.language not in {"und", "mul"}
             or track.manual_language
             or track.duration_ms <= 0
         ):

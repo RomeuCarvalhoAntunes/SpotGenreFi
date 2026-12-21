@@ -205,9 +205,11 @@ class Analyzer:
                     track,
                     provider,
                     "done",
-                    "Evidência recebida."
-                    if payload.get("matched")
-                    else payload.get("reason", "Sem correspondência segura."),
+                    (
+                        "Evidência recebida."
+                        if payload.get("matched")
+                        else payload.get("reason", "Sem correspondência segura.")
+                    ),
                 )
             return result("done", values)
         except OperationStopped:
@@ -283,13 +285,15 @@ class Analyzer:
                 "reused": selected_count - len(tracks),
             }
             service._publish_execution()
-        if not self.diagnostic:
+        if not self.diagnostic and not language_task(service.execution):
             service.classify_cached(self.selection)
         service.progress(
             self.job_id,
-            stage="Verificando fontes"
-            if self.diagnostic
-            else "Consultando dados e classificando",
+            stage=(
+                "Verificando fontes"
+                if self.diagnostic
+                else "Consultando dados e classificando"
+            ),
             total=len(tracks),
             processed=0,
         )
@@ -439,11 +443,15 @@ class Analyzer:
                             outcome = (
                                 "stopped"
                                 if state in {"paused", "canceled"}
-                                else error.outcome
-                                if error
-                                else "matched"
-                                if payload.get("matched")
-                                else "no_match"
+                                else (
+                                    error.outcome
+                                    if error
+                                    else (
+                                        "matched"
+                                        if payload.get("matched")
+                                        else "no_match"
+                                    )
+                                )
                             )
                             service.record_source_result(
                                 uri,

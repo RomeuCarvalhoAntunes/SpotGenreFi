@@ -18,9 +18,13 @@ from app.cataloguing import (
     classify_saved,
     classify_track,
     review_token,
-    refine_catalogued_languages,
 )
-from app.providers import PROVIDERS, provider_labels, resolve_providers
+from app.providers import (
+    PROVIDERS,
+    LANGUAGE_PROVIDERS,
+    provider_labels,
+    resolve_providers,
+)
 from app.jobs import OperationStopped, check_stop
 from app.evidence import fresh, latest_attempts, OUTCOMES, FAILURES, save_result
 from app.insights import dashboard_insights
@@ -35,6 +39,7 @@ from app.domain import (
 )
 from app.models import (
     Evidence,
+    LanguageDecision,
     CatalogDecision,
     SourceAttempt,
     Genre,
@@ -87,6 +92,7 @@ class Service:
                 CalibrationSample,
                 SourceAttempt,
                 Evidence,
+                LanguageDecision,
                 CatalogDecision,
                 Origin,
                 Preview,
@@ -140,6 +146,11 @@ class Service:
 
     @property
     def review_available(self):
+        if (
+            self.work_lock.locked()
+            and self.execution.get("language_task") == "complete"
+        ):
+            return False
         return (
             not self.work_lock.locked()
             or self.running_kind == "classify"
@@ -193,12 +204,20 @@ class Service:
     ):
         if kind not in {"import", "classify", "diagnose", "sync", "cleanup"}:
             raise ValueError("Operação desconhecida.")
-        providers = resolve_providers(providers)
+        providers = (
+            LANGUAGE_PROVIDERS
+            if language_task == "complete"
+            else resolve_providers(providers)
+        )
         from app.language_tasks import TASK_PROVIDERS
 
         if language_task and (
             language_task not in TASK_PROVIDERS
-            or providers != (TASK_PROVIDERS[language_task],)
+            or (
+                language_task != "complete"
+                and providers != (TASK_PROVIDERS[language_task],)
+            )
+            or kind != "classify"
         ):
             raise ValueError(
                 "Tarefa de idioma incompatível com as fontes selecionadas."
@@ -256,7 +275,12 @@ class Service:
                 scope = self.execution.get("selection")
                 self.enrich_and_classify(job_id, force, scope, providers)
             elif kind == "classify":
-                self.enrich_and_classify(job_id, force, selection, providers)
+                if self.execution.get("language_task") == "complete":
+                    from app.language_workflow import LanguageWorkflow
+
+                    LanguageWorkflow(self, job_id, selection).run()
+                else:
+                    self.enrich_and_classify(job_id, force, selection, providers)
             elif kind == "diagnose":
                 with self.db.session() as session:
                     track = session.scalar(
@@ -620,26 +644,33 @@ class Service:
 
     def classify_one(self, uri, *, seal=False, refine_language=False):
         with self.db.session() as session:
-            refined = (
-                refine_catalogued_languages(
-                    session, select(Track).where(Track.uri == uri)
+            if refine_language:
+                from app.language_decisions import apply_language
+
+                track = session.get(Track, uri)
+                evidence = list(
+                    session.scalars(select(Evidence).where(Evidence.track_uri == uri))
                 )
-                if refine_language
-                else 0
-            )
+                if apply_language(session, track, evidence):
+                    bump(session)
+                return
             track = session.get(Track, uri)
             evidence = list(
                 session.scalars(select(Evidence).where(Evidence.track_uri == uri))
             )
             genres = {item.id: item for item in session.scalars(select(Genre))}
             changed = classify_track(session, track, evidence, genres, seal=seal)
-            if changed or refined:
+            if changed:
                 bump(session)
 
     def record_source_result(self, uri, provider, outcome, payload, url, **details):
         with self.db.session() as session:
             save_result(session, uri, provider, outcome, payload, url, **details)
             if details.get("diagnostic") or outcome == "stopped":
+                return
+            from app.language_tasks import language_task
+
+            if language_task(self.execution):
                 return
             session.flush()
             track = session.get(Track, uri)
@@ -683,8 +714,21 @@ class Service:
             before = {track.uri: track.language for track in tracks}
             reused = reuse_verified_languages(session, query)
             session.flush()
-            refined = refine_catalogued_languages(session, query)
-            summary = classify_saved(session, query, seal=True)
+            from app.language_decisions import apply_language
+
+            refined = 0
+            for track in tracks:
+                evidence = list(
+                    session.scalars(
+                        select(Evidence).where(Evidence.track_uri == track.uri)
+                    )
+                )
+                changed = apply_language(session, track, evidence)
+                refined += bool(changed and track.status == "automatic")
+            summary = {
+                "changed": sum(track.language != before[track.uri] for track in tracks),
+                "evaluated": len(tracks),
+            }
             summary.update(
                 reused_recordings=reused,
                 refined_catalogued_languages=refined,
@@ -722,9 +766,11 @@ class Service:
                         "provider": provider,
                         "name": provider_labels(self.enricher.settings)[provider],
                         "attempt": item,
-                        "label": OUTCOMES.get(outcome, "Não verificada")
-                        if item
-                        else "Não verificada",
+                        "label": (
+                            OUTCOMES.get(outcome, "Não verificada")
+                            if item
+                            else "Não verificada"
+                        ),
                     }
                 )
             return latest
@@ -773,9 +819,11 @@ class Service:
                         "count": len(uris),
                         "accepted": accepted,
                         "pending": len(uris) - accepted,
-                        "selected": selection.get("liked", False)
-                        if key == "liked"
-                        else key in selection.get("playlists", []),
+                        "selected": (
+                            selection.get("liked", False)
+                            if key == "liked"
+                            else key in selection.get("playlists", [])
+                        ),
                     }
                 )
             return sorted(
@@ -907,16 +955,16 @@ class Service:
             if not tracks or any(track is None for track in tracks):
                 raise ValueError("Selecione faixas válidas.")
             selected = [track.uri for track in tracks if track.status != "confirmed"]
+            from app.language_decisions import apply_language
+
             for track in tracks:
                 if track.uri in selected:
-                    track.manual_language = language
-            session.flush()
-            classify_saved(
-                session,
-                select(Track).where(Track.uri.in_(selected)),
-                seal=True,
-                refresh=True,
-            )
+                    evidence = list(
+                        session.scalars(
+                            select(Evidence).where(Evidence.track_uri == track.uri)
+                        )
+                    )
+                    apply_language(session, track, evidence, manual=language)
             bump(session)
 
     def marker(self, session, playlist):
@@ -1034,9 +1082,9 @@ class Service:
                 if not spotify_id:
                     spotify_id = self.spotify.create_playlist(plan["name"], marker)
                     with self.db.session() as session:
-                        session.get(
-                            Playlist, plan["playlist_id"]
-                        ).spotify_id = spotify_id
+                        session.get(Playlist, plan["playlist_id"]).spotify_id = (
+                            spotify_id
+                        )
                 if (
                     plan["order_changed"]
                     or plan["remote"]["id"] is None
@@ -1240,9 +1288,11 @@ class Service:
             execution = (
                 live_execution
                 if last_job and last_job.id == live_job
-                else deepcopy(get_setting(session, "job:" + last_job.id, {}))
-                if last_job
-                else {}
+                else (
+                    deepcopy(get_setting(session, "job:" + last_job.id, {}))
+                    if last_job
+                    else {}
+                )
             )
             if not last_job or last_job.state != "running":
                 execution["active"] = {}
@@ -1259,19 +1309,21 @@ class Service:
                 ),
                 "connected": connected,
                 "account": account if connected else {},
-                "spotify_liked": get_setting(session, "liked_total", {}).get("total")
-                if connected
-                else 0,
-                "spotify_playlists": get_setting(session, "playlist_total", {}).get(
-                    "total"
-                )
-                if connected
-                else 0,
+                "spotify_liked": (
+                    get_setting(session, "liked_total", {}).get("total")
+                    if connected
+                    else 0
+                ),
+                "spotify_playlists": (
+                    get_setting(session, "playlist_total", {}).get("total")
+                    if connected
+                    else 0
+                ),
                 "available_playlists": (
-                    len(available["items"]) if available is not None else None
-                )
-                if connected
-                else 0,
+                    (len(available["items"]) if available is not None else None)
+                    if connected
+                    else 0
+                ),
                 "accepted": accepted,
                 "automatic": automatic,
                 "confirmed": confirmed,

@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.language_resolution import resolve_language
+from app.language_detection import LANGUAGE_ANALYSIS_VERSION
 
 
 def evidence(
@@ -78,7 +79,11 @@ def test_explicit_language_tags_conflicts_and_current_mixed_results():
     mixed = resolve_language(
         track(),
         [
-            evidence("lrclib", language="mul", language_analysis_version="lyrics-2"),
+            evidence(
+                "lrclib",
+                language="mul",
+                language_analysis_version=LANGUAGE_ANALYSIS_VERSION,
+            ),
             evidence("lastfm", tags=["brazilian"]),
         ],
     )

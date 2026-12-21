@@ -59,7 +59,7 @@ class Database:
                     genre.parents = profile.parents
                     genre.dominant = profile.dominant
             if not session.get(Setting, "schema_version"):
-                session.add(Setting(key="schema_version", value={"number": 3}))
+                session.add(Setting(key="schema_version", value={"number": 4}))
             if not session.get(Setting, "revision"):
                 session.add(Setting(key="revision", value={"number": 1, "taxonomy": 1}))
             for job in session.scalars(select(Job).where(Job.state == "running")):
@@ -83,9 +83,9 @@ class Database:
                         "Catálogo sem versão compatível. Preserve o arquivo e confira sua origem."
                     ) from None
                 previous = json.loads(row[0]).get("number") if row else None
-                if previous not in (1, 2, 3):
+                if previous not in (1, 2, 3, 4):
                     raise ValueError("Versão de catálogo incompatível.")
-        if previous in (1, 2) and backup:
+        if previous in (1, 2, 3) and backup:
             self.backup()
         with self.engine.begin() as connection:
             connection.exec_driver_sql("BEGIN IMMEDIATE")
@@ -108,12 +108,30 @@ class Database:
                             request_count=0,
                         )
                     )
-            if previous in (1, 2):
+            if previous in (1, 2, 3):
+                # Preserve a procedência desconhecida de resultados antigos.
+                connection.exec_driver_sql(
+                    "INSERT INTO language_decisions "
+                    "(track_uri, identity, language, state, origin, candidates, "
+                    "input_hash, rules_version, completed_version, updated_at) "
+                    "SELECT uri, '', language, "
+                    "CASE WHEN manual_language != '' OR status = 'confirmed' THEN 'manual' "
+                    "WHEN language IN ('und', 'mul') THEN 'pending' ELSE 'preserved' END, "
+                    "CASE WHEN manual_language != '' OR status = 'confirmed' THEN 'Confirmado por você' "
+                    "ELSE 'Resultado anterior preservado; consulte as evidências' END, "
+                    "'[]', '', 'legacy', '', imported_at FROM tracks "
+                    "WHERE uri NOT IN (SELECT track_uri FROM language_decisions)"
+                )
                 connection.execute(
                     update(Setting)
                     .where(Setting.key == "schema_version")
-                    .values(value={"number": 3})
+                    .values(value={"number": 4})
                 )
+        if previous in (1, 2, 3):
+            from app.language_decisions import backfill_provenance
+
+            with self.session() as session:
+                backfill_provenance(session)
 
     @staticmethod
     def _configure(connection, _):
@@ -184,7 +202,12 @@ class Database:
                 version = source.execute(
                     "SELECT value FROM settings WHERE key='schema_version'"
                 ).fetchone()
-                if not version or json.loads(version[0]).get("number") not in (1, 2, 3):
+                if not version or json.loads(version[0]).get("number") not in (
+                    1,
+                    2,
+                    3,
+                    4,
+                ):
                     raise ValueError("Versão de backup incompatível.")
                 # A cópia de segurança anterior à restauração pode expirar o arquivo
                 # escolhido. Preserve seu conteúdo antes de aplicar a retenção.

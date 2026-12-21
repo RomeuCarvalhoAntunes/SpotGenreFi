@@ -38,8 +38,6 @@ def fresh(item, now=None, track=None):
         return False
     if item.payload.get("dependency_missing"):
         return False
-    if item.provider not in PROVIDERS:
-        return True
     if (
         track is not None
         and item.payload.get("_identity")
@@ -104,12 +102,16 @@ def save_result(
         finished_at=utcnow(),
         duration_ms=round(elapsed * 1000),
         request_count=metadata.get("requests", 0),
-        http_status=error.http_status
-        if isinstance(error, SourceError) and error.http_status is not None
-        else metadata.get("http_status"),
-        service_code=error.service_code
-        if isinstance(error, SourceError)
-        else metadata.get("service_code"),
+        http_status=(
+            error.http_status
+            if isinstance(error, SourceError) and error.http_status is not None
+            else metadata.get("http_status")
+        ),
+        service_code=(
+            error.service_code
+            if isinstance(error, SourceError)
+            else metadata.get("service_code")
+        ),
         message=message,
     )
     session.add(attempt)

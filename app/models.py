@@ -118,6 +118,24 @@ class Evidence(Base):
     error: Mapped[str] = mapped_column(Text, default="")
 
 
+class LanguageDecision(Base):
+    """Decisão de idioma independente da catalogação de gêneros."""
+
+    __tablename__ = "language_decisions"
+    track_uri: Mapped[str] = mapped_column(
+        ForeignKey("tracks.uri", ondelete="CASCADE"), primary_key=True
+    )
+    identity: Mapped[str] = mapped_column(String(64))
+    language: Mapped[str] = mapped_column(default="und")
+    state: Mapped[str] = mapped_column(default="pending")
+    origin: Mapped[str] = mapped_column(Text, default="")
+    candidates: Mapped[list] = mapped_column(JSON, default=list)
+    input_hash: Mapped[str] = mapped_column(String(64), default="")
+    rules_version: Mapped[str] = mapped_column(default="")
+    completed_version: Mapped[str] = mapped_column(default="")
+    updated_at: Mapped[str] = mapped_column(default=utcnow)
+
+
 class Playlist(Base):
     __tablename__ = "playlists"
     id: Mapped[int] = mapped_column(primary_key=True)

@@ -6,8 +6,10 @@ PROVIDER_NAMES = {
     "discogs": "Discogs",
     "lastfm": "Last.fm",
     "lrclib": "LRCLIB",
+    "wikidata": "Wikidata",
 }
-PROVIDERS = tuple(PROVIDER_NAMES)
+PROVIDERS = tuple(name for name in PROVIDER_NAMES if name != "wikidata")
+LANGUAGE_PROVIDERS = ("musicbrainz", "wikidata", "lrclib")
 LISTENBRAINZ_BATCH_SIZE = 1000
 LISTENBRAINZ_BATCH_WAIT = 10
 LRCLIB_QUERY_VERSION = "lyrics-search-4"
@@ -17,15 +19,16 @@ PROVIDER_HOSTS = {
     "discogs": "api.discogs.com",
     "lastfm": "ws.audioscrobbler.com",
     "lrclib": "lrclib.net",
+    "wikidata": "query-next.wikidata.org",
 }
 
 
 def provider_labels(settings):
     return {
         **PROVIDER_NAMES,
-        "lastfm": "Last.fm · scraping"
-        if settings.lastfm_mode == "web"
-        else "Last.fm · API",
+        "lastfm": (
+            "Last.fm · scraping" if settings.lastfm_mode == "web" else "Last.fm · API"
+        ),
     }
 
 

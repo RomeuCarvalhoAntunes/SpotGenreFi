@@ -186,11 +186,11 @@ def test_migration_from_v2_and_restore_preserve_catalogue(tmp_path):
     migrated = Database(tmp_path)
     backup = next((tmp_path / "backups").glob("*.sqlite3"))
     with migrated.session() as session:
-        assert get_setting(session, "schema_version")["number"] == 3
+        assert get_setting(session, "schema_version")["number"] == 4
         assert classify_saved(session, select(Track), seal=True)["fixed"] == 1
     migrated.restore(backup.name)
     with migrated.session() as session:
-        assert get_setting(session, "schema_version")["number"] == 3
+        assert get_setting(session, "schema_version")["number"] == 4
         assert session.get(Track, "domain:stable") is not None
         assert session.get(CatalogDecision, "domain:stable") is None
 

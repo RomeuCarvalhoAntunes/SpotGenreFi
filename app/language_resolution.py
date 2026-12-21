@@ -64,17 +64,40 @@ class LanguageResolution:
     conflict: bool = False
 
 
-def resolve_language(track, evidence, *, as_of=None):
+def resolve_language(track, evidence, *, as_of=None, strict=False):
     if track.manual_language:
         return LanguageResolution(
             track.manual_language, (track.manual_language,), "Confirmado por você"
         )
     values, origins, brazil = set(), set(), set()
     mixed = legacy_mixed = metadata_ambiguous = False
+    explicit_conflict = False
     for item in evidence:
         payload = item.payload
         if not payload.get("matched") or not fresh(item, now=as_of, track=track):
             continue
+        if payload.get("scope") in {"artist", "release"}:
+            continue
+        if payload.get("conflict"):
+            metadata_ambiguous = True
+            explicit_conflict = True
+            continue
+        if (
+            strict
+            and item.provider == "lrclib"
+            and payload.get("language_analysis_version") != LANGUAGE_ANALYSIS_VERSION
+        ):
+            legacy_mixed = legacy_mixed or payload.get("language") == "mul"
+            continue
+        if (
+            strict
+            and item.provider == "musicbrainz"
+            and payload.get("language_metadata_version")
+        ):
+            from app.language_metadata import METADATA_LANGUAGE_VERSION
+
+            if payload["language_metadata_version"] != METADATA_LANGUAGE_VERSION:
+                continue
         metadata_ambiguous = metadata_ambiguous or bool(
             payload.get("language_metadata_ambiguous")
         )
@@ -131,6 +154,19 @@ def resolve_language(track, evidence, *, as_of=None):
             brazil.add(PROVIDER_NAMES[item.provider])
     # Português geral e variante brasileira são compatíveis; inglês e português
     # ou uma mistura realmente equilibrada continuam exigindo revisão.
+    if explicit_conflict:
+        return LanguageResolution(
+            "und",
+            tuple(sorted(values)),
+            "A fonte informou evidências de idioma conflitantes",
+            conflict=True,
+        )
+    if strict and legacy_mixed:
+        return LanguageResolution(
+            "mul",
+            ("mul",),
+            "Mistura em análise anterior; aguardando reanálise da letra.",
+        )
     if {"pt-BR", "pt-PT"} & values:
         values.discard("pt")
     candidates = tuple(sorted(values | ({"mul"} if mixed else set())))

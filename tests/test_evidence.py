@@ -118,13 +118,13 @@ def test_v1_migration_backs_up_and_restores_old_decisions(tmp_path):
     backups = list((tmp_path / "backups").glob("*.sqlite3"))
     assert len(backups) == 1
     with migrated.session() as session:
-        assert get_setting(session, "schema_version")["number"] == 3
+        assert get_setting(session, "schema_version")["number"] == 4
         assert session.get(Track, "local:confirmed").status == "confirmed"
         attempt = session.scalar(select(SourceAttempt))
         assert attempt.outcome == "unknown" and attempt.http_status is None
     migrated.restore(backups[0].name)
     with migrated.session() as session:
         assert session.get(Track, "local:confirmed").manual_language == "pt-BR"
-        assert get_setting(session, "schema_version")["number"] == 3
+        assert get_setting(session, "schema_version")["number"] == 4
         assert len(list(session.scalars(select(SourceAttempt)))) == 1
     migrated.engine.dispose()

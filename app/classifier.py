@@ -22,7 +22,9 @@ class Decision:
     reason: str = ""
 
 
-def classify(track, evidence, genres, *, as_of=None, tag_mappings=()):
+def classify(
+    track, evidence, genres, *, as_of=None, tag_mappings=(), language_result=None
+):
     as_of = as_of or datetime.now(timezone.utc)
     active = {key: item for key, item in genres.items() if not item.archived}
     textual_reference = None
@@ -50,7 +52,9 @@ def classify(track, evidence, genres, *, as_of=None, tag_mappings=()):
         if fresh(item, now=as_of, track=track) and item.payload.get("matched")
     ]
     payloads = [item.payload for item in valid_items]
-    language_result = resolve_language(track, valid_items, as_of=as_of)
+    language_result = language_result or resolve_language(
+        track, valid_items, as_of=as_of
+    )
     language = language_result.language
     soundtrack = any(item.get("soundtrack") is True for item in payloads)
     if soundtrack and "soundtrack" in active:

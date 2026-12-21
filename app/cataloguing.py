@@ -15,8 +15,7 @@ from app.classification_inputs import (
     recording_date,
 )
 from app.db import revision
-from app.domain import ACCEPTED, eligible
-from app.language_resolution import resolve_language
+from app.domain import ACCEPTED
 from app.evidence import fresh
 from app.models import CatalogDecision, Evidence, Genre, Track, utcnow
 from app.track_data import recording_key
@@ -62,9 +61,9 @@ def review_token(track):
                 "reviewed_at": track.reviewed_at,
                 "manual_language": track.manual_language,
                 "manual_date": track.manual_date,
-                "confirmed_genre": track.genre_id
-                if track.status == "confirmed"
-                else None,
+                "confirmed_genre": (
+                    track.genre_id if track.status == "confirmed" else None
+                ),
             },
             sort_keys=True,
         ).encode()
@@ -123,6 +122,9 @@ def classify_track(
         track.recording_date,
         track.classification_revision,
     )
+    from app.language_decisions import persisted_resolution
+
+    language_result = persisted_resolution(session, track)
     if track.status == "confirmed":
         track.recording_date = recording_date(evidence, track, as_of)
         return previous[5] != track.recording_date
@@ -137,7 +139,9 @@ def classify_track(
         track.classification_revision = saved.taxonomy_revision
     else:
         track.recording_date = recording_date(evidence, track, as_of)
-        decision = classify(track, evidence, genres, as_of=as_of)
+        decision = classify(
+            track, evidence, genres, as_of=as_of, language_result=language_result
+        )
         track.status, track.language, track.genre_id = (
             decision.status,
             decision.language,
@@ -179,6 +183,8 @@ def classify_track(
             session.delete(saved)
             if decisions is not None:
                 decisions.pop(track.uri, None)
+    if language_result and not track.manual_language:
+        track.language = language_result.language
     current = (
         track.status,
         track.language,
@@ -230,51 +236,3 @@ def classify_saved(session, query, *, seal=False, refresh=False):
         "confirmed_preserved": preserved,
         "fixed": len(decisions) + sum(track.status == "confirmed" for track in tracks),
     }
-
-
-def refine_catalogued_languages(session, query):
-    """Ação explícita de idioma: mantém gênero, datas e confirmações manuais."""
-    tracks = list(session.scalars(query))
-    if not tracks:
-        return 0
-    uris = [track.uri for track in tracks]
-    genres = {g.id: g for g in session.scalars(select(Genre))}
-    decisions = {
-        d.track_uri: d
-        for d in session.scalars(
-            select(CatalogDecision).where(CatalogDecision.track_uri.in_(uris))
-        )
-    }
-    evidence = defaultdict(list)
-    for item in session.scalars(select(Evidence).where(Evidence.track_uri.in_(uris))):
-        evidence[item.track_uri].append(item)
-    count = 0
-    for track in tracks:
-        saved = decisions.get(track.uri)
-        genre = genres.get(track.genre_id)
-        if (
-            track.status != "automatic"
-            or track.manual_language
-            or track.language not in {"und", "mul", "pt"}
-            or not saved
-            or not genre
-            or saved.identity != catalog_identity(track)
-            or saved.manual_language != track.manual_language
-        ):
-            continue
-        result = resolve_language(track, evidence[track.uri])
-        if (
-            result.language in {"und", "mul"}
-            or result.language == track.language
-            or not eligible(genre, result.language)
-        ):
-            continue
-        track.language = result.language
-        saved.result = {**saved.result, "language": result.language}
-        saved.input_hash = input_fingerprint(
-            track, evidence[track.uri], genres, datetime.now(timezone.utc)
-        )
-        saved.engine_version = ENGINE_VERSION
-        saved.created_at = track.classified_at = utcnow()
-        count += 1
-    return count
