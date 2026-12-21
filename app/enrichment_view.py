@@ -11,6 +11,7 @@ from app.evidence import FAILURES, OUTCOMES, fresh
 from app.providers import PROVIDERS, PROVIDER_NAMES, recording_tags
 from app.track_data import recording_key
 from app.language_resolution import resolve_language
+from app.language_decisions import STATE_LABELS
 
 GROUPS = {
     "identity": "Identificação",
@@ -47,6 +48,8 @@ FIELD_GROUPS = {
         ("language", "Idioma atual"),
         ("language_code", "Código do idioma"),
         ("language_origin", "Origem do idioma"),
+        ("language_state", "Situação do idioma"),
+        ("language_rules_version", "Versão das regras de idioma"),
         ("manual_language", "Idioma confirmado"),
         ("genre", "Gênero atribuído"),
         ("genre_id", "ID do gênero"),
@@ -249,11 +252,13 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
     method = (
         "Scraping · página pública"
         if payload.get("method") == "public_page"
-        else "API"
-        if provider != "lastfm"
-        or payload.get("method") == "track.getInfo"
-        or "audioscrobbler.com" in host
-        else "Não informado"
+        else (
+            "API"
+            if provider != "lastfm"
+            or payload.get("method") == "track.getInfo"
+            or "audioscrobbler.com" in host
+            else "Não informado"
+        )
     )
     fields = (
         [
@@ -271,9 +276,11 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
                 LANGUAGES.get(available.get("language"), available.get("language")),
             ),
             (
-                "Palavras nos blocos por idioma"
-                if available.get("analysis_method") == "weighted_text_blocks"
-                else "Contagem de palavras por idioma",
+                (
+                    "Palavras nos blocos por idioma"
+                    if available.get("analysis_method") == "weighted_text_blocks"
+                    else "Contagem de palavras por idioma"
+                ),
                 available.get("languages"),
             ),
             (
@@ -297,6 +304,8 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
                 payload.get("language_metadata_version"),
             ),
             ("Obras vinculadas · IDs", available.get("language_metadata_work_ids")),
+            ("Wikidata · registros vinculados", available.get("wikidata_entities")),
+            ("Wikidata · versão da consulta", payload.get("wikidata_language_version")),
             (
                 "Idiomas informados nas obras",
                 available.get("language_metadata_candidates"),
@@ -328,9 +337,11 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
             ),
             (
                 "Participação do idioma mais frequente",
-                f"{available['dominant_share'] * 100:.1f}%"
-                if type(available.get("dominant_share")) in (float, int)
-                else None,
+                (
+                    f"{available['dominant_share'] * 100:.1f}%"
+                    if type(available.get("dominant_share")) in (float, int)
+                    else None
+                ),
             ),
             ("Instrumental confirmado pela fonte", available.get("instrumental")),
             ("Marcador de trilha sonora", available.get("soundtrack")),
@@ -339,9 +350,11 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
             ("Versão do formato da evidência", payload.get("_schema")),
             (
                 "Identidade do cache confere com a faixa",
-                payload["_identity"] == recording_key(track)
-                if payload.get("_identity")
-                else None,
+                (
+                    payload["_identity"] == recording_key(track)
+                    if payload.get("_identity")
+                    else None
+                ),
             ),
             (
                 "Álbum do cache confere com o atual",
@@ -383,9 +396,7 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
     label = (
         "Correspondência válida"
         if state == "matched"
-        else "Consulta interrompida"
-        if state == "stopped"
-        else SOURCE_STATES[state]
+        else "Consulta interrompida" if state == "stopped" else SOURCE_STATES[state]
     )
     return {
         "provider": provider,
@@ -400,11 +411,9 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
         "payload": available,
         "fields": [{"label": name, "value": display(value)} for name, value in fields],
         "url": public_link(evidence.url) if evidence else "",
-        "last_at": attempt.finished_at
-        if attempt
-        else evidence.fetched_at
-        if evidence
-        else "",
+        "last_at": (
+            attempt.finished_at if attempt else evidence.fetched_at if evidence else ""
+        ),
     }
 
 
@@ -430,6 +439,7 @@ def build_row(
     as_of,
     detailed=False,
     render_cells=True,
+    language_decision=None,
 ):
     saved = {item.provider: item for item in evidence}
     latest = {item.provider: item for item in attempts}
@@ -437,7 +447,7 @@ def build_row(
         name: source_view(
             track, name, saved.get(name), latest.get(name), as_of, detailed=detailed
         )
-        for name in PROVIDERS
+        for name in (*PROVIDERS, *(("wikidata",) if "wikidata" in saved else ()))
     }
     active_payloads = {
         name: source["payload"] for name, source in sources.items() if source["payload"]
@@ -490,13 +500,15 @@ def build_row(
     date_origin = (
         "Correção manual"
         if track.manual_date
-        else "Gravação externa · decisão fixada"
-        if fixed and track.recording_date
-        else "Gravação externa"
-        if track.recording_date
-        else "Álbum · provisória"
-        if track.album_date
-        else None
+        else (
+            "Gravação externa · decisão fixada"
+            if fixed and track.recording_date
+            else (
+                "Gravação externa"
+                if track.recording_date
+                else "Álbum · provisória" if track.album_date else None
+            )
+        )
     )
     matching_languages = [
         PROVIDER_NAMES[name]
@@ -506,11 +518,11 @@ def build_row(
     language_origin = (
         "Confirmado por você"
         if track.manual_language or track.status == "confirmed"
-        else " / ".join(matching_languages)
-        if matching_languages
-        else "Decisão fixada"
-        if fixed
-        else None
+        else (
+            " / ".join(matching_languages)
+            if matching_languages
+            else "Decisão fixada" if fixed else None
+        )
     )
     resolved = resolve_language(track, evidence, as_of=as_of)
     if (
@@ -520,19 +532,23 @@ def build_row(
         and track.language != "und"
     ):
         language_origin = resolved.origin
+    if language_decision and language_decision.language == track.language:
+        language_origin = language_decision.origin
     direct_tags = {
-        name: source["payload"].get("tags", [])
-        if source["scope"] == "recording"
-        else []
+        name: (
+            source["payload"].get("tags", []) if source["scope"] == "recording" else []
+        )
         for name, source in sources.items()
     }
     values = {
         "title": track.title,
         "artists": track.artist_names,
         "album": track.album,
-        "duration": f"{track.duration_ms // 60000}:{(track.duration_ms // 1000) % 60:02}"
-        if track.duration_ms
-        else None,
+        "duration": (
+            f"{track.duration_ms // 60000}:{(track.duration_ms // 1000) % 60:02}"
+            if track.duration_ms
+            else None
+        ),
         "duration_ms": track.duration_ms,
         "isrc": track.isrc,
         "uri": track.uri,
@@ -551,6 +567,12 @@ def build_row(
         "language": LANGUAGES.get(track.language, track.language),
         "language_code": track.language,
         "language_origin": language_origin,
+        "language_state": (
+            STATE_LABELS.get(language_decision.state) if language_decision else None
+        ),
+        "language_rules_version": (
+            language_decision.rules_version if language_decision else None
+        ),
         "manual_language": LANGUAGES.get(track.manual_language, track.manual_language),
         "genre": genre.name if genre else None,
         "genre_id": track.genre_id,
@@ -559,9 +581,11 @@ def build_row(
         "status": CLASSIFICATION_LABELS.get(track.status, track.status),
         "suggestions": [genres[key].name for key in track.suggestions if key in genres],
         "reason": track.reason,
-        "soundtrack_album": album.payload.get("soundtrack")
-        if album and album.payload.get("album", track.album) == track.album
-        else None,
+        "soundtrack_album": (
+            album.payload.get("soundtrack")
+            if album and album.payload.get("album", track.album) == track.album
+            else None
+        ),
         "review_result": {"correct": "Correta", "corrected": "Corrigida"}.get(
             track.review_result, track.review_result
         ),
@@ -569,11 +593,11 @@ def build_row(
         "classified_at": timestamp(track.classified_at),
         "classification_revision": track.classification_revision or None,
         "fixed": bool(fixed or track.status == "confirmed"),
-        "fixed_at": timestamp(fixed.created_at)
-        if fixed
-        else timestamp(track.reviewed_at)
-        if track.status == "confirmed"
-        else None,
+        "fixed_at": (
+            timestamp(fixed.created_at)
+            if fixed
+            else timestamp(track.reviewed_at) if track.status == "confirmed" else None
+        ),
         "engine_version": fixed.engine_version if fixed else None,
         "input_hash": fixed.input_hash if fixed else None,
         "lastfm_tags": direct_tags["lastfm"],
@@ -595,7 +619,7 @@ def build_row(
         },
         "source_dates": {PROVIDER_NAMES[name]: value for name, value in dates.items()},
         "conflicts": conflicts,
-        "matched_sources": f"{sum(source['state'] == 'matched' for source in sources.values())}/{len(PROVIDERS)}",
+        "matched_sources": f"{sum(source['state'] == 'matched' for source in sources.values())}/{len(sources)}",
         "mbid": active_payloads.get("musicbrainz", {}).get("recording_id"),
         "discogs_id": active_payloads.get("discogs", {}).get("release_id"),
         "lrclib_id": active_payloads.get("lrclib", {}).get("record_id"),
@@ -603,7 +627,8 @@ def build_row(
             max((source["last_at"] for source in sources.values()), default="")
         ),
         **{
-            name + "_status": source["state_label"]
+            name
+            + "_status": source["state_label"]
             + (" · " + source["scope_label"] if source["state"] == "matched" else "")
             + (" · última consulta falhou" if source["failed"] else "")
             for name, source in sources.items()
@@ -628,11 +653,11 @@ def build_row(
             "listenbrainz_tags": "ListenBrainz · faixa",
             "album_tags": "Álbum · contexto",
             "artist_tags": "Artista · contexto",
-            "genre": "Confirmação manual"
-            if track.status == "confirmed"
-            else "Decisão fixada"
-            if fixed
-            else "Classificador local",
+            "genre": (
+                "Confirmação manual"
+                if track.status == "confirmed"
+                else "Decisão fixada" if fixed else "Classificador local"
+            ),
             "primary_genre": "Classificação da faixa e pai dominante",
             "subgenre": "Classificação da faixa",
             "soundtrack_album": "Álbum importado · marcador textual",

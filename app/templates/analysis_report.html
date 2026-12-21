@@ -3,10 +3,18 @@
 {% block content %}
 <div data-modal-content data-popup-title="Resumo da análise">
   <div class="page-heading"><div><p class="eyebrow">Resultados reais da sessão</p><h1>Resumo da análise</h1><p>{{ report.processed_tracks }} de {{ report.scheduled_tracks }} músicas processadas · {{ report.selected_tracks }} na seleção.</p></div></div>
+  {% if report.language_workflow %}
+  <section class="panel">
+    <p><strong>{{ report.language_workflow.changed }}</strong> idiomas atualizados · <strong>{{ report.language_workflow.after.identified }}</strong> de {{ report.language_workflow.after.total }} músicas com idioma registrado.</p>
+    <p>{{ 'Gêneros, datas e decisões manuais preservados.' if report.language_workflow.protected_fields_preserved else 'Verifique os campos protegidos.' }}</p>
+    <p class="form-help">Resultados automáticos e regras pessoais não são confirmações humanas. Sem evidência suficiente, o idioma permanece não determinado. <a href="/languages">Conferir resultados e pendências</a></p>
+  </section>
+  {% else %}
   <section class="panel">
     <p><strong>{{ report.accepted_tracks }}</strong> classificadas · <strong>{{ report.pending_tracks }}</strong> pendentes · <strong>{{ report.failures }}</strong> falhas por música e fonte.</p>
     <p class="form-help">Os totais de evidências válidas incluem dados reutilizados e são calculados ao final. Tags de álbum e artista são contexto para revisão. Não contam como tags da faixa nem como classificação automática.</p>
   </section>
+  {% endif %}
   <div class="table-wrap section"><table>
     <thead><tr><th>Fonte</th><th>Requisições</th><th>Reutilizadas</th><th>Sem consulta</th><th>Faixas com tags</th><th>Contexto álbum / artista</th><th>Idioma obtido</th></tr></thead>
     <tbody>{% for name,row in report.providers.items() %}<tr><td>{{ provider_names.get(name,name) }}</td><td>{{ row.requests }}</td><td>{{ row.reused }}</td><td>{{ row.skipped }}</td><td>{{ row.recording_tags }}</td><td>{{ row.album_context }} / {{ row.artist_context }}</td><td>{{ row.language_evidence }}</td></tr>{% endfor %}</tbody>

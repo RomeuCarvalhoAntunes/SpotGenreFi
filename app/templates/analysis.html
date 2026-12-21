@@ -87,7 +87,7 @@
     <section class="section">
         <h2>Fontes desta sessão</h2>
         <div class="provider-grid">
-            {% for provider,label in provider_names.items() %}
+            {% for provider,label in provider_names.items() if not stats.execution.get('language_task') or provider in stats.execution.get('providers',{}) %}
                 {% set counter = stats.execution.get('providers',{}).get(provider,{}) %}
                 <article class="panel">
                     <div class="section-heading">

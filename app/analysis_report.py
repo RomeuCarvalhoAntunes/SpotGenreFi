@@ -99,4 +99,5 @@ def build_report(session, job_id):
             if outcome in FAILURES
         ),
         "providers": providers,
+        "language_workflow": get_setting(session, "language_report:" + job_id, {}),
     }

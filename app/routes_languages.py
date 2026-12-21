@@ -12,6 +12,9 @@ from app.providers import LRCLIB_QUERY_VERSION
 from app.language_metadata import METADATA_LANGUAGE_VERSION
 from app.catalog_sources import valid_mbid
 from app.language_pending import PENDING_REASONS, pending_language_reasons
+from app.language_decisions import pending_work, language_summary, STATE_LABELS
+from app.db import get_setting
+from app.models import LanguageDecision
 
 
 def language_queue(session):
@@ -91,6 +94,7 @@ def language_queue(session):
         ):
             reprocess.append(track)
     return {
+        "complete": pending_work(session),
         "reprocess": reprocess,
         "missing": missing,
         "portuguese": portuguese,
@@ -115,6 +119,11 @@ def language_routes(service, render, redirect):
             pending_reasons, reason_counts = pending_language_reasons(
                 session, queue["unresolved"]
             )
+            summary = language_summary(session)
+            report = get_setting(session, "language_workflow_report", {})
+            decisions = {
+                x.track_uri: x for x in session.scalars(select(LanguageDecision))
+            }
         return render(
             request,
             "languages.html",
@@ -128,6 +137,36 @@ def language_routes(service, render, redirect):
             pending_reasons=pending_reasons,
             reason_counts=reason_counts,
             reason_labels=PENDING_REASONS,
+            summary=summary,
+            workflow_report=report,
+            decisions=decisions,
+            state_labels=STATE_LABELS,
+        )
+
+    @router.post("/languages/run")
+    async def run_languages(request: Request):
+        await request.form()
+
+        def start():
+            service.require_idle()
+            with db.session() as session:
+                tracks = pending_work(session)
+                uris = [track.uri for track in tracks]
+            if not uris:
+                return 0
+            service.start(
+                "classify", selection={"uris": uris}, language_task="complete"
+            )
+            return len(uris)
+
+        count = await run_in_threadpool(start)
+        return redirect(
+            "/analysis" if count else "/languages",
+            (
+                f"Identificando idiomas de {count} músicas pendentes; resultados concluídos serão reutilizados."
+                if count
+                else "Todas as consultas elegíveis já foram concluídas. As pendências sem evidência continuam identificadas na lista."
+            ),
         )
 
     @router.post("/languages/reprocess")

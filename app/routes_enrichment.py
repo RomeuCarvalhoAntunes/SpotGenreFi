@@ -26,7 +26,15 @@ from app.enrichment_view import (
     source_matches,
     timestamp,
 )
-from app.models import CatalogDecision, Evidence, Genre, Origin, SourceAttempt, Track
+from app.models import (
+    CatalogDecision,
+    Evidence,
+    Genre,
+    Origin,
+    SourceAttempt,
+    Track,
+    LanguageDecision,
+)
 from app.providers import PROVIDERS, PROVIDER_NAMES
 from app.taxonomy import normalize
 
@@ -72,6 +80,14 @@ def enrichment_routes(service, render):
             if item.track_uri in uris
         }
         version = revision(session)["taxonomy"]
+        languages = {
+            x.track_uri: x
+            for x in session.scalars(
+                select(LanguageDecision).where(
+                    LanguageDecision.track_uri.in_(track_ids)
+                )
+            )
+        }
         as_of = datetime.now(timezone.utc)
         return [
             build_row(
@@ -81,6 +97,7 @@ def enrichment_routes(service, render):
                 genres,
                 version,
                 decisions.get(track.uri),
+                language_decision=languages.get(track.uri),
                 as_of=as_of,
                 detailed=detailed,
                 render_cells=detailed,
