@@ -1,6 +1,7 @@
 """Tipos de atualização de idioma e leitura de sessões anteriores."""
 
 TASK_PROVIDERS = {
+    "complete": "musicbrainz",
     "reprocess": "lrclib",
     "search_missing": "lrclib",
     "metadata": "musicbrainz",

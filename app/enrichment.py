@@ -42,9 +42,9 @@ def title_identity(title):
     match = re.search(
         r"\s*[\[(\-]?\s*\b(?:feat\.?|ft\.?|featuring)\s+(.+?)[\])]?$", title, re.I
     )
-    return words(title[: match.start()] if match else title), words(
-        match[1]
-    ) if match else ""
+    return words(title[: match.start()] if match else title), (
+        words(match[1]) if match else ""
+    )
 
 
 def version_terms(title):
@@ -265,11 +265,15 @@ def decode_reply(provider, status, data, collection=False, content_type=""):
         received = (
             "HTML"
             if "html" in content_type.lower()
-            else "uma lista JSON"
-            if isinstance(data, list)
-            else "um objeto JSON"
-            if isinstance(data, dict)
-            else "conteúdo sem o formato JSON esperado"
+            else (
+                "uma lista JSON"
+                if isinstance(data, list)
+                else (
+                    "um objeto JSON"
+                    if isinstance(data, dict)
+                    else "conteúdo sem o formato JSON esperado"
+                )
+            )
         )
         expected = "uma lista JSON" if collection else "um objeto JSON"
         raise SourceError(
@@ -292,11 +296,12 @@ class Enricher:
         )
         self.cancel_event = threading.Event()
         self.context = threading.local()
-        self.provider_events = {name: threading.Event() for name in PROVIDERS}
+        self.provider_events = {name: threading.Event() for name in PROVIDER_HOSTS}
         self.gates = {
             "musicbrainz.org": RequestGate(1.1),
             "ws.audioscrobbler.com": RequestGate(0.5),
             "lrclib.net": RequestGate(0.25),
+            "query-next.wikidata.org": RequestGate(1.1),
             "api.listenbrainz.org": RequestGate(1.1),
             "api.discogs.com": RequestGate(1.1),
         }
@@ -351,7 +356,9 @@ class Enricher:
             waiter(delay, str(error))
         return remaining, delay
 
-    def request(self, url, params=None, collection=False, *, json_body=None):
+    def request(
+        self, url, params=None, collection=False, *, json_body=None, form_body=None
+    ):
         host = urlparse(url).hostname
         gate = self.gates[host]
         provider = next(
@@ -381,7 +388,7 @@ class Enricher:
                 lambda state, message: None
             )
             gate.wait(self.cancel_event, self.provider_events[provider], report)
-            method = "POST" if json_body is not None else "GET"
+            method = "POST" if json_body is not None or form_body is not None else "GET"
             report("request", f"{method} {host}{urlparse(url).path}")
             metadata = getattr(self.context, "metadata", None)
             if metadata is None:
@@ -398,8 +405,20 @@ class Enricher:
                     headers["User-Agent"] = (
                         f"GenreFi/1.0 ({self.settings.contact or 'personal local catalog'})"
                     )
+                if provider == "wikidata":
+                    headers["User-Agent"] = (
+                        "GenreFi/1.0 (https://github.com/RomeuCarvalhoAntunes/SpotGenreFi; "
+                        + (self.settings.contact or "personal local catalog")
+                        + ")"
+                    )
+                    headers["Accept"] = "application/sparql-results+json"
                 response = self.http.request(
-                    method, url, params=params, headers=headers, json=json_body
+                    method,
+                    url,
+                    params=params,
+                    headers=headers,
+                    json=json_body,
+                    **({"data": form_body} if form_body is not None else {}),
                 )
             except httpx.HTTPError:
                 metadata["http_status"] = None
@@ -496,9 +515,10 @@ class Enricher:
                 recording = choose_recording(track, data["recordings"])
                 if recording:
                     payload = musicbrainz_payload(recording)
-                    return payload, "https://musicbrainz.org/recording/" + payload[
-                        "recording_id"
-                    ]
+                    return (
+                        payload,
+                        "https://musicbrainz.org/recording/" + payload["recording_id"],
+                    )
         data = self.request(
             "https://musicbrainz.org/ws/2/recording",
             {"query": text_query, "fmt": "json", "limit": 25},
@@ -612,6 +632,19 @@ class Enricher:
             or cached.get("_original_fetched_at", ""),
             "language_metadata_fetched_at": utcnow(),
         }, "https://musicbrainz.org/recording/" + identity
+
+    def wikidata_many(self, identities):
+        """Idioma declarado, em lotes de até 50 IDs públicos já verificados."""
+        from app.wikidata_languages import language_query, parse_languages
+
+        if not identities:
+            return {}
+        query = language_query(identities)
+        data = self.request(
+            "https://query-next.wikidata.org/sparql",
+            form_body={"query": query, "timeout": "20s"},
+        )
+        return parse_languages(data, identities)
 
     def discogs_release(self, identity):
         # A trava evita consultas duplicadas do mesmo lançamento entre workers.
@@ -854,9 +887,11 @@ class Enricher:
             if report:
                 report(
                     "fallback",
-                    "Buscando candidatos por título; os critérios de gravação permanecem obrigatórios."
-                    if strategy == "title_search"
-                    else "Buscando candidatos por título e crédito normalizados.",
+                    (
+                        "Buscando candidatos por título; os critérios de gravação permanecem obrigatórios."
+                        if strategy == "title_search"
+                        else "Buscando candidatos por título e crédito normalizados."
+                    ),
                 )
             candidates = (
                 self.request(
@@ -879,9 +914,12 @@ class Enricher:
                 track,
                 item.get("trackName", ""),
                 [item.get("artistName", "")],
-                round(item["duration"] * 1000)
-                if type(item.get("duration")) in (int, float) and item["duration"] > 0
-                else None,
+                (
+                    round(item["duration"] * 1000)
+                    if type(item.get("duration")) in (int, float)
+                    and item["duration"] > 0
+                    else None
+                ),
             )
             else "exact_album_duration_primary_credit"
         )

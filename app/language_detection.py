@@ -4,7 +4,7 @@ from collections import Counter
 from functools import lru_cache
 import re
 
-LANGUAGE_ANALYSIS_VERSION = "lyrics-2"
+LANGUAGE_ANALYSIS_VERSION = "lyrics-3"
 BLOCK_WORDS = 40
 
 
@@ -12,7 +12,7 @@ BLOCK_WORDS = 40
 def language_detector():
     from lingua import LanguageDetectorBuilder
 
-    return LanguageDetectorBuilder.from_all_languages().with_low_accuracy_mode().build()
+    return LanguageDetectorBuilder.from_all_languages().build()
 
 
 def analyze_lyrics(text):
@@ -25,13 +25,13 @@ def analyze_lyrics(text):
         "analysis_method": "weighted_text_blocks",
         "analyzed_words": len(words),
     }
-    if len(words) < 8:
+    if len(words) < 40:
         return {
             **base,
             "language": "und",
             "reason": "Letra curta para identificação confiável.",
         }
-    if len({word.casefold() for word in words}) < 5:
+    if len({word.casefold() for word in words}) < 10:
         return {
             **base,
             "language": "und",
@@ -45,7 +45,7 @@ def analyze_lyrics(text):
         ranked = language_detector().compute_language_confidence_values(" ".join(block))
         if (
             not ranked
-            or ranked[0].value < 0.70
+            or ranked[0].value < 0.95
             or ranked[0].value - ranked[1].value < 0.20
         ):
             continue
@@ -64,12 +64,14 @@ def analyze_lyrics(text):
         "language": language,
         "languages": dict(sorted(counts.items())),
         "dominant_share": round(share, 3),
-        "detector_confidence": round(weighted_confidence / sum(counts.values()), 3)
-        if counts
-        else 0,
+        "detector_confidence": (
+            round(weighted_confidence / sum(counts.values()), 3) if counts else 0
+        ),
         "unresolved_words": len(words) - sum(counts.values()),
         "analysis_blocks": len(blocks),
-        "reason": "Idioma dominante por blocos da letra; português ainda exige confirmação da variante."
-        if language not in {"mul", "und"}
-        else "Sem maioria segura entre os blocos da letra; requer revisão.",
+        "reason": (
+            "Idioma dominante por blocos da letra; português ainda exige confirmação da variante."
+            if language not in {"mul", "und"}
+            else "Sem maioria segura entre os blocos da letra; requer revisão."
+        ),
     }

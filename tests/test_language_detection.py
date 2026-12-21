@@ -9,7 +9,7 @@ TEXTS = {
 
 def test_monolingual_texts_are_not_fragmented_into_spurious_languages():
     for expected, text in TEXTS.items():
-        result = analyze_lyrics(text)
+        result = analyze_lyrics(text + " " + text)
         assert result["language"] == expected
         assert result["dominant_share"] == 1
         assert result["language_analysis_version"] == LANGUAGE_ANALYSIS_VERSION
@@ -28,7 +28,10 @@ def test_majority_language_and_balanced_blocks_are_distinct_and_deterministic():
 
 
 def test_timestamps_short_and_repetitive_text_do_not_invent_an_instrumental():
-    assert analyze_lyrics("[00:01.00][Chorus] " + TEXTS["es"])["language"] == "es"
+    assert (
+        analyze_lyrics("[00:01.00][Chorus] " + (TEXTS["es"] + " ") * 2)["language"]
+        == "es"
+    )
     for text in ("", "hello world", "la " * 100, "[01:00.00] ah oh"):
         result = analyze_lyrics(text)
         assert result["language"] == "und"
