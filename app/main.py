@@ -419,16 +419,18 @@ def create_app(settings=None):
             imported=imported,
             evidence=evidence,
             spotify_id=spotify_id,
-            cover=next(
-                (
-                    item.payload.get("image", "")
-                    for item in evidence
-                    if item.provider == "spotify-album"
-                ),
-                "",
-            )
-            if imported
-            else metadata(entry).get("image", ""),
+            cover=(
+                next(
+                    (
+                        item.payload.get("image", "")
+                        for item in evidence
+                        if item.provider == "spotify-album"
+                    ),
+                    "",
+                )
+                if imported
+                else metadata(entry).get("image", "")
+            ),
         )
 
     @app.get("/analysis")
@@ -544,7 +546,9 @@ def create_app(settings=None):
                 with database.session() as session:
                     queue = language_queue(session)
                     task = selected_language_task
-                    uris = [track.uri for track in queue[task] if track.uri in previous_uris]
+                    uris = [
+                        track.uri for track in queue[task] if track.uri in previous_uris
+                    ]
                 if not uris:
                     return redirect(
                         "/languages",
@@ -723,10 +727,24 @@ def create_app(settings=None):
 
         def apply_languages():
             with service.reviewing():
-                service.set_languages(
+                uris = (
                     filtered_uris(form)
                     if form.get("all_filtered") == "1"
-                    else form.getlist("uris"),
+                    else form.getlist("uris")
+                )
+                if form.get("return_to") == "/languages":
+                    with database.session() as session:
+                        uris = list(
+                            session.scalars(
+                                select(Track.uri).where(
+                                    Track.uri.in_(uris),
+                                    Track.local.is_(False),
+                                    ~Track.uri.startswith("spotify:local:"),
+                                )
+                            )
+                        )
+                service.set_languages(
+                    uris,
                     form.get("language", ""),
                 )
 
@@ -753,7 +771,11 @@ def create_app(settings=None):
         return redirect(
             "/" if form.get("return_to") == "/" else "/tracks",
             f"{summary['evaluated']} faixas avaliadas; {summary['fixed']} classificações fixadas ou preservadas nesta seleção; {summary['changed']} atualizadas. Sem novas consultas."
-            + (f" {summary['reused_recordings']} idiomas reaproveitados de gravações idênticas." if summary.get("reused_recordings") else ""),
+            + (
+                f" {summary['reused_recordings']} idiomas reaproveitados de gravações idênticas."
+                if summary.get("reused_recordings")
+                else ""
+            ),
         )
 
     @app.get("/genres")
@@ -936,9 +958,9 @@ def create_app(settings=None):
                     "id": item["id"],
                     "name": item["name"],
                     "image": spotify_image(item.get("images")),
-                    "total": container.get("total")
-                    if isinstance(container, dict)
-                    else None,
+                    "total": (
+                        container.get("total") if isinstance(container, dict) else None
+                    ),
                 }
             )
         with database.session() as session:

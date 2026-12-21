@@ -8,7 +8,8 @@
     <p class="lead">Identifique idiomas com fontes gratuitas. Usamos metadados e, quando necessário, letras temporárias. Sem áudio.</p>
   </div>
 </div>
-<p><strong>{{ identified }} de {{ library_total }}</strong> músicas com idioma registrado{% if library_total %} · {{ (identified / library_total * 100)|round(1) }}%{% endif %}.</p>
+<p><strong>{{ identified }} de {{ library_total }}</strong> músicas do catálogo Spotify com idioma registrado{% if library_total %} · {{ (identified / library_total * 100)|round(1) }}%{% endif %}.</p>
+{% if local_total %}<p class="form-help">{{ local_total }} arquivos locais ficam para a última etapa; {{ counts.manual_local }} ainda sem idioma. Eles estão separados dos totais e das buscas desta página.</p>{% endif %}
 <p class="form-help">Instrumentais informados entram nesse total. Português é um idioma identificado; a variante brasileira pode ser definida pelas suas regras.</p>
 <p class="form-help">Idioma registrado não significa confirmação manual. Análises automáticas e a regra pessoal de nacionalidade têm suas origens indicadas na ficha da música.</p>
 <section class="playlist-overview" aria-label="Resultados de idioma">
@@ -20,16 +21,16 @@
 {% if summary.states.get('preserved') %}<p class="form-help">{{ summary.states.preserved }} resultados anteriores preservados; as evidências disponíveis podem ser conferidas na ficha de cada música.</p>{% endif %}
 <section class="panel section">
   <h2>Resolver idiomas pendentes</h2>
-  <p>Reaproveita dados salvos e consulta MusicBrainz, Wikidata e LRCLIB. Gêneros, datas e decisões manuais são preservados.</p>
-  <form method="post" action="/languages/run" class="actions">
+  <p>Busca o idioma declarado no Wikidata pelo Spotify ID, ISRC e identificadores já verificados da faixa. Não faz novas consultas ao MusicBrainz nem utiliza áudio ou letras.</p>
+  <form method="post" action="/languages/lookup-identifiers" class="actions">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button data-idle data-blocked="{{ '1' if not counts.complete else '0' }}" {% if busy or not counts.complete %}disabled{% endif %}>Resolver {{ counts.complete }} idiomas pendentes</button>
+    <button data-idle data-blocked="{{ '1' if not counts.direct else '0' }}" {% if busy or not counts.direct %}disabled{% endif %}>Buscar {{ counts.direct }} idiomas por identificadores</button>
     <a href="/analysis" class="button secondary">Acompanhar consultas</a>
   </form>
   <p class="form-help">Pode parar e retomar. Consultas concluídas não vencem nem são repetidas. Pendências sem evidência continuam visíveis, mesmo após concluir todas as buscas.</p>
 </section>
 {% if workflow_report %}
-<details class="panel section" {% if not counts.complete %}open{% endif %}>
+<details class="panel section" {% if not counts.direct %}open{% endif %}>
   <summary>Resultado da última execução · {{ workflow_report.changed }} idiomas atualizados</summary>
   <p>{{ workflow_report.selected }} músicas selecionadas · {{ workflow_report.failed_tracks }} com falhas · {{ 'execução concluída' if workflow_report.finished else 'execução interrompida ou em andamento' }}.</p>
   <p>{{ 'Gêneros, datas e confirmações manuais preservados.' if workflow_report.protected_fields_preserved else 'Verifique os campos protegidos.' }}</p>
@@ -45,6 +46,11 @@
 {% endif %}
 <details class="panel section">
   <summary>Opções adicionais de consulta</summary>
+  <h2>Retomar outras fontes pendentes</h2>
+  <form method="post" action="/languages/run">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="secondary" data-idle data-blocked="{{ '1' if not counts.complete else '0' }}" {% if busy or not counts.complete %}disabled{% endif %}>Resolver {{ counts.complete }} idiomas pendentes</button>
+  </form>
   <h2>Usar os dados já salvos</h2>
   <p>Combina os idiomas informados pelas fontes, tags diretas da faixa e gravações idênticas já verificadas.</p>
   <p class="form-help">Sua regra: “brazilian/brasil” e variações diretas definem português brasileiro quando não há outro idioma confiável. Informações do artista ou álbum, isoladamente, não definem o idioma. Decisões manuais são preservadas.</p>

@@ -139,6 +139,8 @@ def unresolved_query():
             Track.language.in_(["und", "mul"]),
             Track.manual_language == "",
             Track.status != "confirmed",
+            Track.local.is_(False),
+            ~Track.uri.startswith("spotify:local:"),
         )
         .order_by(Track.uri)
     )
@@ -162,8 +164,13 @@ def pending_work(session):
     ]
 
 
-def language_summary(session):
-    tracks = list(session.scalars(select(Track)))
+def language_summary(session, *, include_local=True):
+    query = select(Track)
+    if not include_local:
+        query = query.where(
+            Track.local.is_(False), ~Track.uri.startswith("spotify:local:")
+        )
+    tracks = list(session.scalars(query))
     decisions = {x.track_uri: x for x in session.scalars(select(LanguageDecision))}
     counts = Counter()
     for track in tracks:

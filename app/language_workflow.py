@@ -585,6 +585,7 @@ class LanguageWorkflow:
                 "finished": finished,
                 "before": before,
                 "after": after,
+                "catalog_after": language_summary(session, include_local=False),
                 "selected": len(initial),
                 "changed": sum(
                     session.get(Track, uri).language != code
@@ -608,7 +609,7 @@ class LanguageWorkflow:
                         Counter(x.outcome for x in attempts if x.provider == name)
                     ),
                 }
-                for name in ("musicbrainz", "wikidata", "lrclib")
+                for name in self.service.execution.get("providers", {})
             }
             from app.language_pending import pending_language_reasons
 

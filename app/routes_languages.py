@@ -15,6 +15,7 @@ from app.language_pending import PENDING_REASONS, pending_language_reasons
 from app.language_decisions import pending_work, language_summary, STATE_LABELS
 from app.db import get_setting
 from app.models import LanguageDecision
+from app.wikidata_direct import direct_pending
 
 
 def language_queue(session):
@@ -38,7 +39,12 @@ def language_queue(session):
         [],
         [],
     )
+    manual_local = []
     for track in tracks:
+        if track.local or track.uri.startswith("spotify:local:"):
+            if track.language in {"und", "mul"}:
+                manual_local.append(track)
+            continue
         if track.language in {"mul", "und"}:
             unresolved.append(track)
             source = mb.get(track.uri)
@@ -94,6 +100,8 @@ def language_queue(session):
         ):
             reprocess.append(track)
     return {
+        "direct": direct_pending(session),
+        "manual_local": manual_local,
         "complete": pending_work(session),
         "reprocess": reprocess,
         "missing": missing,
@@ -119,7 +127,7 @@ def language_routes(service, render, redirect):
             pending_reasons, reason_counts = pending_language_reasons(
                 session, queue["unresolved"]
             )
-            summary = language_summary(session)
+            summary = language_summary(session, include_local=False)
             report = get_setting(session, "language_workflow_report", {})
             decisions = {
                 x.track_uri: x for x in session.scalars(select(LanguageDecision))
@@ -132,8 +140,9 @@ def language_routes(service, render, redirect):
             covers=covers,
             page=page,
             analysis_version=LANGUAGE_ANALYSIS_VERSION,
-            library_total=total,
-            identified=total - counts["unresolved"],
+            library_total=summary["total"],
+            identified=summary["identified"],
+            local_total=total - summary["total"],
             pending_reasons=pending_reasons,
             reason_counts=reason_counts,
             reason_labels=PENDING_REASONS,
@@ -141,6 +150,29 @@ def language_routes(service, render, redirect):
             workflow_report=report,
             decisions=decisions,
             state_labels=STATE_LABELS,
+        )
+
+    @router.post("/languages/lookup-identifiers")
+    async def lookup_identifiers(request: Request):
+        await request.form()
+
+        def start():
+            service.require_idle()
+            with db.session() as session:
+                uris = [track.uri for track in direct_pending(session)]
+            if not uris:
+                return 0
+            service.start("classify", selection={"uris": uris}, language_task="direct")
+            return len(uris)
+
+        count = await run_in_threadpool(start)
+        return redirect(
+            "/analysis" if count else "/languages",
+            (
+                f"Buscando idiomas de {count} faixas por Spotify ID e ISRC, sem consultar MusicBrainz ou letras."
+                if count
+                else "As buscas pelos identificadores atuais já foram concluídas. Resultados sem idioma suficiente permanecem pendentes."
+            ),
         )
 
     @router.post("/languages/run")

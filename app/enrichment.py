@@ -297,6 +297,7 @@ class Enricher:
         self.cancel_event = threading.Event()
         self.context = threading.local()
         self.provider_events = {name: threading.Event() for name in PROVIDER_HOSTS}
+        self.provider_events["wikidata_direct"] = self.provider_events["wikidata"]
         self.gates = {
             "musicbrainz.org": RequestGate(1.1),
             "ws.audioscrobbler.com": RequestGate(0.5),
@@ -717,12 +718,24 @@ class Enricher:
 
         if not identities:
             return {}
-        query = language_query(identities)
+        direct = bool(identities) and any(
+            kind in {"spotify", "isrc"} for kind, _ in identities
+        )
+        if direct:
+            from app.wikidata_direct import direct_query, parse_direct_languages
+
+            query = direct_query(identities)
+        else:
+            query = language_query(identities)
         data = self.request(
             "https://query-next.wikidata.org/sparql",
             form_body={"query": query, "timeout": "20s"},
         )
-        return parse_languages(data, identities)
+        return (
+            parse_direct_languages(data, identities)
+            if direct
+            else parse_languages(data, identities)
+        )
 
     def discogs_release(self, identity):
         # A trava evita consultas duplicadas do mesmo lançamento entre workers.

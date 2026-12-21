@@ -101,3 +101,12 @@ A página inicial reúne resumo e estatísticas por `/?tab=overview|statistics`;
 Tarefas explícitas de idioma também incluem decisões automáticas com `und`/`mul`. Ao terminar cada faixa sem falha, `Analyzer` chama `classify_one(refine_language=True)` para refinar apenas seu idioma elegível e manter gênero, datas e revisão humana. A coleta comum mantém `refine_language=False`. A resolução restringe decisões e evidências à seleção SQL para evitar carregar o catálogo inteiro por faixa.
 
 `lyrics_fallback_queries` diferencia a busca normalizada anterior da nova busca por título. A retomada de negativos `lyrics-search-3` usa somente a estratégia nova. `choose_lyrics` mantém as verificações de identidade e exige duração na resposta quando conhecida no catálogo. `language_pending.py` projeta causas de pendência em lote, sem novas consultas nem alterações.
+
+
+## Idiomas por identificadores diretos
+
+`wikidata_direct.py` valida os identificadores Spotify/ISRC e reaproveita somente os MBIDs já verificados. Cada ramo SPARQL possui seus próprios `VALUES`, com predicados fixos; os filtros não dependem de variáveis de outro ramo. A verificação opcional de qualificadores repete as chaves no seu escopo para evitar varredura global do grafo. `wikidata-language-2` corrige a consulta anterior por MBID, e `wikidata-direct-1` versiona o caminho direto.
+
+`language_direct.py` executa somente o provedor `wikidata_direct`, em lotes de até 50 chaves. Ele compartilha transporte, limite e cancelamento do Wikidata, mantém as evidências anteriores em seu próprio namespace, registra respostas por faixa e contabiliza a requisição do lote somente na primeira entrada. A seleção exclui arquivos locais, idiomas conhecidos e confirmações humanas. Cada resultado é persistido com a decisão independente de idioma, preservando os campos de catalogação. Uma resposta negativa concluída não é repetida; falhas e identificadores alterados continuam elegíveis.
+
+`POST /languages/lookup-identifiers` inicia a tarefa `direct`; a retomada usa sua fila específica. A página mostra os totais do catálogo Spotify e informa os arquivos locais separadamente. A consulta local de idiomas e a confirmação em lote originada nessa página respeitam o mesmo recorte. Nenhuma dessas operações atribui gêneros nem escreve no Spotify.

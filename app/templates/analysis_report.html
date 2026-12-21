@@ -5,7 +5,8 @@
   <div class="page-heading"><div><p class="eyebrow">Resultados reais da sessão</p><h1>Resumo da análise</h1><p>{{ report.processed_tracks }} de {{ report.scheduled_tracks }} músicas processadas · {{ report.selected_tracks }} na seleção.</p></div></div>
   {% if report.language_workflow %}
   <section class="panel">
-    <p><strong>{{ report.language_workflow.changed }}</strong> idiomas atualizados · <strong>{{ report.language_workflow.after.identified }}</strong> de {{ report.language_workflow.after.total }} músicas com idioma registrado.</p>
+    {% set coverage = report.language_workflow.get('catalog_after', report.language_workflow.after) %}
+    <p><strong>{{ report.language_workflow.changed }}</strong> idiomas atualizados · <strong>{{ coverage.identified }}</strong> de {{ coverage.total }} músicas {{ 'do catálogo Spotify' if report.language_workflow.get('catalog_after') else 'da biblioteca' }} com idioma registrado.</p>
     <p>{{ 'Gêneros, datas e decisões manuais preservados.' if report.language_workflow.protected_fields_preserved else 'Verifique os campos protegidos.' }}</p>
     <p class="form-help">Resultados automáticos e regras pessoais não são confirmações humanas. Sem evidência suficiente, o idioma permanece não determinado. <a href="/languages">Conferir resultados e pendências</a></p>
   </section>

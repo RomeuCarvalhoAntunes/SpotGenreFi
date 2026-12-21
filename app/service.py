@@ -146,10 +146,10 @@ class Service:
 
     @property
     def review_available(self):
-        if (
-            self.work_lock.locked()
-            and self.execution.get("language_task") == "complete"
-        ):
+        if self.work_lock.locked() and self.execution.get("language_task") in {
+            "complete",
+            "direct",
+        }:
             return False
         return (
             not self.work_lock.locked()
@@ -207,7 +207,11 @@ class Service:
         providers = (
             LANGUAGE_PROVIDERS
             if language_task == "complete"
-            else resolve_providers(providers)
+            else (
+                ("wikidata_direct",)
+                if language_task == "direct"
+                else resolve_providers(providers)
+            )
         )
         from app.language_tasks import TASK_PROVIDERS
 
@@ -275,7 +279,11 @@ class Service:
                 scope = self.execution.get("selection")
                 self.enrich_and_classify(job_id, force, scope, providers)
             elif kind == "classify":
-                if self.execution.get("language_task") == "complete":
+                if self.execution.get("language_task") == "direct":
+                    from app.language_direct import DirectLanguageWorkflow
+
+                    DirectLanguageWorkflow(self, job_id, selection).run()
+                elif self.execution.get("language_task") == "complete":
                     from app.language_workflow import LanguageWorkflow
 
                     LanguageWorkflow(self, job_id, selection).run()
@@ -709,7 +717,9 @@ class Service:
         from app.recording_reuse import reuse_verified_languages
 
         with self.reviewing(), self.db.session() as session:
-            query = select(Track)
+            query = select(Track).where(
+                Track.local.is_(False), ~Track.uri.startswith("spotify:local:")
+            )
             tracks = list(session.scalars(query))
             before = {track.uri: track.language for track in tracks}
             reused = reuse_verified_languages(session, query)

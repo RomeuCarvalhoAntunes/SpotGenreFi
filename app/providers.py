@@ -7,8 +7,11 @@ PROVIDER_NAMES = {
     "lastfm": "Last.fm",
     "lrclib": "LRCLIB",
     "wikidata": "Wikidata",
+    "wikidata_direct": "Wikidata · Spotify ID e ISRC",
 }
-PROVIDERS = tuple(name for name in PROVIDER_NAMES if name != "wikidata")
+PROVIDERS = tuple(
+    name for name in PROVIDER_NAMES if name not in {"wikidata", "wikidata_direct"}
+)
 LANGUAGE_PROVIDERS = ("musicbrainz", "wikidata", "lrclib")
 LISTENBRAINZ_BATCH_SIZE = 1000
 LISTENBRAINZ_BATCH_WAIT = 10
@@ -20,6 +23,7 @@ PROVIDER_HOSTS = {
     "lastfm": "ws.audioscrobbler.com",
     "lrclib": "lrclib.net",
     "wikidata": "query-next.wikidata.org",
+    "wikidata_direct": "query-next.wikidata.org",
 }
 
 

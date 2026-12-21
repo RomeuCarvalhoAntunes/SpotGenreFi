@@ -2,6 +2,7 @@
 
 TASK_PROVIDERS = {
     "complete": "musicbrainz",
+    "direct": "wikidata_direct",
     "reprocess": "lrclib",
     "search_missing": "lrclib",
     "metadata": "musicbrainz",

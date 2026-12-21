@@ -307,6 +307,14 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
             ("Wikidata · registros vinculados", available.get("wikidata_entities")),
             ("Wikidata · versão da consulta", payload.get("wikidata_language_version")),
             (
+                "Wikidata · consulta por Spotify ID e ISRC",
+                payload.get("wikidata_direct_version"),
+            ),
+            (
+                "Wikidata · tipos de identificador",
+                payload.get("wikidata_identifier_types"),
+            ),
+            (
                 "Idiomas informados nas obras",
                 available.get("language_metadata_candidates"),
             ),
@@ -447,7 +455,10 @@ def build_row(
         name: source_view(
             track, name, saved.get(name), latest.get(name), as_of, detailed=detailed
         )
-        for name in (*PROVIDERS, *(("wikidata",) if "wikidata" in saved else ()))
+        for name in (
+            *PROVIDERS,
+            *(name for name in ("wikidata", "wikidata_direct") if name in saved),
+        )
     }
     active_payloads = {
         name: source["payload"] for name, source in sources.items() if source["payload"]
