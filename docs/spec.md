@@ -10,6 +10,16 @@ A tela **Dados das músicas** compara os campos atuais após o enriquecimento, c
 
 ## Classificação
 
+### Arquivos locais: decisão manual e última etapa
+
+Os arquivos locais serão adicionados manualmente pelo usuário às playlists de gênero. Essa inclusão é uma decisão editorial correta sobre o gênero da faixa e deve ser preservada, sem depender de confirmação por serviços externos ou de uma classificação automática concorrente. A playlist de gênero de destino precisa estar explicitamente associada à categoria pessoal; o nome de uma playlist, isoladamente, não autoriza inventar esse vínculo.
+
+O tratamento desses arquivos fica para a última etapa do projeto. Suas pendências de idioma ficam separadas do objetivo da etapa atual, concentrada nas faixas do catálogo Spotify. A confiança na escolha manual confirma o gênero, sem preencher automaticamente idioma, datas ou instrumentalidade.
+
+A ordenação dos arquivos locais dentro das playlists será definida posteriormente com o usuário. Tratá-los por último no desenvolvimento não determina sua posição na playlist.
+
+### Regras das faixas do catálogo
+
 Os 37 perfis aprovados estão definidos em `app/taxonomy.py`. São 22 gêneros principais e 15 subgêneros. Os perfis ficam editáveis e versionados no banco. A classificação é atribuída à gravação específica; cada faixa recebe um caminho de gênero principal e subgênero opcional.
 
 Subgêneros têm pais principais e um dominante. Funkrap tem Funk nacional e Rap nacional como pais, com Funk nacional dominante. Eletrofunk tem Funk nacional e Eletrônica nacional como pais, com Funk nacional dominante. Rock nacional herda MPB. Xote herda Forró. Piseiro/Pisadinha é principal independente. Eletronejo e Funknejo herdam Sertanejo.
