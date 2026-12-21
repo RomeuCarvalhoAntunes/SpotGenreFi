@@ -10,7 +10,7 @@ from app.language_resolution import LanguageResolution, resolve_language
 from app.models import CatalogDecision, Evidence, LanguageDecision, Track, utcnow
 from app.track_data import recording_key
 
-LANGUAGE_WORKFLOW_VERSION = "languages-1"
+LANGUAGE_WORKFLOW_VERSION = "languages-2"
 STATE_LABELS = {
     "automatic": "Identificado automaticamente",
     "personal": "Regra pessoal",

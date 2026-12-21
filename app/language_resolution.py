@@ -74,6 +74,7 @@ def resolve_language(track, evidence, *, as_of=None, strict=False):
     explicit_conflict = False
     for item in evidence:
         payload = item.payload
+        legacy_metadata = False
         if not payload.get("matched") or not fresh(item, now=as_of, track=track):
             continue
         if payload.get("scope") in {"artist", "release"}:
@@ -97,11 +98,11 @@ def resolve_language(track, evidence, *, as_of=None, strict=False):
             from app.language_metadata import METADATA_LANGUAGE_VERSION
 
             if payload["language_metadata_version"] != METADATA_LANGUAGE_VERSION:
-                continue
+                legacy_metadata = True
         metadata_ambiguous = metadata_ambiguous or bool(
             payload.get("language_metadata_ambiguous")
         )
-        language = payload.get("language")
+        language = payload.get("language") if not legacy_metadata else None
         if not isinstance(language, str) or language not in LANGUAGES:
             language = None
         if (

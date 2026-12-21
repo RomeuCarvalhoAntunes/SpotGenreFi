@@ -60,6 +60,9 @@ class LanguageWorkflow:
         self.service, self.db, self.job_id = service, service.db, job_id
         self.selection = selection
         self.failed = set()
+        self.prefetched = set()
+        self.batch_failed = set()
+        self.batch_paused = set()
 
     def sources(self, uri):
         with self.db.session() as session:
@@ -78,6 +81,13 @@ class LanguageWorkflow:
             return (
                 not data.get("matched")
                 or data.get("language_metadata_version") == METADATA_LANGUAGE_VERSION
+                or (
+                    data.get("language_metadata_version") == "work-language-1"
+                    and not data.get("language_metadata_work_ids")
+                    and not data.get("language_metadata_candidates")
+                    and not data.get("language_metadata_ambiguous")
+                    and not data.get("language")
+                )
             )
         if provider == "lrclib":
             return (
@@ -108,6 +118,7 @@ class LanguageWorkflow:
         *,
         started_at=None,
         elapsed=0,
+        diagnostic=False,
     ):
         with self.db.session() as session:
             save_result(
@@ -126,7 +137,121 @@ class LanguageWorkflow:
                 error=error,
                 started_at=started_at,
                 elapsed=elapsed,
+                diagnostic=diagnostic,
             )
+
+    def preflight(self, tracks):
+        """Evite centenas de buscas individuais quando a busca aceita OR."""
+        service, enricher = self.service, self.service.enricher
+        missing = [
+            t
+            for t in tracks
+            if t.language in {"und", "mul"}
+            and not (
+                (source := self.sources(t.uri).get("musicbrainz"))
+                and fresh(source, track=t)
+            )
+        ]
+        consecutive_unavailable = 0
+        for offset in range(0, len(missing), 10):
+            check_stop(service.cancel_event)
+            group = missing[offset : offset + 10]
+            if len(group) < 2:
+                continue
+            first = group[0]
+            key = f"musicbrainz:{first.uri}"
+            enricher.context.metadata = {}
+            enricher.context.report = lambda state, message: service.query_event(
+                key, first, "musicbrainz", state, message
+            )
+            enricher.context.wait = lambda seconds, reason: service.source_wait(
+                "musicbrainz", seconds, reason
+            )
+            service.live_task(
+                key,
+                {
+                    "uri": first.uri,
+                    "title": first.title,
+                    "artists": first.artist_names,
+                    "provider": "musicbrainz",
+                },
+            )
+            started_at, started = utcnow(), time.monotonic()
+            try:
+                if enricher.provider_events["musicbrainz"].is_set():
+                    raise SourceStopped()
+                service.query_event(
+                    key,
+                    first,
+                    "musicbrainz",
+                    "batch",
+                    f"Buscando identidades de {len(group)} músicas em uma consulta; validação individual obrigatória.",
+                )
+                results = enricher.musicbrainz_search_many(group)
+                consecutive_unavailable = 0
+                for index, track in enumerate(group):
+                    payload, url = (
+                        results[track.uri]
+                        if results is not None
+                        else ({}, "https://musicbrainz.org")
+                    )
+                    self.save(
+                        track,
+                        "musicbrainz",
+                        payload,
+                        url,
+                        enricher.context.metadata if index == 0 else {"requests": 0},
+                        diagnostic=results is None,
+                        started_at=started_at,
+                        elapsed=time.monotonic() - started if index == 0 else 0,
+                    )
+                    if results is not None and not payload.get("matched"):
+                        self.prefetched.add(track.uri)
+            except (SourceError, SourceStopped) as error:
+                problem = (
+                    error
+                    if isinstance(error, SourceError)
+                    else SourceError("stopped", "Fonte pausada nesta sessão.")
+                )
+                for index, track in enumerate(group):
+                    self.failed.add(track.uri)
+                    self.batch_failed.add(track.uri)
+                    if isinstance(error, SourceStopped):
+                        self.batch_paused.add(track.uri)
+                    self.save(
+                        track,
+                        "musicbrainz",
+                        {},
+                        "https://musicbrainz.org",
+                        enricher.context.metadata if index == 0 else {},
+                        problem,
+                        started_at=started_at,
+                        elapsed=time.monotonic() - started if index == 0 else 0,
+                    )
+                if isinstance(error, SourceError) and error.outcome in {
+                    "authorization",
+                    "configuration",
+                    "access_blocked",
+                    "request_blocked",
+                }:
+                    service.stop_source(
+                        self.job_id, "musicbrainz", str(error), error.outcome
+                    )
+                if isinstance(error, SourceError) and error.outcome == "unavailable":
+                    consecutive_unavailable += 1
+                    if consecutive_unavailable >= 3:
+                        service.stop_source(
+                            self.job_id,
+                            "musicbrainz",
+                            "MusicBrainz indisponível em três lotes consecutivos, após esgotar as tentativas. Resultados preservados; retome quando a fonte voltar.",
+                            "unavailable",
+                        )
+            finally:
+                service.source_trace(
+                    "musicbrainz", getattr(enricher.context, "metadata", {})
+                )
+                enricher.context.report = enricher.context.wait = None
+                service.live_task(key, None)
 
     def query(self, track, provider, source):
         service, enricher = self.service, self.service.enricher
@@ -383,6 +508,9 @@ class LanguageWorkflow:
         self.report(before, protected, initial, reused, finished=False)
         finished = False
         try:
+            service.progress(self.job_id, stage="Buscando identidades em lotes")
+            self.preflight(tracks)
+            service.progress(self.job_id, stage="Consultando idiomas")
             with ThreadPoolExecutor(
                 max_workers=1, thread_name_prefix="language-mb"
             ) as mb_pool, ThreadPoolExecutor(
@@ -402,7 +530,14 @@ class LanguageWorkflow:
                         ("lrclib", lrc_pool),
                     ):
                         source = sources.get(provider)
-                        if self.cached(track, provider, source):
+                        if provider == "musicbrainz" and track.uri in self.batch_failed:
+                            service.source_result(
+                                provider,
+                                "paused" if track.uri in self.batch_paused else "error",
+                            )
+                        elif provider == "musicbrainz" and track.uri in self.prefetched:
+                            service.source_result(provider, "done")
+                        elif self.cached(track, provider, source):
                             self.reused(track, provider)
                         else:
                             futures.append(

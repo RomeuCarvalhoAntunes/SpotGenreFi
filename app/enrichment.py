@@ -586,6 +586,84 @@ class Enricher:
             for identity in identities
         }
 
+    def musicbrainz_search_many(self, tracks):
+        """Busca Lucene em lote; candidatos ainda exigem validação por faixa."""
+        from urllib.parse import urlencode
+        from app.catalog_sources import musicbrainz_payload
+
+        if not self.settings.contact:
+            raise SourceError(
+                "configuration",
+                "Configure MUSICBRAINZ_CONTACT para identificar as consultas.",
+            )
+        if not 1 <= len(tracks) <= 10:
+            raise ValueError("Lote MusicBrainz deve conter de 1 a 10 faixas.")
+
+        def quote_term(value):
+            return value.replace("\\", "\\\\").replace('"', '\\"')
+
+        clauses = []
+        for track in tracks:
+            if not track.title or not track.artists:
+                return None
+            title = quote_term(track.title)
+            artist = quote_term(track.artists[0]["name"])
+            term = f'(recording:"{title}" AND artist:"{artist}")'
+            if re.fullmatch(r"[A-Za-z0-9]{12}", track.isrc or ""):
+                term = f'(isrc:"{track.isrc.upper()}" OR {term})'
+            clauses.append(term)
+        params = {"query": " OR ".join(clauses), "fmt": "json", "limit": 100}
+        if len(urlencode(params)) > 6000:
+            return None
+        data = self.request("https://musicbrainz.org/ws/2/recording", params)
+        if not isinstance(data, dict) or not isinstance(data.get("recordings"), list):
+            raise SourceError("invalid_response", "Lista MusicBrainz incompatível.")
+        count, recordings = data.get("count"), data["recordings"]
+        if type(count) is not int or count != len(recordings) or count > 100:
+            # Uma página parcial nunca pode comprovar ausência ou unicidade.
+            return None
+        results = {}
+        for track in tracks:
+            candidates = [
+                item
+                for item in recordings
+                if isinstance(item, dict)
+                and not (
+                    track.isrc
+                    and isinstance(item.get("isrcs"), list)
+                    and item["isrcs"]
+                    and track.isrc.upper()
+                    not in {x.upper() for x in item["isrcs"] if isinstance(x, str)}
+                )
+            ]
+            recording = choose_recording(track, candidates)
+            payload = (
+                musicbrainz_payload(recording)
+                if recording
+                else {
+                    "matched": False,
+                    "reason": "Sem correspondência única de identidade, título, versão, créditos e duração na busca MusicBrainz em lote.",
+                }
+            )
+            payload["language_search_strategy"] = "lucene-batch-1"
+            if recording:
+                # Search não inclui as relações completas da gravação.
+                payload = {
+                    k: v
+                    for k, v in payload.items()
+                    if not k.startswith("language_metadata_")
+                    and k not in {"language", "instrumental"}
+                }
+            results[track.uri] = (
+                payload,
+                (
+                    "https://musicbrainz.org/recording/" + payload["recording_id"]
+                    if recording
+                    else "https://musicbrainz.org"
+                ),
+            )
+        return results
+
     def musicbrainz_language(self, track, cached):
         """Busca somente metadados da gravação já identificada; sem áudio/letra."""
         from app.catalog_sources import valid_mbid
