@@ -134,6 +134,7 @@ def create_app(settings=None):
     @asynccontextmanager
     async def lifespan(app):
         yield
+        service.codex_account.close()
         if not service.work_lock.locked():
             database.engine.dispose()
 
@@ -1155,5 +1156,8 @@ def create_app(settings=None):
     app.include_router(tag_mapping_routes(service, render, redirect))
     app.include_router(enrichment_routes(service, render))
     app.include_router(language_routes(service, render, redirect))
+    from app.routes_codex import codex_routes
+
+    app.include_router(codex_routes(service, redirect))
     app.include_router(calibration_routes(calibration, render, redirect, local_edit))
     return app

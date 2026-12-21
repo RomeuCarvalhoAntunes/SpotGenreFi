@@ -20,6 +20,33 @@
 </section>
 {% if summary.states.get('preserved') %}<p class="form-help">{{ summary.states.preserved }} resultados anteriores preservados; as evidências disponíveis podem ser conferidas na ficha de cada música.</p>{% endif %}
 <section class="panel section">
+  <h2>Pesquisar idiomas com ChatGPT</h2>
+  <p>Conecte sua conta para o Codex pesquisar fontes das faixas pendentes. A aplicação confere a gravação e analisa a evidência antes de preencher o idioma.</p>
+  <div id="codex-connection" aria-live="polite">
+    <p data-codex-status>Verificando conexão com ChatGPT…</p>
+    <p data-codex-error class="form-help" role="status"></p>
+    <div data-codex-login hidden>
+      <p>Abra a página oficial e informe o código: <strong data-codex-code></strong></p>
+      <a href="https://auth.openai.com/codex/device" target="_blank" rel="noopener noreferrer" class="button secondary">Autorizar no ChatGPT</a>
+      <p class="form-help">Se solicitado, habilite a autorização por código nas configurações de segurança da sua conta ChatGPT.</p>
+    </div>
+    <div class="actions">
+      <button type="button" data-codex-connect data-idle {% if busy %}disabled{% endif %}>Conectar minha conta ChatGPT</button>
+      <button type="button" data-codex-disconnect class="secondary" data-idle hidden {% if busy %}disabled{% endif %}>Desconectar ChatGPT</button>
+    </div>
+    <form method="post" action="/languages/codex/research" class="section" data-codex-research hidden>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="actions">
+        <label>Modelo <select name="model" data-codex-model required></select></label>
+        <label>Raciocínio <select name="effort" data-codex-effort required></select></label>
+        <label>Faixas <select name="limit"><option value="10">Até 10 pendentes</option><option value="50">Até 50 pendentes</option><option value="all">Todas as {{ counts.llm }} pendentes</option></select></label>
+        <button data-idle data-codex-run data-blocked="{{ '0' if counts.llm else '1' }}" {% if busy or not counts.llm %}disabled{% endif %}>Pesquisar idiomas pendentes</button>
+      </div>
+    </form>
+  </div>
+  <p class="form-help">{{ counts.llm }} pesquisas novas ou com falha. Usa a cota da sua conta; a aplicação não compra créditos nem contrata API. É possível parar e retomar em Análise. Consultas concluídas ficam salvas, inclusive quando não encontram evidência suficiente. Letras não são armazenadas.</p>
+</section>
+<section class="panel section">
   <h2>Resolver idiomas pendentes</h2>
   <p>Busca o idioma declarado no Wikidata pelo Spotify ID, ISRC e identificadores já verificados da faixa. Não faz novas consultas ao MusicBrainz nem utiliza áudio ou letras.</p>
   <form method="post" action="/languages/lookup-identifiers" class="actions">

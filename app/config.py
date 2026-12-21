@@ -24,6 +24,8 @@ class Settings:
     lastfm_mode: str = "api"
     lastfm_browser_channel: str = ""
     lastfm_browser_headless: bool = True
+    codex_binary: str = "codex"
+    codex_timeout: int = 180
 
     @classmethod
     def from_env(cls):
@@ -44,4 +46,6 @@ class Settings:
             .strip()
             .lower()
             not in {"false", "0", "no"},
+            codex_binary=app_env("CODEX_BINARY", "codex"),
+            codex_timeout=max(30, min(300, int(app_env("CODEX_TIMEOUT", "180")))),
         )

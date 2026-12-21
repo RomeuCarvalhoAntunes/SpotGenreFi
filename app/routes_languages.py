@@ -16,6 +16,7 @@ from app.language_decisions import pending_work, language_summary, STATE_LABELS
 from app.db import get_setting
 from app.models import LanguageDecision
 from app.wikidata_direct import direct_pending
+from app.language_llm import llm_pending
 
 
 def language_queue(session):
@@ -101,6 +102,7 @@ def language_queue(session):
             reprocess.append(track)
     return {
         "direct": direct_pending(session),
+        "llm": llm_pending(session),
         "manual_local": manual_local,
         "complete": pending_work(session),
         "reprocess": reprocess,

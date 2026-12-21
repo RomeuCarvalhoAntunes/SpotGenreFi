@@ -263,6 +263,15 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
     fields = (
         [
             ("Correspondência salva", matched if evidence else None),
+            ("Modelo pesquisador", payload.get("llm_model")),
+            ("Raciocínio", payload.get("llm_effort")),
+            ("Sugestão do modelo · não é confirmação", payload.get("llm_candidate")),
+            ("Evidência conferida independentemente", payload.get("llm_verified")),
+            (
+                "Fontes conferidas",
+                [p.get("url") for p in payload.get("verified_sources", [])],
+            ),
+            ("Versão da pesquisa", payload.get("llm_version")),
             ("Registro da consulta válido", usable if evidence else None),
             ("Escopo", SCOPE_LABELS.get(scope, "Não informado")),
             ("Método", method if evidence else None),
@@ -457,7 +466,11 @@ def build_row(
         )
         for name in (
             *PROVIDERS,
-            *(name for name in ("wikidata", "wikidata_direct") if name in saved),
+            *(
+                name
+                for name in ("wikidata", "wikidata_direct", "codex_language")
+                if name in saved
+            ),
         )
     }
     active_payloads = {

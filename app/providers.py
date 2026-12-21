@@ -8,9 +8,12 @@ PROVIDER_NAMES = {
     "lrclib": "LRCLIB",
     "wikidata": "Wikidata",
     "wikidata_direct": "Wikidata · Spotify ID e ISRC",
+    "codex_language": "Codex · pesquisa de idiomas",
 }
 PROVIDERS = tuple(
-    name for name in PROVIDER_NAMES if name not in {"wikidata", "wikidata_direct"}
+    name
+    for name in PROVIDER_NAMES
+    if name not in {"wikidata", "wikidata_direct", "codex_language"}
 )
 LANGUAGE_PROVIDERS = ("musicbrainz", "wikidata", "lrclib")
 LISTENBRAINZ_BATCH_SIZE = 1000
@@ -24,6 +27,7 @@ PROVIDER_HOSTS = {
     "lrclib": "lrclib.net",
     "wikidata": "query-next.wikidata.org",
     "wikidata_direct": "query-next.wikidata.org",
+    "codex_language": "chatgpt.com",
 }
 
 

@@ -64,6 +64,9 @@ class Service:
         self.db = database
         self.spotify = spotify
         self.enricher = enricher
+        from app.codex_account import CodexAccount
+
+        self.codex_account = CodexAccount(enricher.settings)
         self.work_lock = threading.Lock()
         self.cancel_event = threading.Event()
         self.spotify.cancel_event = self.enricher.cancel_event = self.cancel_event
@@ -149,6 +152,7 @@ class Service:
         if self.work_lock.locked() and self.execution.get("language_task") in {
             "complete",
             "direct",
+            "llm",
         }:
             return False
         return (
@@ -208,8 +212,8 @@ class Service:
             LANGUAGE_PROVIDERS
             if language_task == "complete"
             else (
-                ("wikidata_direct",)
-                if language_task == "direct"
+                ({"direct": "wikidata_direct", "llm": "codex_language"}[language_task],)
+                if language_task in {"direct", "llm"}
                 else resolve_providers(providers)
             )
         )
@@ -279,7 +283,11 @@ class Service:
                 scope = self.execution.get("selection")
                 self.enrich_and_classify(job_id, force, scope, providers)
             elif kind == "classify":
-                if self.execution.get("language_task") == "direct":
+                if self.execution.get("language_task") == "llm":
+                    from app.language_llm import LLMLanguageWorkflow
+
+                    LLMLanguageWorkflow(self, job_id, selection).run()
+                elif self.execution.get("language_task") == "direct":
                     from app.language_direct import DirectLanguageWorkflow
 
                     DirectLanguageWorkflow(self, job_id, selection).run()

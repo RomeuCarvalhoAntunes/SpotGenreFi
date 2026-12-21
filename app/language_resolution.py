@@ -73,6 +73,15 @@ def resolve_language(track, evidence, *, as_of=None, strict=False):
     mixed = legacy_mixed = metadata_ambiguous = False
     explicit_conflict = False
     for item in evidence:
+        if (
+            item.provider == "codex_language"
+            and item.payload.get("llm_verified") is not True
+            and not (
+                item.payload.get("conflict") is True
+                and item.payload.get("llm_evidence_checked") is True
+            )
+        ):
+            continue
         payload = item.payload
         legacy_metadata = False
         if not payload.get("matched") or not fresh(item, now=as_of, track=track):
