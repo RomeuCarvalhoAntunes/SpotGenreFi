@@ -10,6 +10,7 @@ services:
       GENREFI_DATA_DIR: /app/data
       LASTFM_BROWSER_CHANNEL: ""
       LASTFM_BROWSER_HEADLESS: "true"
+      GENREFI_CODEX_BINARY: codex
     volumes:
       - catalog:/app/data
     init: true

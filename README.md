@@ -104,6 +104,20 @@ This application uses Discogs’ API but is not affiliated with, sponsored or en
 
 ## Como funciona a classificação
 
+### Pesquisa de idiomas com a conta ChatGPT
+
+Em **Idiomas → Pesquisar idiomas com ChatGPT**, clique em **Conectar minha conta ChatGPT**. A aplicação mostra um código e o link oficial de autorização. Conclua o login no ChatGPT e volte à aplicação; a conexão é reconhecida automaticamente. Se necessário, habilite a autorização por código nas configurações de segurança da conta. Não forneça senha, token ou API key à GenreFi.
+
+Após conectar, escolha um modelo e um nível de raciocínio disponíveis na sua conta, e pesquise 10, 50 ou todas as faixas pendentes. A etapa usa a cota do seu plano e pausa ao receber um erro de limite. Não compra créditos, não contrata uma API e não alterna para cobrança de API. Os limites e eventual uso de créditos já habilitado na própria conta continuam sujeitos às configurações do ChatGPT.
+
+O Codex local precisa estar instalado (`GENREFI_CODEX_BINARY`, padrão `codex`); a imagem Docker já o inclui. A conexão da GenreFi fica em `data/codex-account`, com acesso restrito, separada do Codex desktop. Esse diretório contém credenciais: não compartilhe, exporte ou versione seu conteúdo. **Desconectar ChatGPT** encerra somente essa conexão. A conexão Spotify é independente. O servidor de autorização usa stdio, sem expor uma porta adicional.
+
+O modelo recebe somente a identidade da faixa selecionada, pesquisa fontes públicas permitidas e devolve URLs e uma sugestão. A aplicação busca as fontes novamente, respeita bloqueios e robots.txt, confere título, créditos e versão e aceita somente idioma explícito da gravação ou análise local da letra original. Idioma da página, artista, país, título, gênero e memória do modelo não confirmam idioma. Genius e Musixmatch não participam desse fluxo. Os leitores iniciais cobrem LRCLIB, Letras, Vagalume e SongLyrics, conforme o formato público disponível; ausência de correspondência ou conteúdo inacessível permanece pendente.
+
+Letras e respostas brutas não são armazenadas pela GenreFi. Guardamos o idioma, modelo, versão do procedimento, URLs conferidas e assinaturas do conteúdo. O Codex executa sessões efêmeras, sem comandos, MCP ou alterações em arquivos. Resultados concluídos, inclusive negativos, não vencem; falhas podem ser retomadas. A estabilidade vem da evidência validada e da decisão salva, sem prometer respostas idênticas do modelo em novas pesquisas. Idiomas conhecidos, confirmações, gêneros, arquivos locais e playlists Spotify são preservados.
+
+Em **Análise** você acompanha a faixa atual, eventos de pesquisa e conferência, pode parar a execução ou a fonte e retomar o que faltar. A cobertura depende de encontrar fontes verificáveis; nenhuma sugestão sem evidência é convertida em certeza.
+
 A catalogação usa os dados já salvos ao iniciar uma análise e reavalia cada gravação quando chega uma nova resposta, sem aguardar todas as fontes. O botão **Classificar dados salvos deste filtro** também funciona durante a coleta. Fontes continuam enriquecendo os dados; somente evidências válidas e suficientes permitem aceitação automática.
 
 A revisão individual e a confirmação de idioma em lote podem ocorrer durante a análise, com transações locais serializadas. Decisões confirmadas não são sobrescritas por respostas posteriores. Formulários individuais detectam outra revisão manual e pedem atualização. Prévias de português dependem dos dados das faixas selecionadas e da taxonomia; a coleta em outras músicas não as invalida. Importação de metadados, restauração, edição de regras e gravações no Spotify continuam exigindo uma janela exclusiva.
