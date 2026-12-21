@@ -8,7 +8,7 @@ from app.catalog_sources import valid_mbid
 from app.evidence import SourceError, fresh
 from app.language_metadata import METADATA_LANGUAGE_VERSION
 
-WIKIDATA_LANGUAGE_VERSION = "wikidata-language-1"
+WIKIDATA_LANGUAGE_VERSION = "wikidata-language-2"
 BATCH_SIZE = 50
 
 
@@ -47,13 +47,24 @@ def language_query(identities):
         )
     ):
         raise ValueError("Lote de identificadores Wikidata inválido.")
-    values = " ".join(f'("{kind}" "{identity}")' for kind, identity in keys)
+    branches = []
+    for kind, prop in (("recording", "P4404"), ("work", "P435")):
+        values = " ".join(
+            f'("{kind}" "{identity}")' for k, identity in keys if k == kind
+        )
+        if values:
+            branches.append(
+                "{ VALUES (?kind ?identifier) { "
+                + values
+                + " } ?item wdt:"
+                + prop
+                + " ?identifier . }"
+            )
     return (
         "SELECT DISTINCT ?kind ?identifier ?item ?code ?part WHERE { "
-        f"VALUES (?kind ?identifier) {{ {values} }} "
-        "{ ?item wdt:P4404 ?identifier . FILTER(?kind = 'recording') } UNION "
-        "{ ?item wdt:P435 ?identifier . FILTER(?kind = 'work') } "
-        "?item p:P407 ?statement . ?statement ps:P407 ?language . "
+        + " UNION ".join(branches)
+        + " "
+        + "?item p:P407 ?statement . ?statement ps:P407 ?language . "
         "FILTER NOT EXISTS { ?statement wikibase:rank wikibase:DeprecatedRank } "
         "OPTIONAL { ?language wdt:P218 ?code . } "
         "OPTIONAL { ?statement pq:P518 ?part . } } LIMIT 1000"
