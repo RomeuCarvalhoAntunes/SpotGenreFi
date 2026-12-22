@@ -70,6 +70,7 @@ def resolve_language(track, evidence, *, as_of=None, strict=False):
             track.manual_language, (track.manual_language,), "Confirmado por você"
         )
     values, origins, brazil = set(), set(), set()
+    personal_match = False
     mixed = legacy_mixed = metadata_ambiguous = False
     explicit_conflict = False
     for item in evidence:
@@ -132,6 +133,9 @@ def resolve_language(track, evidence, *, as_of=None, strict=False):
         elif language not in {None, "und"}:
             values.add(language)
             provider = PROVIDER_NAMES.get(item.provider, item.provider)
+            if payload.get("matching_rule") == "title_primary_artist":
+                personal_match = True
+                provider = "Regra pessoal · título e artista principal · " + provider
             origins.add(
                 (
                     "Instrumental informado pela fonte · "
@@ -199,7 +203,9 @@ def resolve_language(track, evidence, *, as_of=None, strict=False):
                 + ", ".join(sorted(brazil)),
                 inferred=True,
             )
-        return LanguageResolution(language, (language,), " / ".join(sorted(origins)))
+        return LanguageResolution(
+            language, (language,), " / ".join(sorted(origins)), inferred=personal_match
+        )
     if metadata_ambiguous:
         return LanguageResolution(
             "und",

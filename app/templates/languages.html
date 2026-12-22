@@ -21,12 +21,14 @@
 {% if summary.states.get('preserved') %}<p class="form-help">{{ summary.states.preserved }} resultados anteriores preservados; as evidências disponíveis podem ser conferidas na ficha de cada música.</p>{% endif %}
 <section class="panel section">
   <h2>Pesquisar idiomas com ChatGPT</h2>
+  <p class="form-help">Sua regra: título da música e artista principal correspondentes permitem analisar a letra. Participações e rótulos de versão podem variar; essas correspondências ficam indicadas como regra pessoal na ficha.</p>
   <p>Primeiro, confira as letras originais diretamente no Vagalume. A identidade da faixa e o idioma são verificados pelo mesmo método, sem usar LLM. O ChatGPT pode pesquisar o que continuar pendente.</p>
   <form method="post" action="/languages/lookup-web" class="actions">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <button class="secondary" data-idle data-blocked="{{ '0' if counts.web else '1' }}" {% if busy or not counts.web %}disabled{% endif %}>Buscar {{ counts.web }} fontes diretas · sem usar cota</button>
   </form>
-  <p>Conecte sua conta para o Codex pesquisar fontes das faixas pendentes. A aplicação confere a gravação e analisa a evidência antes de preencher o idioma.</p>
+  <p>Os motores principais são consultados primeiro. Quando não encontram uma fonte suficiente, o Codex faz uma pesquisa web ampliada e localiza páginas públicas com a letra original.</p>
+  <p class="form-help">A ferramenta de navegação tenta o Google quando acessível e pode usar a busca hospedada do Codex. Não exige uma chave de API do Google. A aplicação analisa o texto encontrado; resultados de busca ou idioma da interface não definem o idioma da música.</p>
   <div id="codex-connection" aria-live="polite">
     <p data-codex-status>Verificando conexão com ChatGPT…</p>
     <p data-codex-error class="form-help" role="status"></p>
@@ -49,7 +51,7 @@
       </div>
     </form>
   </div>
-  <p class="form-help">{{ counts.llm }} pesquisas novas ou com falha. Usa a cota da sua conta; a aplicação não compra créditos nem contrata API. É possível parar e retomar em Análise. Consultas concluídas ficam salvas, inclusive quando não encontram evidência suficiente. Letras não são armazenadas.</p>
+  <p class="form-help">{{ counts.llm }} faixas elegíveis para pesquisa. Buscas antigas nos motores principais são reaproveitadas; a nova etapa ampliada verifica as pendências. Idiomas já registrados permanecem preservados. Usa a cota da sua conta; a aplicação não compra créditos nem contrata API. Pode parar e retomar cada etapa. Letras não são armazenadas.</p>
 </section>
 <section class="panel section">
   <h2>Resolver idiomas pendentes</h2>

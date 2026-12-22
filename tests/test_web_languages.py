@@ -84,7 +84,7 @@ def test_candidate_url_only_locates_and_does_not_assign_language():
     )
     assert (
         candidate_url(track)
-        == "https://www.vagalume.com.br/artista-nacional/cancao-ao-vivo.html"
+        == "https://www.vagalume.com.br/artista-nacional/cancao.html"
     )
     assert track.language is None
     assert not candidate_url(Track(uri="missing", title="Title", artists=[]))

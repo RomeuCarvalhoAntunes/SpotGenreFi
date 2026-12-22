@@ -1,21 +1,16 @@
 """Fila finita de pesquisa LLM; só evidências verificadas alteram idiomas."""
 
 import time
-from urllib.parse import urlsplit
 
 from sqlalchemy import select
 
 from app.db import get_setting
-from app.domain import LANGUAGES
 from app.evidence import SourceError, fresh
-from app.jobs import SourceStopped, check_stop
+from app.jobs import OperationStopped, SourceStopped, check_stop
 from app.language_decisions import apply_language, language_summary, unresolved_query
-from app.language_llm_client import CodexLanguageClient, LLM_VERSION
-from app.language_llm_sources import (
-    LanguageSourceVerifier,
-    VERIFIER_VERSION,
-    allowed_url,
-)
+from app.language_llm_client import LLM_VERSION
+from app.language_research import TrackLanguageResearch
+from app.language_llm_sources import VERIFIER_VERSION
 from app.language_workflow import LanguageWorkflow, protected_digest
 from app.models import Evidence, Track, utcnow
 
@@ -53,10 +48,7 @@ class LLMLanguageWorkflow(LanguageWorkflow):
                 tracks = [t for t in tracks if t.uri in allowed]
             initial = {t.uri: t.language for t in tracks}
             options = get_setting(session, "language_llm_options", {})
-        client, verifier = (
-            CodexLanguageClient(service.codex_account),
-            LanguageSourceVerifier(service.enricher.provider_events[provider]),
-        )
+        researcher = TrackLanguageResearch(service, options)
         service.source_totals(len(tracks))
         service.progress(
             self.job_id,
@@ -86,110 +78,7 @@ class LLMLanguageWorkflow(LanguageWorkflow):
                 )
                 started_at, started, metadata = utcnow(), time.monotonic(), {}
                 try:
-                    report(
-                        "query",
-                        "Pesquisando fontes públicas; nenhuma resposta do modelo é confirmação por si só.",
-                    )
-                    result, metadata = client.research(
-                        track,
-                        options.get("model", ""),
-                        options.get("effort", ""),
-                        service.cancel_event,
-                        service.enricher.provider_events[provider],
-                        report,
-                    )
-                    verified, incomplete, source_errors = [], False, []
-                    verifier.trace = {"requests": 0, "http_responses": {}}
-                    for url in dict.fromkeys(result["sources"]):
-                        check_stop(service.cancel_event)
-                        if not allowed_url(url):
-                            report(
-                                "unverified",
-                                "Endereço sugerido fora das fontes permitidas; ignorado sem abrir.",
-                            )
-                            continue
-                        if service.enricher.provider_events[provider].is_set():
-                            raise SourceStopped()
-                        report(
-                            "verifying",
-                            "Conferindo a identidade da faixa e o idioma na fonte original · "
-                            + (urlsplit(url).hostname or "endereço informado"),
-                        )
-                        try:
-                            proof = verifier.verify(track, url, service.cancel_event)
-                            if proof:
-                                verified.append(proof)
-                        except SourceError as error:
-                            incomplete = True
-                            source_errors.append(
-                                {
-                                    "host": urlsplit(url).hostname,
-                                    "outcome": error.outcome,
-                                }
-                            )
-                            report(
-                                "source_error", f"{urlsplit(url).hostname} · {error}"
-                            )
-                    metadata["requests"] = (
-                        metadata.get("requests", 0) + verifier.trace["requests"]
-                    )
-                    metadata["http_responses"] = verifier.trace["http_responses"]
-                    codes = {
-                        p["language"]
-                        for p in verified
-                        if p.get("language") in LANGUAGES
-                        and p["language"] not in {"und", "mul"}
-                    }
-                    conflict = any(p.get("conflict") for p in verified)
-                    conflict = conflict or (
-                        bool(codes)
-                        and any(p.get("language") == "mul" for p in verified)
-                    )
-                    candidate = (
-                        result["language"] if result["language"] in LANGUAGES else "und"
-                    )
-                    if len(codes) > 1:
-                        # Português geral e sua variante são compatíveis.
-                        if codes <= {"pt", "pt-BR"}:
-                            codes = {"pt-BR"}
-                        else:
-                            conflict = True
-                    language = (
-                        next(iter(codes)) if len(codes) == 1 and not conflict else "und"
-                    )
-                    if incomplete and not codes and not conflict:
-                        raise SourceError(
-                            "unavailable",
-                            "Uma fonte sugerida não pôde ser conferida. A faixa permanece pendente para retomada.",
-                        )
-                    payload = {
-                        "matched": language not in {"und", "mul"} or conflict,
-                        "scope": "recording",
-                        "language": language,
-                        "conflict": conflict,
-                        "llm_verified": language not in {"und", "mul"},
-                        "llm_evidence_checked": bool(verified),
-                        "llm_candidate": candidate,
-                        "llm_version": LLM_VERSION,
-                        "verifier_version": VERIFIER_VERSION,
-                        "llm_model": metadata.get("model", "default"),
-                        "llm_effort": metadata.get("effort", ""),
-                        "llm_usage": metadata.get("usage", {}),
-                        "verified_sources": verified,
-                        "source_errors": source_errors,
-                        "reason": (
-                            "Idioma sustentado por fonte conferida independentemente; pesquisa assistida por Codex."
-                            if language not in {"und", "mul"}
-                            else (
-                                "Pesquisa concluída sem evidência suficiente para preencher o idioma."
-                                if not conflict
-                                else "Fontes divergentes; idioma mantido pendente."
-                            )
-                        ),
-                    }
-                    url = (
-                        verified[0]["url"] if verified else "https://chatgpt.com/codex"
-                    )
+                    payload, url, metadata = researcher.run(track, report)
                     self.save(
                         track,
                         provider,
@@ -210,6 +99,7 @@ class LLMLanguageWorkflow(LanguageWorkflow):
                     service.source_result(provider, "done")
                     report("done", payload["reason"])
                 except SourceError as error:
+                    metadata = researcher.metadata
                     self.failed.add(track.uri)
                     self.save(
                         track,
@@ -232,6 +122,23 @@ class LLMLanguageWorkflow(LanguageWorkflow):
                             self.job_id, provider, str(error), error.outcome
                         )
                         raise SourceStopped() from error
+                except (OperationStopped, SourceStopped):
+                    metadata = researcher.metadata
+                    self.save(
+                        track,
+                        provider,
+                        {},
+                        "https://chatgpt.com/codex",
+                        metadata,
+                        SourceError(
+                            "stopped",
+                            "Pesquisa interrompida; etapas concluídas foram preservadas para retomada.",
+                        ),
+                        started_at=started_at,
+                        elapsed=time.monotonic() - started,
+                        diagnostic=True,
+                    )
+                    raise
                 finally:
                     service.source_trace(provider, metadata)
                     service.live_task(key, None)
@@ -240,8 +147,6 @@ class LLMLanguageWorkflow(LanguageWorkflow):
                 )
             finished = True
         except SourceStopped:
-            from app.jobs import OperationStopped
-
             raise OperationStopped() from None
         finally:
             self.report(before, protected, initial, 0, finished=finished)

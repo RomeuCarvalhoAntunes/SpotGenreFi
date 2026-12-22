@@ -181,6 +181,7 @@ SCOPE_LABELS = {
     "recording": "Direta na faixa",
     "release": "Álbum · contexto",
     "artist": "Artista · contexto",
+    "song": "Música · correspondência por título e artista",
 }
 
 
@@ -250,20 +251,29 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
     scope = payload.get("scope")
     host = urlsplit(public_link(evidence.url if evidence else "")).hostname or ""
     method = (
-        "Scraping · página pública"
-        if payload.get("method") == "public_page"
+        "Conta ChatGPT · pesquisa web"
+        if payload.get("method") == "codex_web"
         else (
-            "API"
-            if provider != "lastfm"
-            or payload.get("method") == "track.getInfo"
-            or "audioscrobbler.com" in host
-            else "Não informado"
+            "Scraping · página pública"
+            if payload.get("method") == "public_page"
+            else (
+                "API"
+                if provider != "lastfm"
+                or payload.get("method") == "track.getInfo"
+                or "audioscrobbler.com" in host
+                else "Não informado"
+            )
         )
     )
     fields = (
         [
             ("Correspondência salva", matched if evidence else None),
             ("Modelo pesquisador", payload.get("llm_model")),
+            ("Regra de correspondência", payload.get("matching_rule")),
+            (
+                "Etapas de pesquisa",
+                [x.get("tier") for x in payload.get("search_tiers", [])],
+            ),
             ("Raciocínio", payload.get("llm_effort")),
             ("Sugestão do modelo · não é confirmação", payload.get("llm_candidate")),
             ("Evidência conferida independentemente", payload.get("llm_verified")),

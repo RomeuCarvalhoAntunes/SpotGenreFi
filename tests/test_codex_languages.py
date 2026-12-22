@@ -168,7 +168,7 @@ def test_verified_language_only_updates_language_and_never_stores_lyrics(
         ),
     )
     monkeypatch.setattr(
-        "app.language_llm.LanguageSourceVerifier.verify",
+        "app.language_research.LanguageSourceVerifier.verify",
         lambda *args: {
             "language": "en",
             "url": "https://lrclib.net/api/get/123",
@@ -229,7 +229,7 @@ def test_conflicting_verified_sources_require_review(tmp_path, monkeypatch):
         ),
     )
     monkeypatch.setattr(
-        "app.language_llm.LanguageSourceVerifier.verify",
+        "app.language_research.LanguageSourceVerifier.verify",
         lambda self, track, url, cancel: {
             "language": "en" if url.endswith("1") else "es",
             "url": url,
@@ -279,7 +279,7 @@ def test_stop_and_resume_preserves_completed_research(tmp_path, monkeypatch):
     calls = []
 
     def research(self, track, *args):
-        calls.append(track.uri)
+        calls.append((track.uri, args[-1]))
         if len(calls) == 1:
             service.cancel_event.set()
         return {"language": "und", "sources": []}, {"requests": 1}
@@ -289,9 +289,9 @@ def test_stop_and_resume_preserves_completed_research(tmp_path, monkeypatch):
         prepare(service).run()
     assert len(calls) == 1
     service.cancel_event.clear()
-    # Mesma sessão retomada; a primeira faixa não será consultada outra vez.
+    # Retoma a etapa ampliada sem repetir a descoberta primária já concluída.
     LLMLanguageWorkflow(service, service.running_job).run()
-    assert len(calls) == 2 and len(set(calls)) == 2
+    assert len(calls) == 4 and len(set(calls)) == 4
     with service.db.session() as session:
         assert not llm_pending(session)
 
@@ -320,7 +320,7 @@ def test_one_blocked_page_does_not_discard_an_independent_verified_source(
             raise SourceError("request_blocked", "Fonte bloqueou o acesso.")
         return {"language": "en", "url": url}
 
-    monkeypatch.setattr("app.language_llm.LanguageSourceVerifier.verify", verify)
+    monkeypatch.setattr("app.language_research.LanguageSourceVerifier.verify", verify)
     prepare(service).run()
     with service.db.session() as session:
         assert session.get(Track, sample().uri).language == "en"
@@ -364,13 +364,13 @@ def test_route_starts_real_language_worker_and_reuses_completed_results(
         assert not service.work_lock.locked()
         assert service.execution["language_task"] == "llm"
         assert set(service.execution["providers"]) == {"codex_language"}
-        assert calls == [sample().uri]
+        assert calls == [sample().uri, sample().uri]
         assert (
             client.post("/languages/codex/research", data=data, follow_redirects=False)
             .headers["location"]
             .startswith("/languages")
         )
-        assert len(calls) == 1
+        assert len(calls) == 2
 
 
 def fake_binary(tmp_path):
@@ -384,7 +384,17 @@ if "exec" in sys.argv:
     prompt=sys.stdin.read()
     if "StopMe" in prompt:
         time.sleep(30)
-    print(json.dumps({"type":"item.completed","item":{"type":"agent_message","text":json.dumps({"language":"und","sources":[]})}}))
+    answer={"language":"und","sources":[]}
+    if "Public-page blocks:" in prompt:
+        assert 'web_search="disabled"' in sys.argv
+        assert not any(a.startswith("tools.web_search.allowed_domains=") for a in sys.argv)
+        answer={"original":False,"title_block":-1,"artist_block":-1,"title":"","artist":"","lyrics_blocks":[]}
+    elif "sources are NOT restricted" in prompt:
+        assert 'web_search="live"' in sys.argv
+        assert not any(a.startswith("tools.web_search.allowed_domains=") for a in sys.argv)
+    else:
+        assert any(a.startswith("tools.web_search.allowed_domains=") for a in sys.argv)
+    print(json.dumps({"type":"item.completed","item":{"type":"agent_message","text":json.dumps(answer)}}))
     print(json.dumps({"type":"turn.completed","usage":{"input_tokens":10}}))
     sys.exit(0)
 connected=False
@@ -453,6 +463,31 @@ def test_cli_structured_result_and_cancellation(tmp_path, monkeypatch):
         )
     assert time.monotonic() - started < 4
     timer.join()
+
+
+def test_expanded_search_is_unrestricted_and_block_selection_has_no_browsing(
+    tmp_path, monkeypatch
+):
+    account = CodexAccount(
+        Settings(data_dir=tmp_path / "data", codex_binary=fake_binary(tmp_path))
+    )
+    monkeypatch.setattr(account, "status", lambda: {"connected": True})
+    monkeypatch.setattr(account, "check_quota", lambda: None)
+    client = CodexLanguageClient(account)
+    args = (
+        sample(),
+        "researcher",
+        "medium",
+        threading.Event(),
+        threading.Event(),
+        lambda *args: None,
+    )
+    result, _ = client.research(*args, broad=True)
+    assert result == {"language": "und", "sources": []}
+    selected, metadata = client.select_lyrics(args[0], [], *args[1:])
+    assert selected["original"] is False
+    assert selected["lyrics_blocks"] == []
+    assert metadata["web_searches"] == 0
 
 
 def test_included_quota_is_checked_before_starting_any_model_process(
