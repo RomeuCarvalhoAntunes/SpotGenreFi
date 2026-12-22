@@ -53,7 +53,7 @@ class CodexAccount:
         # Não carregar configurações, agentes, ferramentas ou chaves do usuário.
         config = self.home / "config.toml"
         config.write_text(
-            'forced_login_method = "chatgpt"\ncli_auth_credentials_store = "file"\nproject_doc_max_bytes = 0\n[analytics]\nenabled = false\n',
+            'forced_login_method = "chatgpt"\ncli_auth_credentials_store = "file"\nproject_doc_max_bytes = 0\n[analytics]\nenabled = false\n[features]\nplugins = false\n[plugins._default]\nenabled = false\n[skills]\ninclude_instructions = false\n[skills.bundled]\nenabled = false\n[cloud.skills]\nenabled = false\n',
             encoding="utf-8",
         )
         config.chmod(0o600)

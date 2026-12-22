@@ -379,6 +379,8 @@ def fake_binary(tmp_path):
     script.write_text("#!" + sys.executable + """
 import json,sys,time
 if "exec" in sys.argv:
+    for required in ["features.plugins=false", "plugins._default.enabled=false", "skills.include_instructions=false", "skills.bundled.enabled=false", "cloud.skills.enabled=false"]:
+        assert required in sys.argv, "Language worker must disable unrelated plugins and skills"
     prompt=sys.stdin.read()
     if "StopMe" in prompt:
         time.sleep(30)
