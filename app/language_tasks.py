@@ -4,6 +4,7 @@ TASK_PROVIDERS = {
     "complete": "musicbrainz",
     "direct": "wikidata_direct",
     "llm": "codex_language",
+    "web": "vagalume_language",
     "reprocess": "lrclib",
     "search_missing": "lrclib",
     "metadata": "musicbrainz",

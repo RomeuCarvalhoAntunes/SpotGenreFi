@@ -468,7 +468,12 @@ def build_row(
             *PROVIDERS,
             *(
                 name
-                for name in ("wikidata", "wikidata_direct", "codex_language")
+                for name in (
+                    "wikidata",
+                    "wikidata_direct",
+                    "codex_language",
+                    "vagalume_language",
+                )
                 if name in saved
             ),
         )

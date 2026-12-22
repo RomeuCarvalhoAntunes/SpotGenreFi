@@ -9,11 +9,13 @@ PROVIDER_NAMES = {
     "wikidata": "Wikidata",
     "wikidata_direct": "Wikidata · Spotify ID e ISRC",
     "codex_language": "Codex · pesquisa de idiomas",
+    "vagalume_language": "Vagalume · letra original por scraping",
 }
 PROVIDERS = tuple(
     name
     for name in PROVIDER_NAMES
-    if name not in {"wikidata", "wikidata_direct", "codex_language"}
+    if name
+    not in {"wikidata", "wikidata_direct", "codex_language", "vagalume_language"}
 )
 LANGUAGE_PROVIDERS = ("musicbrainz", "wikidata", "lrclib")
 LISTENBRAINZ_BATCH_SIZE = 1000
@@ -28,6 +30,7 @@ PROVIDER_HOSTS = {
     "wikidata": "query-next.wikidata.org",
     "wikidata_direct": "query-next.wikidata.org",
     "codex_language": "chatgpt.com",
+    "vagalume_language": "www.vagalume.com.br",
 }
 
 

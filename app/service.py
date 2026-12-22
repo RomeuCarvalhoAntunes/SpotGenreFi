@@ -153,6 +153,7 @@ class Service:
             "complete",
             "direct",
             "llm",
+            "web",
         }:
             return False
         return (
@@ -212,8 +213,14 @@ class Service:
             LANGUAGE_PROVIDERS
             if language_task == "complete"
             else (
-                ({"direct": "wikidata_direct", "llm": "codex_language"}[language_task],)
-                if language_task in {"direct", "llm"}
+                (
+                    {
+                        "direct": "wikidata_direct",
+                        "llm": "codex_language",
+                        "web": "vagalume_language",
+                    }[language_task],
+                )
+                if language_task in {"direct", "llm", "web"}
                 else resolve_providers(providers)
             )
         )
@@ -283,7 +290,11 @@ class Service:
                 scope = self.execution.get("selection")
                 self.enrich_and_classify(job_id, force, scope, providers)
             elif kind == "classify":
-                if self.execution.get("language_task") == "llm":
+                if self.execution.get("language_task") == "web":
+                    from app.language_web import WebLanguageWorkflow
+
+                    WebLanguageWorkflow(self, job_id, selection).run()
+                elif self.execution.get("language_task") == "llm":
                     from app.language_llm import LLMLanguageWorkflow
 
                     LLMLanguageWorkflow(self, job_id, selection).run()

@@ -274,6 +274,7 @@ class LanguageSourceVerifier:
             self.trace["requests"] += 1
             with client.stream("GET", url) as response:
                 code = str(response.status_code)
+                self.trace["http_status"] = response.status_code
                 self.trace["http_responses"][code] = (
                     self.trace["http_responses"].get(code, 0) + 1
                 )

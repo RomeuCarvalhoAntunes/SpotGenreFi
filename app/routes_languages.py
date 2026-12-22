@@ -17,6 +17,7 @@ from app.db import get_setting
 from app.models import LanguageDecision
 from app.wikidata_direct import direct_pending
 from app.language_llm import llm_pending
+from app.language_web import web_pending
 
 
 def language_queue(session):
@@ -103,6 +104,7 @@ def language_queue(session):
     return {
         "direct": direct_pending(session),
         "llm": llm_pending(session),
+        "web": web_pending(session),
         "manual_local": manual_local,
         "complete": pending_work(session),
         "reprocess": reprocess,
@@ -152,6 +154,28 @@ def language_routes(service, render, redirect):
             workflow_report=report,
             decisions=decisions,
             state_labels=STATE_LABELS,
+        )
+
+    @router.post("/languages/lookup-web")
+    async def lookup_web(request: Request):
+        await request.form()
+
+        def start():
+            service.require_idle()
+            with db.session() as session:
+                uris = [track.uri for track in web_pending(session)]
+            if uris:
+                service.start("classify", selection={"uris": uris}, language_task="web")
+            return len(uris)
+
+        count = await run_in_threadpool(start)
+        return redirect(
+            "/analysis" if count else "/languages",
+            (
+                f"Conferindo {count} letras originais diretamente no Vagalume por scraping, sem usar a cota do ChatGPT."
+                if count
+                else "As buscas diretas já foram concluídas. Resultados salvos foram preservados."
+            ),
         )
 
     @router.post("/languages/lookup-identifiers")

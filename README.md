@@ -106,6 +106,8 @@ This application uses Discogs’ API but is not affiliated with, sponsored or en
 
 ### Pesquisa de idiomas com a conta ChatGPT
 
+Antes do LLM, use **Buscar fontes diretas · sem usar cota** para conferir letras originais no Vagalume por scraping. O endereço é construído com título e crédito principal somente para localizar a página; o idioma vem dos dados efetivamente conferidos, com os mesmos critérios de identidade, versão e análise de texto. Essa etapa não precisa de ChatGPT conectado. Resultados concluídos, inclusive negativos, ficam salvos sem vencimento e aparecem como Vagalume na ficha da faixa. As consultas e evidências anteriores do Codex são preservadas; páginas já verificadas pelo pesquisador podem ser reaproveitadas sem nova requisição.
+
 Em **Idiomas → Pesquisar idiomas com ChatGPT**, clique em **Conectar minha conta ChatGPT**. A aplicação mostra um código e o link oficial de autorização. Conclua o login no ChatGPT e volte à aplicação; a conexão é reconhecida automaticamente. Se necessário, habilite a autorização por código nas configurações de segurança da conta. Não forneça senha, token ou API key à GenreFi.
 
 Após conectar, escolha um modelo e um nível de raciocínio disponíveis na sua conta, e pesquise 10, 50 ou todas as faixas pendentes. A etapa usa a cota do seu plano e pausa ao receber um erro de limite. Não compra créditos, não contrata uma API e não alterna para cobrança de API. Os limites e eventual uso de créditos já habilitado na própria conta continuam sujeitos às configurações do ChatGPT.
