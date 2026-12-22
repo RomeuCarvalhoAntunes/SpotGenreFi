@@ -243,6 +243,14 @@ class TrackLanguageResearch:
                             cache.data["checked"][url] = proof
                             cache.save()
                         except SourceError as error:
+                            if error.http_status in {404, 410}:
+                                cache.data["checked"][url] = None
+                                cache.save()
+                                report(
+                                    "no_match",
+                                    "Página inexistente; resultado salvo sem definir idioma.",
+                                )
+                                continue
                             if error.outcome in {
                                 "rate_limit",
                                 "authorization",

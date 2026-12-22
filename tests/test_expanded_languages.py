@@ -284,6 +284,65 @@ def test_public_fetch_uses_pinned_address_and_never_forwards_cookies(monkeypatch
     assert "text" not in p
 
 
+@pytest.mark.parametrize("status", [403, 404, 429])
+def test_verifier_preserves_http_error_outcome(monkeypatch, status):
+    def handler(request):
+        return (
+            httpx.Response(200, text="User-agent: *\nAllow: /")
+            if request.url.path == "/robots.txt"
+            else httpx.Response(status)
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(
+        "app.language_llm_sources.httpx.Client", lambda **kwargs: client
+    )
+    import threading
+
+    with pytest.raises(SourceError) as error:
+        LanguageSourceVerifier().verify(
+            track(),
+            "https://www.vagalume.com.br/singer/example.html",
+            threading.Event(),
+        )
+    assert error.value.http_status == status
+    assert error.value.outcome == (
+        "request_blocked" if status in {403, 429} else "unavailable"
+    )
+
+
+@pytest.mark.parametrize("status", [404, 410])
+def test_missing_source_is_cached_without_failing_the_track(
+    tmp_path, monkeypatch, status
+):
+    from app.models import Setting
+
+    service = setup(tmp_path)
+    calls = []
+    url = "https://www.vagalume.com.br/singer/example.html"
+    monkeypatch.setattr(
+        CodexLanguageClient,
+        "research",
+        lambda *args: ({"language": "und", "sources": [url]}, {"requests": 1}),
+    )
+
+    def verify(*args):
+        calls.append(url)
+        raise SourceError("unavailable", "Missing page", http_status=status)
+
+    monkeypatch.setattr(LanguageSourceVerifier, "verify", verify)
+    workflow = prepare(service)
+    workflow.run()
+    assert not workflow.failed
+    with service.db.session() as session:
+        assert not llm_pending(session)
+        cache = session.get(Setting, "language_research:" + track().uri).value
+        assert cache["checked"][url] is None
+        assert session.get(Track, track().uri).language == "und"
+    prepare(service).run()
+    assert calls == [url]
+
+
 def test_primary_then_expanded_search_and_personal_decision(tmp_path, monkeypatch):
     service = setup(tmp_path)
     calls = []

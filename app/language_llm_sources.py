@@ -195,6 +195,8 @@ class LanguageSourceVerifier:
                         "verifier_version": VERIFIER_VERSION,
                     }
                 return None
+        except SourceError:
+            raise
         except httpx.HTTPError as error:
             raise SourceError(
                 "unavailable", "Não foi possível conferir a fonte pública desta faixa."
