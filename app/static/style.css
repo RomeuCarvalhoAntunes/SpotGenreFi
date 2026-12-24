@@ -102,6 +102,28 @@ nav a[aria-current] .nav-icon { color: var(--accent-ink); }
 main { width: min(1450px, 100%); padding: 2.5rem; margin: 0 auto; flex: 1; }
 footer { margin: 1.5rem 2.5rem 0; padding: 1rem 0 1.5rem; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 1rem; color: var(--muted); font-size: .75rem; }
 .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; margin-bottom: 2rem; }
+.workspace-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .8rem; }
+.workspace-title { margin: 0; color: var(--ink); font-weight: 650; font-size: 1rem; }
+.workspace-next { display: inline-flex; align-items: center; gap: .5rem; color: var(--muted); text-decoration: none; font-size: .8125rem; }
+.workspace-next .nav-icon { width: 16px; height: 16px; flex-basis: 16px; }
+.workspace-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .25rem; min-width: 0; max-width: 100%; overflow: visible; border-bottom: 1px solid var(--line); padding-bottom: .2rem; margin-bottom: 1.75rem; }
+.workspace-tabs.analysis-steps { grid-template-columns: repeat(6,minmax(0,1fr)); }
+.workspace-tabs a { justify-content: center; gap: .4rem; min-width: 0; padding: .75rem .35rem; border-radius: 5px 5px 0 0; font-size: .8125rem; white-space: normal; text-align: center; overflow-wrap: anywhere; }
+.workspace-tabs a[aria-current] { box-shadow: inset 0 -3px 0 var(--green); }
+.workspace-step { font-size: .6875rem; font-variant-numeric: tabular-nums; color: var(--muted); }
+.workspace-tabs a[aria-current] .workspace-step { color: var(--accent-ink); }
+.workspace-menu { position: relative; flex-shrink: 0; margin: 0; padding: 0; border: 0; }
+.workspace-menu summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .5rem; padding: .4rem .65rem; border: 1px solid var(--line); border-radius: 6px; font-size: .8125rem; color: var(--muted); }
+.workspace-menu summary::-webkit-details-marker { display: none; }
+.workspace-menu summary.current { color: var(--accent-ink); background: var(--accent-soft); }
+.workspace-menu-items { position: absolute; top: calc(100% + .4rem); right: 0; z-index: 30; display: grid; width: min(280px,calc(100vw - 32px)); padding: .4rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 30px #00224418; }
+.workspace-menu:not([open]) .workspace-menu-items { display: none; }
+@media (max-width: 700px) { .workspace-tabs.analysis-steps { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media (max-width: 500px) {
+  .sidebar nav { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); overflow: visible; gap: .2rem; }
+  .sidebar nav a { flex-direction: column; justify-content: center; gap: .35rem; min-width: 0; padding: .6rem .2rem; font-size: .75rem; white-space: normal; text-align: center; overflow-wrap: anywhere; }
+  .sidebar nav a[aria-current] { box-shadow: inset 0 -3px 0 var(--green); }
+}
 .eyebrow { font-size: .8125rem; margin: 0 0 .6rem; font-weight: 500; }
 .lead { margin: .65rem 0 0; font-size: .9375rem; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
@@ -163,7 +185,7 @@ progress::-moz-progress-bar { background: var(--green); border-radius: 10px; }
 .bulk-actions select { font-size: .8125rem; }
 .check { display: flex; align-items: center; gap: .6rem; font-weight: 400; font-size: .875rem; }
 .check input { margin: 0; flex-shrink: 0; }
-.table-wrap { overflow-x: auto; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; }
+.table-wrap { position: relative; min-width: 0; max-width: 100%; overflow-x: auto; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; }
 table { width: 100%; border-collapse: collapse; text-align: left; font-size: .875rem; }
 th { color: var(--muted); font-weight: 500; background: var(--soft); padding: .9rem 1rem; white-space: nowrap; }
 td { padding: .9rem 1rem; border-top: 1px solid var(--line); vertical-align: middle; }

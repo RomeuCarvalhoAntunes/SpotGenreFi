@@ -1,16 +1,16 @@
 """Confirmação explícita da variante brasileira com prévia versionada."""
 
-from types import SimpleNamespace
 import uuid
 
 from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
 from sqlalchemy import func, select
 
-from app.classifier import classify
 from app.db import bump, revision
-from app.models import Evidence, Genre, Preview, Track, utcnow
+from app.models import Evidence, Preview, Track
 from app.cataloguing import preview_fingerprint
+from app.language_decisions import apply_language
+from app.language_resolution import LanguageResolution
 
 
 def portuguese_query():
@@ -27,24 +27,15 @@ def language_changes(session, uris):
         raise ValueError(
             "A seleção mudou ou contém faixas fora da fila de português. Prepare uma nova prévia."
         )
-    genres = {genre.id: genre for genre in session.scalars(select(Genre))}
-    changes = []
-    for track in tracks:
-        candidate = SimpleNamespace(
-            uri=track.uri,
-            title=track.title,
-            artists=track.artists,
-            manual_language="pt-BR",
-            isrc=track.isrc,
-            duration_ms=track.duration_ms,
-            album=track.album,
+    return [
+        (
+            track,
+            LanguageResolution(
+                "pt-BR", ("pt-BR",), "Confirmação manual da variante brasileira"
+            ),
         )
-        evidence = list(
-            session.scalars(select(Evidence).where(Evidence.track_uri == track.uri))
-        )
-        decision = classify(candidate, evidence, genres)
-        changes.append((track, decision))
-    return changes
+        for track in tracks
+    ]
 
 
 def review_routes(service, render, redirect):
@@ -96,10 +87,10 @@ def review_routes(service, render, redirect):
                             {
                                 "uri": track.uri,
                                 "title": track.title,
-                                "genre_id": decision.genre_id,
-                                "status": decision.status,
+                                "before_language": track.language,
+                                "language": "pt-BR",
                             }
-                            for track, decision in changes
+                            for track, _ in changes
                         ],
                     },
                 )
@@ -145,21 +136,18 @@ def review_routes(service, render, redirect):
             item = load_preview(session, preview_id)
             changes = language_changes(session, item.payload["uris"])
             db.backup()
-            for track, decision in changes:
-                track.manual_language = "pt-BR"
-                track.language, track.status, track.genre_id = (
-                    decision.language,
-                    decision.status,
-                    decision.genre_id,
+            for track, _ in changes:
+                evidence = list(
+                    session.scalars(
+                        select(Evidence).where(Evidence.track_uri == track.uri)
+                    )
                 )
-                track.reason, track.suggestions = decision.reason, decision.candidates
-                track.classification_revision = revision(session)["taxonomy"]
-                track.classified_at = utcnow()
+                apply_language(session, track, evidence, manual="pt-BR")
             item.state = "done"
             bump(session)
         return redirect(
             "/review/portuguese",
-            "Variante brasileira confirmada. Evidências reavaliadas sem novas consultas.",
+            "Variante brasileira confirmada. A classificação musical foi preservada e pode ser feita na etapa de classificação automática.",
         )
 
     return router

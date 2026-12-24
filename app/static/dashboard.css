@@ -165,7 +165,7 @@ html[data-motion='paused'] [data-reveal], html[data-motion='reduced'] [data-reve
   .dashboard-search { width: 100%; }
   .coverage-body { gap: .8rem; grid-template-columns: minmax(120px, 150px) 1fr; }
   .coverage-value strong { font-size: 2rem; }
-  .playlist-overview { gap: 1rem; justify-content: space-between; }
+  .playlist-overview { gap: 1rem; justify-content: space-between; flex-wrap: wrap; }
   .playlist-overview span { font-size: .8125rem; }
   .activity-row { flex-wrap: wrap; }
   .activity-row .badge { max-width: 100%; margin-left: 2.9rem; }

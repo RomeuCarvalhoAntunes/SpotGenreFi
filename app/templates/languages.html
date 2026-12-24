@@ -2,16 +2,14 @@
 {% from "_album_thumb.html" import album_thumb %}
 {% block title %}Idiomas das músicas{% endblock %}
 {% block content %}
-<a class="back-link" href="/">Voltar à visão geral</a>
 <div class="page-heading">
-  <div><p class="eyebrow">Antes de categorizar</p><h1>Idiomas das músicas</h1>
-    <p class="lead">Identifique idiomas com fontes gratuitas. Usamos metadados e, quando necessário, letras temporárias. Sem áudio.</p>
-  </div>
+  <div><p class="eyebrow">Após a coleta, antes da calibração</p><h1>Revisar idiomas</h1>
+    <p class="lead">Confira os casos pendentes, veja suas fontes e confirme apenas os idiomas que você reconhece.</p>
+  </div><a class="button secondary" href="/calibration">Ir para calibração</a>
 </div>
 <p><strong>{{ identified }} de {{ library_total }}</strong> músicas do catálogo Spotify com idioma registrado{% if library_total %} · {{ (identified / library_total * 100)|round(1) }}%{% endif %}.</p>
 {% if local_total %}<p class="form-help">{{ local_total }} arquivos locais ficam para a última etapa; {{ counts.manual_local }} ainda sem idioma. Eles estão separados dos totais e das buscas desta página.</p>{% endif %}
-<p class="form-help">Instrumentais informados entram nesse total. Português é um idioma identificado; a variante brasileira pode ser definida pelas suas regras.</p>
-<p class="form-help">Idioma registrado não significa confirmação manual. Análises automáticas e a regra pessoal de nacionalidade têm suas origens indicadas na ficha da música.</p>
+<p class="form-help">As origens e regras usadas aparecem nas evidências de cada faixa. Idiomas automáticos e regras pessoais continuam separados das suas confirmações.</p>
 <section class="playlist-overview" aria-label="Resultados de idioma">
   <div><strong>{{ summary.states.get('automatic',0) }}</strong><span>Identificados automaticamente</span></div>
   <div><strong>{{ summary.states.get('personal',0) }}</strong><span>Regras pessoais</span></div>
@@ -19,6 +17,9 @@
   <div><strong>{{ counts.unresolved }}</strong><span>Pendentes · {{ summary.states.get('conflict',0) }} com divergências</span></div>
 </section>
 {% if summary.states.get('preserved') %}<p class="form-help">{{ summary.states.preserved }} resultados anteriores preservados; as evidências disponíveis podem ser conferidas na ficha de cada música.</p>{% endif %}
+<details class="panel section" id="automatic-language-tools">
+  <summary>Buscar automaticamente os {{ counts.unresolved }} idiomas pendentes</summary>
+  <p class="form-help">Use primeiro as fontes diretas gratuitas. A pesquisa com ChatGPT usa a cota da conta conectada e confere as fontes antes de preencher um idioma.</p>
 <section class="panel section">
   <h2>Pesquisar idiomas com ChatGPT</h2>
   <p class="form-help">Sua regra: título da música e artista principal correspondentes permitem analisar a letra. Participações e rótulos de versão podem variar; essas correspondências ficam indicadas como regra pessoal na ficha.</p>
@@ -63,6 +64,39 @@
   </form>
   <p class="form-help">Pode parar e retomar. Consultas concluídas não vencem nem são repetidas. Pendências sem evidência continuam visíveis, mesmo após concluir todas as buscas.</p>
 </section>
+
+</details>
+<section class="section">
+  <h2>Conferir as dúvidas restantes</h2>
+  <p class="form-help">Abra as evidências ou confirme o idioma das selecionadas. Essa ação altera somente o idioma.</p>
+  <form method="post" action="/tracks/language">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="return_to" value="/languages">
+    <input type="hidden" name="filters" value='{"language":"unresolved"}'>
+    <div class="bulk-actions">
+      <label class="check"><input type="checkbox" id="select-all">Selecionar página</label>
+      <label class="check"><input type="checkbox" name="all_filtered" value="1" data-select-filtered>Selecionar todas as {{ counts.unresolved }} pendentes</label>
+      <select name="language" aria-label="Idioma das músicas selecionadas" required>
+        <option value="">Escolha o idioma</option>
+        {% for code,label in languages.items() if code not in ['und','mul','pt'] %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+      </select>
+      <button class="secondary" data-review data-blocked="{{ '1' if not counts.unresolved else '0' }}" {% if not review_available or not counts.unresolved %}disabled{% endif %}>Confirmar idioma das selecionadas</button>
+    </div>
+    <div class="table-wrap">
+      <table><thead><tr><th>Selecionar</th><th>Música</th><th>Idioma atual</th><th>Motivo da pendência</th><th>Dados disponíveis</th></tr></thead>
+        <tbody>{% for track in tracks %}
+          <tr><td><input type="checkbox" name="uris" value="{{ track.uri }}" aria-label="Selecionar {{ track.title }}" {% if track.status == 'confirmed' %}disabled{% endif %}></td>
+            <td><div class="track-with-cover">{{ album_thumb(covers.get(track.uri,''),track.title) }}<div>{{ track.title }}<span class="table-secondary">{{ track.artist_names }}</span></div></div></td>
+            <td>{{ languages.get(track.language,track.language) }}</td>
+            <td>{{ reason_labels.get(pending_reasons.get(track.uri), 'Conferir evidências') }}{% if decisions.get(track.uri) %}<span class="table-secondary">{{ decisions[track.uri].origin }}</span>{% endif %}</td>
+            <td><a href="/enrichment/details?uri={{ track.uri|urlquote }}" data-modal-url="/enrichment/details?uri={{ track.uri|urlquote }}">Conferir fontes</a></td>
+          </tr>
+        {% else %}<tr><td colspan="5" class="empty">Nenhuma música com idioma indefinido nesta seleção.</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </form>
+  <div class="pagination"><span>Página {{ page }} · 50 músicas por página</span><div>{% if page > 1 %}<a href="?page={{ page - 1 }}">Anterior</a>{% endif %}{% if page * 50 < counts.unresolved %}<a href="?page={{ page + 1 }}">Próxima</a>{% endif %}</div></div>
+</section>
 {% if workflow_report %}
 <details class="panel section" {% if not counts.direct %}open{% endif %}>
   <summary>Resultado da última execução · {{ workflow_report.changed }} idiomas atualizados</summary>
@@ -101,37 +135,6 @@
   </form>
   <p class="form-help">Resultados concluídos ficam salvos. Traduções e metadados sem idioma predominante seguro continuam em revisão.</p>
 </details>
-<section class="section">
-  <h2>Conferir as dúvidas restantes</h2>
-  <p class="form-help">Abra as evidências ou confirme o idioma das selecionadas. Essa ação altera somente o idioma.</p>
-  <form method="post" action="/tracks/language">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="hidden" name="return_to" value="/languages">
-    <input type="hidden" name="filters" value='{"language":"unresolved"}'>
-    <div class="bulk-actions">
-      <label class="check"><input type="checkbox" id="select-all">Selecionar página</label>
-      <label class="check"><input type="checkbox" name="all_filtered" value="1" data-select-filtered>Selecionar todas as {{ counts.unresolved }} pendentes</label>
-      <select name="language" aria-label="Idioma das músicas selecionadas" required>
-        <option value="">Escolha o idioma</option>
-        {% for code,label in languages.items() if code not in ['und','mul','pt'] %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
-      </select>
-      <button class="secondary" data-review data-blocked="{{ '1' if not counts.unresolved else '0' }}" {% if not review_available or not counts.unresolved %}disabled{% endif %}>Confirmar idioma das selecionadas</button>
-    </div>
-    <div class="table-wrap">
-      <table><thead><tr><th>Selecionar</th><th>Música</th><th>Idioma atual</th><th>Motivo da pendência</th><th>Dados disponíveis</th></tr></thead>
-        <tbody>{% for track in tracks %}
-          <tr><td><input type="checkbox" name="uris" value="{{ track.uri }}" aria-label="Selecionar {{ track.title }}" {% if track.status == 'confirmed' %}disabled{% endif %}></td>
-            <td><div class="track-with-cover">{{ album_thumb(covers.get(track.uri,''),track.title) }}<div>{{ track.title }}<span class="table-secondary">{{ track.artist_names }}</span></div></div></td>
-            <td>{{ languages.get(track.language,track.language) }}</td>
-            <td>{{ reason_labels.get(pending_reasons.get(track.uri), 'Conferir evidências') }}{% if decisions.get(track.uri) %}<span class="table-secondary">{{ decisions[track.uri].origin }}</span>{% endif %}</td>
-            <td><a href="/enrichment/details?uri={{ track.uri|urlquote }}" data-modal-url="/enrichment/details?uri={{ track.uri|urlquote }}">Conferir fontes</a></td>
-          </tr>
-        {% else %}<tr><td colspan="5" class="empty">Nenhuma música com idioma indefinido nesta seleção.</td></tr>{% endfor %}</tbody>
-      </table>
-    </div>
-  </form>
-  <div class="pagination"><span>Página {{ page }} · 50 músicas por página</span><div>{% if page > 1 %}<a href="?page={{ page - 1 }}">Anterior</a>{% endif %}{% if page * 50 < counts.unresolved %}<a href="?page={{ page + 1 }}">Próxima</a>{% endif %}</div></div>
-</section>
 <details class="panel section">
   <summary>Opções adicionais · análise de letra no LRCLIB</summary>
   <p>Etapa opcional para reavaliar análises antigas ou procurar outra evidência. Letras ficam somente na memória e não são necessárias quando os metadados já definem o idioma.</p>

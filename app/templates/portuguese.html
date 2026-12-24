@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Confirmar português brasileiro{% endblock %}
 {% block content %}
-    <a class="back-link" href="/tracks">Voltar às músicas</a>
+    <a class="back-link" href="/analysis/confirmations">Voltar às confirmações</a>
     <div class="page-heading">
         <div>
             <p class="eyebrow">Revisão de idioma</p>
@@ -12,8 +12,8 @@
     {% if preview %}
         <section class="panel">
             <h2>Confira {{ preview.payload.uris|length }} faixas</h2>
-            <p>A confirmação define o idioma e reavalia os dados disponíveis. A classificação musical poderá continuar pendente.</p>
-            <div class="table-wrap"><table><thead><tr><th>Faixa</th><th>Gênero previsto</th><th>Estado previsto</th></tr></thead><tbody>{% for change in preview.payload.changes %}<tr><td>{{ change.title }}</td><td>{{ genre_map[change.genre_id].name if change.genre_id in genre_map else 'Revisão' }}</td><td>{{ statuses.get(change.status, change.status) }}</td></tr>{% endfor %}</tbody></table></div>
+            <p>A confirmação define somente o idioma. Calibre seus critérios e classifique os gêneros na etapa seguinte.</p>
+            <div class="table-wrap"><table><thead><tr><th>Faixa</th><th>Idioma atual</th><th>Após a confirmação</th></tr></thead><tbody>{% for change in preview.payload.changes %}<tr><td>{{ change.title }}</td><td>Português</td><td>Português brasileiro</td></tr>{% endfor %}</tbody></table></div>
             <form class="section"
                   method="post"
                   action="/review/portuguese/confirm/{{ preview.id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button data-review {% if not review_available %}disabled{% endif %}>Confirmar português brasileiro nestas faixas</button> <a href="/review/portuguese" class="button secondary">Voltar à seleção</a></form>

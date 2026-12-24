@@ -102,6 +102,23 @@ O token Discogs é enviado somente ao servidor Discogs, no cabeçalho de autoriz
 
 This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.
 
+## Fluxo de trabalho
+
+A lateral reúne **Visão geral**, **Análise**, **Playlists** e **Configurações**.
+
+Dentro de **Análise**, siga as etapas:
+
+1. **Biblioteca**: selecione algumas playlists, curtidas ou toda a biblioteca.
+2. **Coleta**: busque tags, idiomas e datas. Consultas concluídas são reutilizadas; os gêneros existentes são preservados.
+3. **Idiomas**: resolva as pendências e confirme variantes quando necessário.
+4. **Calibração**: registre suas referências e avalie os critérios.
+5. **Classificação**: aplique os critérios aos dados salvos, em uma seleção ou no catálogo completo, sem novas consultas.
+6. **Revisão**: confira os casos pendentes e confirme suas decisões.
+
+O menu **Ferramentas de apoio** reúne **Dados das músicas**, **Tags do Last.fm** e **Confirmações**. A entrada de Análise mostra o resumo do catálogo, uma próxima ação sugerida e a situação da última sessão. Fontes, opções de coleta, logs e diagnóstico ficam recolhidos até serem necessários. Last.fm, LRCLIB e MusicBrainz são as fontes principais; ListenBrainz e Discogs são complementares. A escolha das fontes é salva para as próximas coletas. As rotas anteriores continuam acessíveis. Confirmar português brasileiro altera somente o idioma; a classificação dos gêneros fica na etapa própria.
+
+Em **Playlists**, ficam a montagem das playlists, **Gêneros** e **Limpar curtidas**. Gravações no Spotify continuam dependendo das prévias e confirmações existentes.
+
 ## Como funciona a classificação
 
 ### Pesquisa de idiomas com a conta ChatGPT
@@ -124,7 +141,7 @@ Letras e respostas brutas ficam somente em memória, inclusive durante a seleç�
 
 Em **Análise** você acompanha a faixa atual, eventos de pesquisa e conferência, pode parar a execução ou a fonte e retomar o que faltar. A cobertura depende de encontrar fontes verificáveis; nenhuma sugestão sem evidência é convertida em certeza.
 
-A catalogação usa os dados já salvos ao iniciar uma análise e reavalia cada gravação quando chega uma nova resposta, sem aguardar todas as fontes. O botão **Classificar dados salvos deste filtro** também funciona durante a coleta. Fontes continuam enriquecendo os dados; somente evidências válidas e suficientes permitem aceitação automática.
+A coleta iniciada pelas telas de sincronização e análise atualiza idiomas, datas e evidências, sem atribuir novos gêneros. A etapa **Classificação** usa os dados salvos e fixa as decisões suficientes; pendências ficam para revisão. As chamadas anteriores do serviço sem o modo de coleta separado mantêm compatibilidade com o comportamento anterior. Uma ação explícita de classificação pode usar os dados já disponíveis, preservando decisões fixadas e manuais.
 
 A revisão individual e a confirmação de idioma em lote podem ocorrer durante a análise, com transações locais serializadas. Decisões confirmadas não são sobrescritas por respostas posteriores. Formulários individuais detectam outra revisão manual e pedem atualização. Prévias de português dependem dos dados das faixas selecionadas e da taxonomia; a coleta em outras músicas não as invalida. Importação de metadados, restauração, edição de regras e gravações no Spotify continuam exigindo uma janela exclusiva.
 

@@ -1,6 +1,18 @@
-const names = { musicbrainz: 'MusicBrainz', listenbrainz: 'ListenBrainz', discogs: 'Discogs', lastfm: 'Last.fm', lrclib: 'LRCLIB' };
+const names = { musicbrainz: 'MusicBrainz', listenbrainz: 'ListenBrainz', discogs: 'Discogs', lastfm: 'Last.fm', lrclib: 'LRCLIB', wikidata: 'Wikidata', wikidata_direct: 'Wikidata · identificadores', codex_language: 'Codex · pesquisa de idiomas', vagalume_language: 'Vagalume · scraping' };
 names.lastfm = document.documentElement.dataset.lastfmMode === 'web' ? 'Last.fm · scraping' : 'Last.fm · API';
-const states = { cached: 'Cache', start: 'Iniciando', request: 'Consultando', response: 'Resposta recebida', waiting: 'Aguardando limite', retry: 'Nova tentativa', fallback: 'Consultando contexto', done: 'Concluída', error: 'Falha', paused: 'Pausada' };
+const states = { cached: 'Dados salvos', start: 'Iniciando', request: 'Consultando', response: 'Resposta recebida', waiting: 'Aguardando limite', retry: 'Nova tentativa', fallback: 'Consultando contexto', done: 'Concluída', error: 'Falha', paused: 'Pausada', query: 'Pesquisando', primary_search: 'Fontes principais', expanded_search: 'Pesquisa web', verifying: 'Conferindo fonte', extracting: 'Analisando letra', source_error: 'Fonte indisponível', unverified: 'Evidência insuficiente' };
+const collectionForm = document.querySelector('[data-analysis-source-form]');
+function collectionChoices() {
+  if (!collectionForm) return;
+  const selected = collectionForm.querySelectorAll('input[name="providers"]:checked').length;
+  const blocked = !selected || collectionForm.dataset.hasTracks !== '1';
+  const button = collectionForm.querySelector('[data-collection-run]');
+  button.dataset.blocked = blocked ? '1' : '0';
+  button.disabled = blocked || document.querySelector('#session-panel')?.dataset.running === '1';
+  collectionForm.querySelector('[data-no-collection-sources]').hidden = !!selected;
+}
+collectionForm?.addEventListener('change', collectionChoices);
+collectionChoices();
 const selectionForm = document.querySelector('#source-selection-form');
 function sourceCount() {
   if (!selectionForm) return;
@@ -44,6 +56,21 @@ function elapsed() {
 setInterval(elapsed, 1000);
 document.addEventListener('genrefi:progress', (event) => {
   const { job, execution = {}, busy } = event.detail;
+  const flow = event.detail.analysis_flow;
+  if (flow) {
+    document.querySelectorAll('[data-analysis-metric]').forEach(element => { element.textContent = flow.summary[element.dataset.analysisMetric]?.toLocaleString('pt-BR') ?? '—'; });
+    const coverage = document.querySelector('[data-analysis-coverage]'); if (coverage) coverage.textContent = `${flow.summary.coverage.toLocaleString('pt-BR')}%`;
+    const nextTitle = document.querySelector('[data-analysis-next-title]'); if (nextTitle) nextTitle.textContent = flow.next.title;
+    const nextDescription = document.querySelector('[data-analysis-next-description]'); if (nextDescription) nextDescription.textContent = flow.next.description;
+    const nextLink = document.querySelector('[data-analysis-next-link]'); if (nextLink) { nextLink.textContent = flow.next.label; nextLink.href = flow.next.href; }
+    const session = document.querySelector('#session-panel'); if (session) { session.hidden = !flow.session.visible; session.dataset.running = busy ? '1' : '0'; }
+    const sessionTitle = document.querySelector('[data-analysis-session-title]'); if (sessionTitle) sessionTitle.textContent = busy ? 'Sessão em andamento' : 'Última sessão';
+    const quota = document.querySelector('[data-analysis-quota]'); if (quota) quota.hidden = !flow.session.quota_paused;
+    const results = document.querySelector('[data-analysis-results]'); if (results) results.href = flow.session.language_task ? '/languages' : '/enrichment';
+    const resume = document.querySelector('[data-analysis-resume]'); if (resume) { resume.hidden = !flow.session.can_resume; resume.querySelector('button').dataset.blocked = flow.session.can_resume ? '0' : '1'; }
+    const live = document.querySelector('[data-analysis-live]'); if (live) live.hidden = !busy;
+    if (collectionForm) { collectionForm.dataset.hasTracks = flow.summary.total ? '1' : '0'; collectionChoices(); }
+  }
   const workload = document.querySelector('#workload-summary');
   if (workload && execution.workload) {
     const { reused, pending, selected } = execution.workload;
@@ -57,6 +84,7 @@ document.addEventListener('genrefi:progress', (event) => {
   }
   const stop = document.querySelector('#stop-job-form');
   if (stop && job) {
+    stop.hidden = !busy;
     stop.action = `/jobs/${encodeURIComponent(job.id)}/stop`;
     const button = stop.querySelector('button');
     button.disabled = !busy || job.state !== 'running' || execution.stop_requested;
@@ -69,7 +97,9 @@ document.addEventListener('genrefi:progress', (event) => {
       link.href = `/music-details?uri=${encodeURIComponent(task.uri)}`; link.dataset.modalUrl = link.href;
       title.append(link); row.append(title, node('td', task.artists), node('td', names[task.provider] || task.provider));
       const state = node('td', `${states[task.state] || 'Em andamento'} · `);
-      const timer = node('span'); timer.dataset.consultationStarted = task.started_at; state.append(timer); row.append(state); return row;
+      const timer = node('span'); timer.dataset.consultationStarted = task.started_at; state.append(timer);
+      if (task.message) state.append(node('span', task.message));
+      state.lastChild?.classList?.add('table-secondary'); row.append(state); return row;
     });
     if (!rows.length) { const row = node('tr'); const cell = node('td', 'Sem consultas em andamento.'); cell.colSpan = 4; cell.className = 'empty'; row.append(cell); rows.push(row); }
     table.replaceChildren(...rows); elapsed();

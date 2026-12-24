@@ -1,39 +1,51 @@
 {% from "_album_thumb.html" import album_thumb %}
-{% extends "base.html" %}{% block title %}Catálogo{% endblock %}
+{% extends "base.html" %}{% block title %}{{ catalog_title }}{% endblock %}
 {% block content %}
-<a class="back-link" href="/review/portuguese">Confirmar português brasileiro em lote</a>
   <div class="page-heading">
     <div>
-      <p class="eyebrow">Cada faixa, uma decisão</p>
-      <h1>Catálogo</h1>
+      <p class="eyebrow">{{ 'Aplique seus critérios aos dados salvos' if catalog_mode == 'classification' else 'Cada faixa, uma decisão' }}</p>
+      <h1>{{ catalog_title }}</h1>
       <p class="lead">{{ total }} músicas nesta seleção.</p>
     </div>
     <div class="actions">
-      <a class="button secondary" href="/enrichment">Ver dados enriquecidos</a>
+      {% if catalog_mode == 'confirmations' %}<a class="button secondary" href="/review/portuguese">Confirmar português brasileiro em lote</a>{% else %}<a class="button secondary" href="/enrichment">Ver dados das músicas</a>{% endif %}
       <a class="button secondary"
          href="/tracks/export.csv?q={{ q|urlquote }}&amp;status={{ selected_status|urlquote }}&amp;genre={{ selected_genre|urlquote }}&amp;language={{ selected_language|urlquote }}&amp;source={{ selected_source|urlquote }}&amp;review_reason={{ selected_review_reason|urlquote }}">Exportar seleção em CSV</a>
-      <form method="post" action="/catalog/classify-cached">
+      {% if catalog_mode in ['classification', 'catalog'] %}<form method="post" action="/catalog/classify-cached">
         <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="return_to" value="{{ catalog_path }}">
         <input type="hidden" name="filters" value="{{ catalog_filters|tojson|forceescape }}">
-        <button class="secondary" data-review {% if not review_available %}disabled{% endif %}>Catalogar esta seleção</button>
-      </form>
+        <button data-review {% if not review_available %}disabled{% endif %}>Classificar esta seleção</button>
+      </form>{% endif %}
+      {% if catalog_mode == 'classification' %}<a class="button secondary" href="/analysis/review">Revisar classificações</a>{% endif %}
+      {% if catalog_mode == 'review' %}<a class="button secondary" href="/analysis/confirmations">Ver confirmações</a>{% endif %}
+      {% if catalog_mode == 'catalog' %}
       <form method="post" action="/jobs/classify">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="button secondary" data-idle {% if busy %}disabled{% endif %}>Analisar pendências</button>
+        <input type="hidden" name="collect_only" value="1">
+        <button class="button secondary" data-idle {% if busy %}disabled{% endif %}>Atualizar dados pendentes</button>
       </form>
+      {% endif %}
     </div>
   </div>
-  <p class="form-help">{{ fixed_count }} decisões automáticas fixadas no catálogo completo. Catalogar usa os dados salvos e preserva as faixas já fixadas; novas consultas não trocam sua classificação. Confirmações manuais sempre têm prioridade.</p>
+  {% if catalog_mode == 'classification' %}<p class="form-help">Classifique com as tags, os idiomas e as datas já obtidos, após revisar os idiomas e calibrar seus critérios. Esta etapa usa as regras atuais e não consulta serviços externos. <a href="/genres">Conferir gêneros e regras</a>.</p>{% endif %}
+  {% if catalog_mode == 'review' %}<p class="form-help">Abra uma faixa para conferir as evidências e confirmar sua classificação. A seleção inicial mostra as músicas que ainda precisam de revisão.</p>{% endif %}
+  {% if catalog_mode == 'confirmations' %}<p class="form-help">A seleção inicial reúne as classificações confirmadas por você. Confirmações manuais têm prioridade nas próximas execuções.</p>{% else %}
+  <p class="form-help">{{ fixed_count }} decisões automáticas fixadas no catálogo completo. Classificar usa os dados salvos e preserva as faixas já fixadas. Confirmações manuais sempre têm prioridade.</p>
+  {% endif %}
+  {% if catalog_mode in ['classification', 'catalog'] %}
   {% if cataloguing_last_run %}<p class="form-help">Última catalogação solicitada: {{ cataloguing_last_run.evaluated }} faixas avaliadas, {{ cataloguing_last_run.fixed }} classificações fixadas ou preservadas e {{ cataloguing_last_run.changed }} atualizadas.</p>{% endif %}
   <details class="section">
     <summary>Atualizar classificações já catalogadas</summary>
     <p>Use somente quando quiser substituir as decisões automáticas desta seleção pelas evidências e regras atuais. Confirmações manuais são preservadas. Não faz novas consultas nem altera o Spotify.</p>
     <form method="post" action="/catalog/classify-cached">
       <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="return_to" value="{{ catalog_path }}">
       <input type="hidden" name="filters" value="{{ catalog_filters|tojson|forceescape }}">
       <button class="secondary" name="refresh" value="1" data-review {% if not review_available %}disabled{% endif %}>Recatalogar seleção com dados atuais</button>
     </form>
   </details>
+  {% endif %}
   <form class="filters panel" method="get">
     <label class="search-field">
       Buscar música, artista ou álbum<input type="search"
@@ -89,10 +101,12 @@
   </form>
   <form method="post" action="/tracks/language">
     <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="return_to" value="{{ catalog_path }}">
+    <input type="hidden" name="collect_only" value="1">
     <input type="hidden"
            name="filters"
            value="{{ catalog_filters|tojson|forceescape }}">
-    <div class="bulk-actions">
+    {% if catalog_mode != 'confirmations' %}<div class="bulk-actions">
       <label class="check">
         <input type="checkbox" id="select-all">Selecionar página
       </label>
@@ -102,13 +116,14 @@
                value="1"
                data-select-filtered>Selecionar todas as {{ total }} músicas deste filtro
       </label>
-      <button type="submit"
+      {% if catalog_mode == 'classification' %}<button type="submit" class="secondary" formaction="/catalog/classify-cached" name="scope" value="selected_tracks" data-review {% if not review_available %}disabled{% endif %}>Classificar selecionadas</button>{% elif catalog_mode == 'catalog' %}<button type="submit"
               class="secondary"
               formaction="/jobs/classify"
               name="scope"
               value="selected_tracks"
               data-idle
-              {% if busy %}disabled{% endif %}>Analisar selecionadas</button>
+              {% if busy %}disabled{% endif %}>Atualizar dados selecionados</button>{% endif %}
+      {% if catalog_mode != 'classification' %}
       <div class="inline-controls">
         <select name="language" aria-label="Idioma para as faixas selecionadas">
           <option value="">Definir idioma nas selecionadas</option>
@@ -118,30 +133,32 @@
         </select>
         <button class="secondary" data-review {% if not review_available %}disabled{% endif %}>Aplicar e reavaliar</button>
       </div>
-    </div>
+      {% endif %}
+    </div>{% endif %}
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>
+            {% if catalog_mode != 'confirmations' %}<th>
               <span class="sr-only">Selecionar</span>
-            </th>
+            </th>{% endif %}
             <th>Música</th>
             <th>Classificação</th>
             <th>Idioma</th>
             <th>Lançamento</th>
             <th>Estado</th>
+            <th><span class="sr-only">Conferir classificação</span></th>
           </tr>
         </thead>
         <tbody>
           {% for track in tracks %}
             <tr>
-              <td>
+              {% if catalog_mode != 'confirmations' %}<td>
                 <input type="checkbox"
                        name="uris"
                        value="{{ track.uri }}"
                        aria-label="Selecionar {{ track.title }}">
-              </td>
+              </td>{% endif %}
               <td><div class="track-with-cover">{{ album_thumb(covers.get(track.uri, ''), track.title) }}<div>
                 <a class="track-title"
                    href="/music-details?uri={{ track.uri|urlquote }}"
@@ -175,10 +192,11 @@
             {% if track.status in ['pending','suggested'] %}<span class="table-secondary">{{ review_reasons[review_category(track)] }}</span>{% endif %}
           {% endif %}
         </td>
+        <td><a class="button secondary" href="/track/{{ track.uri|urlquote }}" data-modal-url="/track/{{ track.uri|urlquote }}">{{ 'Revisar' if catalog_mode == 'review' else 'Conferir' }}</a></td>
       </tr>
 {% else %}
   <tr>
-    <td colspan="6" class="empty">Nenhuma música encontrada. Importe a biblioteca ou ajuste os filtros.</td>
+    <td colspan="{{ 6 if catalog_mode == 'confirmations' else 7 }}" class="empty">Nenhuma música encontrada. Sincronize a biblioteca ou ajuste os filtros.</td>
   </tr>
 {% endfor %}
 </tbody>

@@ -1,0 +1,22 @@
+{% if workspace %}
+<div data-workspace-navigation>
+<header class="workspace-heading">
+  <p class="workspace-title">{{ workspace.label }}</p>
+  {% if workspace.tools %}
+  <details class="workspace-menu" data-workspace-menu>
+    <summary {% if workspace.tool_label %}class="current"{% endif %}>{{ workspace.tool_label or 'Ferramentas de apoio' }} <span aria-hidden="true">⌄</span></summary>
+    <nav class="workspace-menu-items" aria-label="Apoio à análise">
+      {% for key, href, label in workspace.tools %}<a href="{{ href }}" {% if workspace.active == key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+    </nav>
+  </details>
+  {% endif %}
+</header>
+<nav class="workspace-tabs {{ 'analysis-steps' if navigation_section == 'analysis' else 'playlist-tabs' }}" aria-label="{{ 'Etapas da análise' if navigation_section == 'analysis' else 'Organização das playlists' }}" data-workspace-tabs>
+  {% for key, href, label in workspace.tabs %}
+    <a href="{{ href }}" {% if workspace.active == key %}aria-current="page"{% elif workspace.step == key %}aria-current="step"{% endif %}>
+      {% if navigation_section == 'analysis' %}<span class="workspace-step" aria-hidden="true">{{ loop.index }}</span>{% endif %}{{ label }}
+    </a>
+  {% endfor %}
+</nav>
+</div>
+{% endif %}

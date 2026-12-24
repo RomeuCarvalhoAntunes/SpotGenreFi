@@ -109,3 +109,15 @@ A revisão individual e a confirmação de idioma permanecem disponíveis durant
 A fila `/languages` permite reprocessar análises antigas incertas da letra e executar buscas alternativas para ausências antigas. Versões do detector e da busca ficam no payload LRCLIB. Os resultados não vencem por tempo; atualização de análise é uma ação explícita. As tarefas usam somente LRCLIB, preservam decisões aceitas e idiomas manuais, podem ser paradas e retomadas sem refazer itens da versão atual. Ausência de texto não autoriza inventar idioma nem instrumental.
 
 Na busca LRCLIB, a ausência de créditos secundários pode ser aceita apenas quando o crédito principal é exato, o título e a versão coincidem, o álbum é o mesmo e a duração difere no máximo dois segundos. Créditos explicitamente divergentes e letras conflitantes continuam rejeitados. O payload registra o método de identidade para auditoria; as regras de identidade MusicBrainz e Last.fm permanecem independentes.
+
+
+## Organização do fluxo
+
+A navegação lateral contém Visão geral, Análise, Playlists e Configurações. Análise reúne sincronização seletiva ou completa da biblioteca, coleta automática de tags/idiomas/datas, revisão de idiomas, calibração, classificação automática e revisão manual, nessa ordem. Dados das músicas, Tags do Last.fm e Confirmações são subabas de apoio. Playlists reúne montagem e geração de playlists, configuração de gêneros e limpeza de curtidas.
+
+A coleta iniciada pela interface salva as evidências e atualiza idiomas e datas, preservando gêneros e confirmações. A classificação musical é uma ação posterior, usando os dados salvos. A confirmação da variante brasileira não executa classificação musical. As rotas anteriores e as proteções de parada, cache, prévias e decisões manuais continuam válidas.
+
+
+A entrada da área Análise prioriza três números do catálogo Spotify (músicas sincronizadas, idiomas definidos e idiomas pendentes), a próxima ação sugerida e a sessão atual ou anterior. A recomendação distingue sessão ativa, falta de idiomas, calibração, classificação, revisão e catálogo pronto, sem bloquear a navegação entre etapas. Pausas por cota são explicitadas como resultado da última pesquisa, sem afirmar a disponibilidade atual da conta.
+
+As seis etapas têm rótulos curtos e ficam visíveis em duas linhas no celular. Dados das músicas, Tags do Last.fm e Confirmações ficam no menu Ferramentas de apoio. As opções de fontes, atualização explícita de cache, detalhes das consultas e diagnóstico são expansíveis. Coletas novas usam MusicBrainz, Last.fm e LRCLIB por padrão; fontes complementares podem ser selecionadas e a preferência é mantida. A revisão de idiomas mostra primeiro as pendências, com pesquisa automática disponível em uma seção expansível.

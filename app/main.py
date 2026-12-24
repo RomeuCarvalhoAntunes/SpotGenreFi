@@ -62,6 +62,8 @@ from app.service import Service
 from app.setup import setup_checks, valid_callback
 from app.spotify import Spotify, spotify_image, same_account
 from app.taxonomy import normalize
+from app.navigation import navigation
+from app.analysis_flow import analysis_flow
 
 ROOT = Path(__file__).parent
 STATUS = {
@@ -151,7 +153,12 @@ def create_app(settings=None):
     )
     app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
     templates = Jinja2Templates(directory=ROOT / "templates")
-    from app.providers import provider_labels
+    from app.providers import (
+        provider_labels,
+        PROVIDERS,
+        DEFAULT_ANALYSIS_PROVIDERS,
+        resolve_providers,
+    )
 
     templates.env.globals["provider_names"] = provider_labels(settings)
     templates.env.filters["urlquote"] = lambda value: quote(str(value), safe="")
@@ -213,6 +220,10 @@ def create_app(settings=None):
             "review_reasons": REVIEW_REASONS,
             "review_category": review_category,
             "review_token": review_token,
+            **navigation(
+                request.url.path,
+                preview_kind=getattr(values.get("preview"), "kind", None),
+            ),
             "flash": request.query_params.get("message", ""),
             **values,
         }
@@ -266,8 +277,11 @@ def create_app(settings=None):
         )
 
     @app.get("/api/progress")
-    def progress():
+    def progress(analysis: bool = False):
         data = service.dashboard()
+        if analysis:
+            with database.session() as session:
+                data["analysis_flow"] = analysis_flow(session, data)
         job = data.pop("job")
         data["genres"] = [
             {"id": genre.id, "name": genre.name} for genre in data["genres"]
@@ -443,12 +457,23 @@ def create_app(settings=None):
                 if stats["job"]
                 else None
             )
+            flow = analysis_flow(session, stats)
+            selected_providers = get_setting(
+                session,
+                "analysis_source_preferences",
+                {"providers": list(DEFAULT_ANALYSIS_PROVIDERS)},
+            ).get("providers", list(DEFAULT_ANALYSIS_PROVIDERS))
         return render(
             request,
             "analysis.html",
             stats=stats,
+            flow=flow,
+            selected_providers=selected_providers,
             report_ready=bool(report),
             provider_health=service.provider_health(),
+            analysis_providers={
+                name: provider_labels(settings)[name] for name in PROVIDERS
+            },
         )
 
     @app.get("/analysis/report/{job_id}")
@@ -496,6 +521,7 @@ def create_app(settings=None):
         service.require_idle()
         selection = None
         selected_language_task = ""
+        collect_only = form.get("collect_only") == "1"
         force = form.get("force") == "1"
         providers = (
             form.getlist("providers") if form.get("providers_present") == "1" else None
@@ -541,6 +567,11 @@ def create_app(settings=None):
             if providers is None:
                 providers = list(execution.get("providers", {})) or None
             selected_language_task = execution_language_task(execution)
+            collect_only = (
+                False
+                if selected_language_task
+                else collect_only or execution.get("collect_only", False)
+            )
             if selected_language_task:
                 force, providers = True, [TASK_PROVIDERS[selected_language_task]]
                 previous_uris = set((selection or {}).get("uris", []))
@@ -564,12 +595,21 @@ def create_app(settings=None):
                 kind = "import"
         elif scope not in {"all", "defaults"}:
             raise ValueError("Seleção de análise inválida.")
+        if collect_only and providers is not None and not selected_language_task:
+            providers = resolve_providers(providers)
+            with database.session() as session:
+                set_setting(
+                    session,
+                    "analysis_source_preferences",
+                    {"providers": list(providers)},
+                )
         service.start(
             kind,
             force=force,
             selection=selection,
             providers=providers,
             language_task=selected_language_task,
+            collect_only=collect_only,
         )
         return redirect(
             "/analysis", "Sessão iniciada. Acompanhe as faixas e fontes abaixo."
@@ -617,6 +657,9 @@ def create_app(settings=None):
             },
         )
 
+    @app.get("/analysis/classification")
+    @app.get("/analysis/review")
+    @app.get("/analysis/confirmations")
     @app.get("/tracks")
     def tracks(
         request: Request,
@@ -629,6 +672,15 @@ def create_app(settings=None):
         review_reason: str = "",
     ):
         page = max(page, 1)
+        catalog_mode = {
+            "/analysis/classification": "classification",
+            "/analysis/review": "review",
+            "/analysis/confirmations": "confirmations",
+        }.get(request.url.path, "catalog")
+        if "status" not in request.query_params:
+            status = {"review": "review", "confirmations": "confirmed"}.get(
+                catalog_mode, status
+            )
         with database.session() as session:
             query = catalog_query(
                 session,
@@ -649,6 +701,13 @@ def create_app(settings=None):
         return render(
             request,
             "tracks.html",
+            catalog_mode=catalog_mode,
+            catalog_path=request.url.path,
+            catalog_title={
+                "classification": "Classificação automática",
+                "review": "Revisão manual",
+                "confirmations": "Confirmações",
+            }.get(catalog_mode, "Catálogo"),
             tracks=items,
             covers=covers,
             fixed_count=fixed_count,
@@ -751,7 +810,17 @@ def create_app(settings=None):
 
         await run_in_threadpool(apply_languages)
         return redirect(
-            "/languages" if form.get("return_to") == "/languages" else "/tracks",
+            (
+                form.get("return_to")
+                if form.get("return_to")
+                in {
+                    "/languages",
+                    "/analysis/review",
+                    "/analysis/confirmations",
+                    "/analysis/classification",
+                }
+                else "/tracks"
+            ),
             "Idioma aplicado às faixas em revisão. As evidências salvas foram reavaliadas.",
         )
 
@@ -761,16 +830,38 @@ def create_app(settings=None):
 
         def apply_cached():
             with service.reviewing():
-                selection = (
-                    {"uris": filtered_uris(form)} if form.get("filters") else None
-                )
+                if form.get("scope") == "selected_tracks":
+                    uris = (
+                        filtered_uris(form)
+                        if form.get("all_filtered") == "1"
+                        else form.getlist("uris")
+                    )
+                    if not uris:
+                        raise ValueError(
+                            "Selecione ao menos uma música para classificar."
+                        )
+                    selection = {"uris": uris}
+                else:
+                    selection = (
+                        {"uris": filtered_uris(form)} if form.get("filters") else None
+                    )
                 return service.classify_cached(
                     selection, seal=True, refresh=form.get("refresh") == "1"
                 )
 
         summary = await run_in_threadpool(apply_cached)
         return redirect(
-            "/" if form.get("return_to") == "/" else "/tracks",
+            (
+                form.get("return_to")
+                if form.get("return_to")
+                in {
+                    "/",
+                    "/analysis/review",
+                    "/analysis/confirmations",
+                    "/analysis/classification",
+                }
+                else "/tracks"
+            ),
             f"{summary['evaluated']} faixas avaliadas; {summary['fixed']} classificações fixadas ou preservadas nesta seleção; {summary['changed']} atualizadas. Sem novas consultas."
             + (
                 f" {summary['reused_recordings']} idiomas reaproveitados de gravações idênticas."

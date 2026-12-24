@@ -11,10 +11,12 @@
     <link rel="stylesheet" href="/static/style.css">
     <link rel="stylesheet" href="/static/dashboard.css">
     <link rel="stylesheet" href="/static/enrichment.css">
+    <link rel="stylesheet" href="/static/analysis.css">
     <script type="module" src="/static/dashboard.mjs"></script>
     <script type="module" src="/static/workflow.mjs"></script>
     <script type="module" src="/static/modal.mjs"></script>
     <script type="module" src="/static/codex.mjs"></script>
+    <script type="module" src="/static/navigation.mjs"></script>
     <script src="/static/app.js" defer></script>
   </head>
   <body data-connected="{{ '1' if connected else '0' }}">
@@ -28,9 +30,9 @@
       <a href="/" class="product">GenreFi<span>Sua biblioteca, seu repertório.</span>
       </a>
       <nav aria-label="Navegação principal">
-        {% for path, label, icon in [('/', 'Visão geral', 'overview'), ('/library', 'Biblioteca', 'library'), ('/tracks', 'Músicas', 'music'), ('/enrichment', 'Dados das músicas', 'table'), ('/analysis', 'Análise', 'waveform'), ('/calibration', 'Calibração', 'sliders'), ('/genres', 'Gêneros', 'tags'), ('/tag-mappings', 'Tags do Last.fm', 'mapping'), ('/playlists', 'Playlists', 'playlist'), ('/cleanup', 'Limpar curtidas', 'heart-minus'), ('/settings', 'Configurações', 'settings')] %}
+        {% for key, path, label, icon in main_navigation %}
           <a href="{{ path }}"
-             {% if request.url.path == path or (path != '/' and request.url.path.startswith(path)) %}aria-current="page"{% endif %}>
+             {% if navigation_section == key %}aria-current="page"{% endif %}>
             {{ nav_icon(icon) }}{{ label }}</a>
         {% endfor %}
       </nav>
@@ -66,6 +68,7 @@
         </div>
       </header>
       <main id="main">
+        {% include "_workspace_nav.html" %}
         {% if flash %}
           <div class="notice success" role="status">{{ flash }}</div>
         {% endif %}

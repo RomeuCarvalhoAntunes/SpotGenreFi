@@ -16,7 +16,7 @@ function install(html) {
   const parsed = new DOMParser().parseFromString(html, 'text/html');
   const content = parsed.querySelector('[data-modal-content]') || parsed.querySelector('#main');
   if (!content) throw new Error('Não foi possível abrir os detalhes.');
-  content.querySelectorAll('script, iframe, object').forEach((node) => node.remove());
+  content.querySelectorAll('script, iframe, object, [data-workspace-navigation]').forEach((node) => node.remove());
   body.replaceChildren(...content.childNodes);
   title.textContent = content.dataset.popupTitle || body.querySelector('h1,h2')?.textContent || 'Detalhes';
   back.hidden = history.length === 0;

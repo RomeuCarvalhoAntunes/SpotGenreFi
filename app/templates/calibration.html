@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Calibração{% endblock %}
 {% block content %}
-    <div class="page-heading"><div><p class="eyebrow">Seus critérios musicais</p><h1>Calibração</h1><p class="lead">Revise 50 gravações: 30 sustentam novos critérios e 20 medem os resultados antes da aprovação.</p></div>{% if sample %}<a class="button secondary" href="/calibration">Todas as amostras</a>{% endif %}</div>
+    <div class="page-heading"><div><p class="eyebrow">Após revisar os idiomas</p><h1>Calibração</h1><p class="lead">Revise 50 gravações: 30 sustentam novos critérios e 20 medem os resultados antes da aprovação.</p></div><div class="actions">{% if sample %}<a class="button secondary" href="/calibration">Todas as amostras</a>{% endif %}<a class="button secondary" href="/analysis/classification">Ir para classificação</a></div></div>
     {% if not sample %}
         <section class="panel"><h2>Começar uma amostra</h2><p>A seleção usa apenas faixas importadas e disponíveis, com distribuição por créditos principais para reduzir repetição. Referências fixas do projeto ficam fora da medição. Os artistas não definem os gêneros.</p><form method="post" action="/calibration/create"><input type="hidden" name="csrf" value="{{ csrf }}"><button {% if busy %}disabled{% endif %}>Selecionar 50 faixas do catálogo</button></form></section>
         <section class="panel section"><h2>Amostras salvas</h2>{% for item in samples %}<p><a href="/calibration/{{ item.id }}">Amostra {{ item.id }} · {{ item.created_at[:10] }} · {{ 'Conferir seleção' if item.state == 'draft' else 'Revisão iniciada' }}</a></p>{% else %}<p>Nenhuma amostra criada.</p>{% endfor %}</section>

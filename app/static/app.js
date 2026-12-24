@@ -18,7 +18,7 @@ async function refreshProgress() {
   if (polling || document.hidden) return;
   polling = true;
   try {
-    const response = await fetch('/api/progress', { headers: { Accept: 'application/json' } });
+    const response = await fetch(document.querySelector('[data-analysis-home]') ? '/api/progress?analysis=1' : '/api/progress', { headers: { Accept: 'application/json' } });
     if (!response.ok) return;
     const data = await response.json();
     if (data.connected === false && document.body.dataset.connected === '1') {
