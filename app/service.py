@@ -22,6 +22,7 @@ from app.cataloguing import (
 from app.providers import (
     PROVIDERS,
     LANGUAGE_PROVIDERS,
+    DEFAULT_ANALYSIS_PROVIDERS,
     provider_labels,
     resolve_providers,
 )
@@ -206,9 +207,17 @@ class Service:
         providers=None,
         *,
         language_task="",
+        collect_only=False,
     ):
         if kind not in {"import", "classify", "diagnose", "sync", "cleanup"}:
             raise ValueError("Operação desconhecida.")
+        if collect_only and providers is None and not language_task:
+            with self.db.session() as session:
+                providers = get_setting(
+                    session,
+                    "analysis_source_preferences",
+                    {"providers": list(DEFAULT_ANALYSIS_PROVIDERS)},
+                ).get("providers", list(DEFAULT_ANALYSIS_PROVIDERS))
         providers = (
             LANGUAGE_PROVIDERS
             if language_task == "complete"
@@ -247,6 +256,7 @@ class Service:
         self.execution = {
             "selection": selection,
             "language_task": language_task,
+            "collect_only": bool(collect_only),
             "providers": {
                 name: {"state": "ready", "done": 0, "errors": 0}
                 for name in (providers or PROVIDERS)
@@ -285,7 +295,9 @@ class Service:
                     self._publish_execution()
                 self.import_library(job_id, selection)
                 with self.progress_lock:
-                    self.execution["phase"] = "classify"
+                    self.execution["phase"] = (
+                        "collect" if self.execution.get("collect_only") else "classify"
+                    )
                     self._publish_execution()
                 scope = self.execution.get("selection")
                 self.enrich_and_classify(job_id, force, scope, providers)
@@ -336,7 +348,11 @@ class Service:
                 job_id,
                 state="done",
                 stage="Concluído",
-                message="Sessão concluída. Confira o resumo e as pendências.",
+                message=(
+                    "Dados atualizados. Revise os idiomas e calibre os critérios antes de classificar as músicas."
+                    if self.execution.get("collect_only")
+                    else "Sessão concluída. Confira o resumo e as pendências."
+                ),
             )
             if kind in {"import", "classify"}:
                 from app.analysis_report import build_report
@@ -704,8 +720,40 @@ class Service:
             evidence = list(
                 session.scalars(select(Evidence).where(Evidence.track_uri == uri))
             )
+            if self.execution.get("collect_only"):
+                if self._apply_collected_metadata(session, track, evidence):
+                    bump(session)
+                return
             genres = {item.id: item for item in session.scalars(select(Genre))}
             if classify_track(session, track, evidence, genres):
+                bump(session)
+
+    @staticmethod
+    def _apply_collected_metadata(session, track, evidence):
+        from app.classification_inputs import recording_date
+        from app.language_decisions import apply_language
+
+        before = (track.language, track.recording_date)
+        track.recording_date = recording_date(
+            evidence, track, datetime.now(timezone.utc)
+        )
+        apply_language(session, track, evidence, strict=True)
+        return before != (track.language, track.recording_date)
+
+    def collect_saved_metadata(self, selection=None):
+        """Reaproveita idiomas e datas; os gêneros aguardam a etapa de classificação."""
+        with self.db.session() as session:
+            tracks = list(session.scalars(selected_tracks(select(Track), selection)))
+            sources = defaultdict(list)
+            for item in session.scalars(
+                select(Evidence).where(Evidence.track_uri.in_([t.uri for t in tracks]))
+            ):
+                sources[item.track_uri].append(item)
+            changed = sum(
+                self._apply_collected_metadata(session, track, sources[track.uri])
+                for track in tracks
+            )
+            if changed:
                 bump(session)
 
     def classify_cached(self, selection=None, *, seal=False, refresh=False):

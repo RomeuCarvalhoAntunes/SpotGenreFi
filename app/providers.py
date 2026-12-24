@@ -18,6 +18,7 @@ PROVIDERS = tuple(
     not in {"wikidata", "wikidata_direct", "codex_language", "vagalume_language"}
 )
 LANGUAGE_PROVIDERS = ("musicbrainz", "wikidata", "lrclib")
+DEFAULT_ANALYSIS_PROVIDERS = ("musicbrainz", "lastfm", "lrclib")
 LISTENBRAINZ_BATCH_SIZE = 1000
 LISTENBRAINZ_BATCH_WAIT = 10
 LRCLIB_QUERY_VERSION = "lyrics-search-4"

@@ -285,14 +285,22 @@ class Analyzer:
                 "reused": selected_count - len(tracks),
             }
             service._publish_execution()
+        collect_only = service.execution.get("collect_only", False)
         if not self.diagnostic and not language_task(service.execution):
-            service.classify_cached(self.selection)
+            if collect_only:
+                service.collect_saved_metadata(self.selection)
+            else:
+                service.classify_cached(self.selection)
         service.progress(
             self.job_id,
             stage=(
                 "Verificando fontes"
                 if self.diagnostic
-                else "Consultando dados e classificando"
+                else (
+                    "Buscando tags, idiomas e datas"
+                    if collect_only
+                    else "Consultando dados e classificando"
+                )
             ),
             total=len(tracks),
             processed=0,
@@ -340,7 +348,7 @@ class Analyzer:
             if not remaining[uri]:
                 if uri not in canceled:
                     processed += 1
-                if not self.diagnostic and uri not in unsettled:
+                if not self.diagnostic and not collect_only and uri not in unsettled:
                     # Fixa apenas depois das fontes terminarem, independentemente da ordem.
                     service.classify_one(
                         uri,
