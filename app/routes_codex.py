@@ -54,6 +54,7 @@ def codex_routes(service, redirect):
     @router.post("/research")
     async def research(request: Request):
         form = await request.form()
+        selected_uris = set(form.getlist("uris"))
         limit, model, effort = (
             form.get("limit", "10"),
             form.get("model", ""),
@@ -75,7 +76,11 @@ def codex_routes(service, redirect):
                         "Escolha um modelo e um nível de raciocínio disponíveis na sua conta."
                     )
                 with service.db.session() as session:
-                    tracks = llm_pending(session)
+                    tracks = [
+                        track
+                        for track in llm_pending(session)
+                        if not selected_uris or track.uri in selected_uris
+                    ]
                     uris = [
                         t.uri
                         for t in (tracks if limit == "all" else tracks[: int(limit)])

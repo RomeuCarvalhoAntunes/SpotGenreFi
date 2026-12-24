@@ -332,10 +332,16 @@ def test_one_blocked_page_does_not_discard_an_independent_verified_source(
         ]
 
 
+@pytest.mark.parametrize("selected_only", [False, True])
 def test_route_starts_real_language_worker_and_reuses_completed_results(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, selected_only
 ):
     app, service = setup(tmp_path)
+    if selected_only:
+        with service.db.session() as session:
+            session.add(
+                Track(uri="spotify:track:" + "z" * 22, title="Unselected pending")
+            )
     monkeypatch.setattr(service.codex_account, "status", lambda: {"connected": True})
     monkeypatch.setattr(
         service.codex_account,
@@ -353,6 +359,8 @@ def test_route_starts_real_language_worker_and_reuses_completed_results(
         page = client.get("/languages")
         csrf = re.search(r'name="csrf-token" content="([^"]+)"', page.text)[1]
         data = {"csrf": csrf, "model": "researcher", "effort": "medium", "limit": "all"}
+        if selected_only:
+            data["uris"] = [sample().uri]
         response = client.post(
             "/languages/codex/research", data=data, follow_redirects=False
         )
