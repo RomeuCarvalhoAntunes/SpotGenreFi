@@ -63,6 +63,20 @@ class LLMLanguageWorkflow(LanguageWorkflow):
                 check_stop(service.cancel_event)
                 if service.enricher.provider_events[provider].is_set():
                     raise SourceStopped()
+                # Uma falha já registrada pode ser resolvida localmente na retomada,
+                # sem repetir a requisição que falhou na passagem anterior.
+                service.fallback_title_after_error(self.job_id, track.uri)
+                with self.db.session() as session:
+                    resolved = session.get(Track, track.uri).language not in {
+                        "und",
+                        "mul",
+                    }
+                if resolved:
+                    service.source_result(provider, "skipped")
+                    service.progress(
+                        self.job_id, processed=index + 1, failures=len(self.failed)
+                    )
+                    continue
                 key = f"{provider}:{track.uri}"
                 report = lambda state, message: service.query_event(
                     key, track, provider, state, message
@@ -113,6 +127,7 @@ class LLMLanguageWorkflow(LanguageWorkflow):
                     )
                     service.source_result(provider, "error")
                     report("error", str(error))
+                    service.fallback_title_after_error(self.job_id, track.uri)
                     if error.outcome in {
                         "rate_limit",
                         "authorization",

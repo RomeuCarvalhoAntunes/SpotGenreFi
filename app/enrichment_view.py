@@ -277,6 +277,8 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
                 payload.get("inferred") if provider == "title_language" else None,
             ),
             ("Versão da regra do título", payload.get("rule_version")),
+            ("Fallback após erro", payload.get("after_source_error")),
+            ("Fontes com falha", payload.get("fallback_errors")),
             ("Modelo pesquisador", payload.get("llm_model")),
             ("Regra de correspondência", payload.get("matching_rule")),
             (

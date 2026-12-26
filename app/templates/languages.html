@@ -101,7 +101,7 @@
 {% if workflow_report %}
 <details class="panel section" {% if not counts.direct %}open{% endif %}>
   <summary>Resultado da última execução · {{ workflow_report.changed }} idiomas atualizados</summary>
-  {% if workflow_report.title_fallback %}<p>{{ workflow_report.title_fallback.applied }} idiomas inferidos pelo texto do título · regra pessoal, sem confirmação pela letra.</p>{% endif %}
+  {% if workflow_report.title_fallback %}<p>{{ workflow_report.title_fallback.applied }} idiomas inferidos pelo texto do título · {{ workflow_report.title_fallback.get("applied_after_error", 0) }} após erro · regra pessoal, sem confirmação pela letra.</p>{% endif %}
   <p>{{ workflow_report.selected }} músicas selecionadas · {{ workflow_report.failed_tracks }} com falhas · {{ 'execução concluída' if workflow_report.finished else 'execução interrompida ou em andamento' }}.</p>
   <p>{{ 'Gêneros, datas e confirmações manuais preservados.' if workflow_report.protected_fields_preserved else 'Verifique os campos protegidos.' }}</p>
   <div class="table-wrap"><table><thead><tr><th>Fonte</th><th>Requisições</th><th>Resultados</th></tr></thead><tbody>{% for provider,result in workflow_report.providers.items() %}<tr><td>{{ provider_names.get(provider,provider) }}</td><td>{{ result.requests }}</td><td>{% for outcome,count in result.outcomes.items() %}{{ count }} {{ outcome }}{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>{% endfor %}</tbody></table></div>

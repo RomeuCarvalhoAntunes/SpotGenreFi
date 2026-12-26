@@ -702,6 +702,14 @@ class Service:
     ):
         Analyzer(self, job_id, force, selection, providers).run()
 
+    def fallback_title_after_error(self, job_id, uri):
+        if self.execution.get("title_fallback") and not self.cancel_event.is_set():
+            from app.title_language import apply_title_fallback
+
+            return apply_title_fallback(
+                self, job_id, selection={"uris": [uri]}, in_queue=True
+            )
+
     def classify_one(self, uri, *, seal=False, refine_language=False):
         with self.db.session() as session:
             if refine_language:

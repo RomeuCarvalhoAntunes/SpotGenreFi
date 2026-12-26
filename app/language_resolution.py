@@ -83,7 +83,10 @@ def resolve_language(track, evidence, *, as_of=None, strict=False):
                 and item.payload.get("language") in {"pt-BR", "en"}
                 and fresh(item, track=track)
             ):
-                title_inference = item.payload["language"]
+                title_inference = (
+                    item.payload["language"],
+                    bool(item.payload.get("after_source_error")),
+                )
             continue
         if (
             item.provider == "codex_language"
@@ -237,9 +240,10 @@ def resolve_language(track, evidence, *, as_of=None, strict=False):
         )
     if title_inference:
         return LanguageResolution(
-            title_inference,
-            (title_inference,),
-            "Regra pessoal · idioma do título",
+            title_inference[0],
+            (title_inference[0],),
+            "Regra pessoal · idioma do título"
+            + (" · após erro na consulta" if title_inference[1] else ""),
             inferred=True,
         )
     return LanguageResolution("und", (), "Sem metadado confiável de idioma")

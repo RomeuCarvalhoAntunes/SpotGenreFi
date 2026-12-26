@@ -593,6 +593,7 @@ class LanguageWorkflow:
                 ),
                 "reused_recordings": reused,
                 "failed_tracks": len(self.failed),
+                "title_fallback": self.service.execution.get("title_fallback_report"),
                 "protected_fields_preserved": protected_digest(session) == protected,
             }
             attempts = list(

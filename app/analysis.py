@@ -346,6 +346,8 @@ class Analyzer:
             service.source_result(provider, state)
             remaining[uri].remove(provider)
             if not remaining[uri]:
+                if not self.diagnostic and uri in unsettled and uri not in canceled:
+                    service.fallback_title_after_error(self.job_id, uri)
                 if uri not in canceled:
                     processed += 1
                 if not self.diagnostic and not collect_only and uri not in unsettled:

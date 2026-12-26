@@ -117,7 +117,7 @@ def title_candidates(session, selection=None):
         if tracks
         else set()
     )
-    candidates, potential = [], 0
+    candidates, potential, error_ready = [], 0, 0
     for track in tracks:
         result = infer_title(track.title)
         if not result.get("matched"):
@@ -129,52 +129,89 @@ def title_candidates(session, selection=None):
             [source for name, source in sources.items() if name != TITLE_PROVIDER],
             strict=True,
         )
-        if actual.language != "und" or actual.conflict or track.uri in pending:
+        if actual.language != "und" or actual.conflict:
             continue
-        if any(
-            not sources.get(name) or not fresh(sources[name], track=track)
-            for name in ("lrclib", "musicbrainz", "lastfm")
-        ):
-            continue
-        lrc, mb = sources["lrclib"].payload, sources["musicbrainz"].payload
-        if (
-            lrc.get("matched")
-            and lrc.get("language_analysis_version") != LANGUAGE_ANALYSIS_VERSION
-        ):
-            continue
-        if not lrc.get("matched") and lrc.get("query_version") != LRCLIB_QUERY_VERSION:
-            continue
-        if (
-            mb.get("matched")
-            and mb.get("language_metadata_version") != METADATA_LANGUAGE_VERSION
-        ):
-            continue
+        failed = sorted(
+            name
+            for name, source in sources.items()
+            if name
+            in {
+                "lrclib",
+                "musicbrainz",
+                "lastfm",
+                "codex_language",
+                "vagalume_language",
+                "wikidata_direct",
+            }
+            and source.error
+            and source.payload.get("_identity", recording_key(track))
+            == recording_key(track)
+        )
+        if failed:
+            # Opt-in: uma falha permite a regra pessoal, mas nunca vira evidência
+            # positiva do serviço que falhou nem oculta seu diagnóstico.
+            result = {
+                **result,
+                "after_source_error": True,
+                "fallback_errors": failed,
+                "reason": "Idioma inferido pelo texto do título após erro de consulta, pela regra pessoal. Não é confirmação pela letra; a falha da fonte permanece registrada.",
+            }
+            error_ready += 1
+        else:
+            if track.uri in pending:
+                continue
+            if any(
+                not sources.get(name) or not fresh(sources[name], track=track)
+                for name in ("lrclib", "musicbrainz", "lastfm")
+            ):
+                continue
+            lrc, mb = sources["lrclib"].payload, sources["musicbrainz"].payload
+            if (
+                lrc.get("matched")
+                and lrc.get("language_analysis_version") != LANGUAGE_ANALYSIS_VERSION
+            ):
+                continue
+            if (
+                not lrc.get("matched")
+                and lrc.get("query_version") != LRCLIB_QUERY_VERSION
+            ):
+                continue
+            if (
+                mb.get("matched")
+                and mb.get("language_metadata_version") != METADATA_LANGUAGE_VERSION
+            ):
+                continue
         candidates.append((track, result))
     return candidates, {
         "potential": potential,
         "ready": len(candidates),
+        "error_ready": error_ready,
         "ambiguous": len(tracks) - potential,
         "waiting_sources": potential - len(candidates),
         "version": TITLE_RULE_VERSION,
     }
 
 
-def apply_title_fallback(service, job_id):
+def apply_title_fallback(service, job_id, *, selection=None, in_queue=False):
     from app.jobs import check_stop
     from app.language_decisions import apply_language, language_summary
 
     check_stop(service.cancel_event)
-    service.progress(
-        job_id, stage="Última etapa · inferindo idioma pelo texto do título"
-    )
+    if not in_queue:
+        service.progress(
+            job_id, stage="Última etapa · inferindo idioma pelo texto do título"
+        )
+    previous = service.execution.get("title_fallback_report", {})
     with service.db.session() as session:
         candidates, summary = title_candidates(
-            session, service.execution.get("selection")
+            session,
+            service.execution.get("selection") if selection is None else selection,
         )
         limit = service.execution.get("title_fallback_limit")
         if limit is not None:
-            candidates = candidates[:limit]
-        summary["applied"] = 0
+            candidates = candidates[: max(0, limit - previous.get("applied", 0))]
+        applied, after_error = 0, 0
+        completed = []
         for track, payload in candidates:
             check_stop(service.cancel_event)
             save_result(
@@ -191,20 +228,36 @@ def apply_title_fallback(service, job_id):
             evidence = list(
                 session.scalars(select(Evidence).where(Evidence.track_uri == track.uri))
             )
-            summary["applied"] += apply_language(session, track, evidence, strict=True)
-        if summary["applied"]:
+            changed = apply_language(session, track, evidence, strict=True)
+            applied += changed
+            after_error += bool(changed and payload.get("after_source_error"))
+            if changed and in_queue:
+                completed.append(track)
+        summary["applied"] = previous.get("applied", 0) + applied
+        summary["applied_after_error"] = (
+            previous.get("applied_after_error", 0) + after_error
+        )
+        if applied:
             bump(session)
         report = get_setting(session, "language_report:" + job_id)
         if report:
             report = {
                 **report,
                 "title_fallback": summary,
-                "changed": report.get("changed", 0) + summary["applied"],
+                "changed": report.get("changed", 0) + applied,
                 "after": language_summary(session),
                 "catalog_after": language_summary(session, include_local=False),
             }
             set_setting(session, "language_report:" + job_id, report)
             set_setting(session, "language_workflow_report", report)
+    for track in completed:
+        service.query_event(
+            f"title_language:{track.uri}",
+            track,
+            TITLE_PROVIDER,
+            "fallback",
+            "Idioma inferido pelo título após erro; seguindo para a próxima música.",
+        )
     with service.progress_lock:
         service.execution["title_fallback_report"] = summary
         service._publish_execution()

@@ -59,7 +59,7 @@ STAGE_GUIDES = {
             ),
             (
                 "Inferência pelo título",
-                "Quando habilitada na análise, é o último recurso para português brasileiro ou inglês, após as buscas concluídas sem evidência suficiente. Fica marcada como regra pessoal.",
+                "Quando habilitada, é a última tentativa de cada faixa: usa o título após as buscas ou um erro de consulta, registra a regra pessoal e segue na fila. Não é confirmação pela letra.",
             ),
         ),
         "next": ("/calibration", "Depois, calibre seus critérios"),

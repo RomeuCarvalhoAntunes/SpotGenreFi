@@ -16,7 +16,7 @@
     <p class="form-help">Os totais de evidências válidas incluem dados reutilizados e são calculados ao final. Tags de álbum e artista são contexto para revisão. Não contam como tags da faixa nem como classificação automática.</p>
   </section>
   {% endif %}
-  {% if report.title_fallback %}<p class="form-help">{{ report.title_fallback.applied }} idiomas inferidos pelo texto do título na última etapa · regra pessoal, sem confirmação pela letra.</p>{% endif %}
+  {% if report.title_fallback %}<p class="form-help">{{ report.title_fallback.applied }} idiomas inferidos pelo texto do título na última etapa · {{ report.title_fallback.get("applied_after_error", 0) }} após erro · regra pessoal, sem confirmação pela letra.</p>{% endif %}
   <div class="table-wrap section"><table>
     <thead><tr><th>Fonte</th><th>Requisições</th><th>Reutilizadas</th><th>Sem consulta</th><th>Faixas com tags</th><th>Contexto álbum / artista</th><th>Idioma obtido</th></tr></thead>
     <tbody>{% for name,row in report.providers.items() %}<tr><td>{{ provider_names.get(name,name) }}</td><td>{{ row.requests }}</td><td>{{ row.reused }}</td><td>{{ row.skipped }}</td><td>{{ row.recording_tags }}</td><td>{{ row.album_context }} / {{ row.artist_context }}</td><td>{{ row.language_evidence }}</td></tr>{% endfor %}</tbody>

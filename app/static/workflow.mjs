@@ -1,4 +1,4 @@
-const names = { musicbrainz: 'MusicBrainz', listenbrainz: 'ListenBrainz', discogs: 'Discogs', lastfm: 'Last.fm', lrclib: 'LRCLIB', wikidata: 'Wikidata', wikidata_direct: 'Wikidata · identificadores', codex_language: 'Codex · pesquisa de idiomas', vagalume_language: 'Vagalume · scraping' };
+const names = { title_language: 'Idioma do título · após erro', musicbrainz: 'MusicBrainz', listenbrainz: 'ListenBrainz', discogs: 'Discogs', lastfm: 'Last.fm', lrclib: 'LRCLIB', wikidata: 'Wikidata', wikidata_direct: 'Wikidata · identificadores', codex_language: 'Codex · pesquisa de idiomas', vagalume_language: 'Vagalume · scraping' };
 names.lastfm = document.documentElement.dataset.lastfmMode === 'web' ? 'Last.fm · scraping' : 'Last.fm · API';
 const states = { cached: 'Dados salvos', start: 'Iniciando', request: 'Consultando', response: 'Resposta recebida', waiting: 'Aguardando limite', retry: 'Nova tentativa', fallback: 'Consultando contexto', done: 'Concluída', error: 'Falha', paused: 'Pausada', query: 'Pesquisando', primary_search: 'Fontes principais', expanded_search: 'Pesquisa web', verifying: 'Conferindo fonte', extracting: 'Analisando letra', source_error: 'Fonte indisponível', unverified: 'Evidência insuficiente' };
 const collectionForm = document.querySelector('[data-analysis-source-form]');
@@ -74,7 +74,7 @@ document.addEventListener('genrefi:progress', (event) => {
   const titleResult = document.querySelector('[data-title-fallback-result]');
   if (titleResult) {
     titleResult.hidden = !execution.title_fallback_report;
-    titleResult.textContent = execution.title_fallback_report ? `${execution.title_fallback_report.applied} idiomas inferidos pelo texto do título · regra pessoal.` : '';
+    titleResult.textContent = execution.title_fallback_report ? `${execution.title_fallback_report.applied} idiomas inferidos pelo texto do título · regra pessoal · ${execution.title_fallback_report.applied_after_error || 0} após erro.` : '';
   }
   const workload = document.querySelector('#workload-summary');
   if (workload && execution.workload) {
