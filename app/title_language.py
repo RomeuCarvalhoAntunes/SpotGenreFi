@@ -18,7 +18,7 @@ from app.track_data import recording_key
 from app.taxonomy import normalize
 from app.lyric_identity import VERSION_WORDS
 
-TITLE_RULE_VERSION = "title-language-1"
+TITLE_RULE_VERSION = "title-language-2"
 TITLE_PROVIDER = "title_language"
 TITLE_ORIGIN = "Regra pessoal · idioma do título"
 
@@ -41,53 +41,106 @@ def clean_title(title):
     return re.sub(r"\s+", " ", text).strip()
 
 
+# Pontuações relativas entre modelos, não probabilidades do idioma da letra.
+SINGLE_WORD_LIMITS = (0.50, 0.15, 1.50)
+PHRASE_LIMITS = (0.20, 0.025, 1.15)
+
+
+@lru_cache(maxsize=1)
+def title_detector():
+    from lingua import Language, LanguageDetectorBuilder
+
+    # Idiomas próximos competem para evitar forçar todo título para pt/en.
+    return LanguageDetectorBuilder.from_languages(
+        Language.ENGLISH,
+        Language.PORTUGUESE,
+        Language.SPANISH,
+        Language.FRENCH,
+        Language.ITALIAN,
+        Language.GERMAN,
+        Language.DUTCH,
+    ).build()
+
+
 @lru_cache(maxsize=4096)
 def infer_title(title):
     text = clean_title(title)
     words = re.findall(r"[^\W\d_]+(?:['’\-][^\W\d_]+)*", text, re.UNICODE)
+    word_count = len(words)
     base = {
         "rule_version": TITLE_RULE_VERSION,
         "inferred": True,
         "method": "title_text_inference",
         "title_text_hash": hashlib.sha256(text.encode()).hexdigest(),
         "scope": "recording",
+        "title_word_count": word_count,
+        "detector_profile": "western_short_titles_with_global_guard",
     }
-    if (
-        len(set(w.casefold() for w in words)) < 2
-        or sum(map(len, words)) < 6
-        or re.search(r"\binstrumental\b", title or "", re.I)
-    ):
+
+    def unmatched(code, reason, **details):
         return {
             **base,
+            **details,
             "matched": False,
             "language": "und",
-            "reason": "Título curto, ambíguo ou marcado como instrumental; regra não aplicada.",
+            "reason_code": code,
+            "reason": reason,
         }
-    ranked = language_detector().compute_language_confidence_values(text)
+
+    if not words:
+        return unmatched("no_text", "Título sem palavras; regra não aplicada.")
+    if re.search(r"\binstrumental\b", title or "", re.I):
+        return unmatched(
+            "instrumental_title",
+            "Título marcado como instrumental; a regra de português ou inglês não atribui idioma vocal.",
+        )
+    global_ranked = language_detector().compute_language_confidence_values(text)
+    if len(global_ranked) >= 2:
+        global_code = global_ranked[0].language.iso_code_639_1.name.lower()
+        if (
+            global_code not in {"pt", "en"}
+            and global_ranked[0].value >= 0.70
+            and global_ranked[0].value >= global_ranked[1].value * 2
+        ):
+            return unmatched(
+                "other_language",
+                "O texto indica outro idioma; esta regra pessoal aceita apenas português ou inglês.",
+                candidate_title_language=global_code,
+            )
+    ranked = title_detector().compute_language_confidence_values(text)
     if len(ranked) < 2:
-        return {**base, "matched": False, "language": "und"}
+        return unmatched(
+            "ambiguous_title", "Texto insuficiente para distinguir o idioma do título."
+        )
     code = ranked[0].language.iso_code_639_1.name.lower()
     first, second = ranked[0].value, ranked[1].value
-    if (
-        code not in {"pt", "en"}
-        or first < 0.08
-        or first - second < 0.04
-        or first < second * 2
-    ):
-        return {
-            **base,
-            "matched": False,
-            "language": "und",
-            "reason": "O texto do título não indica português ou inglês de forma suficientemente distinta.",
-        }
+    single_word = len(set(w.casefold() for w in words)) == 1
+    minimum, gap, ratio = SINGLE_WORD_LIMITS if single_word else PHRASE_LIMITS
+    details = {
+        "candidate_title_language": code,
+        "detector_score": round(first, 4),
+        "runner_up_score": round(second, 4),
+    }
+    if code not in {"pt", "en"}:
+        return unmatched(
+            "other_language",
+            "O texto não indica português ou inglês; regra pessoal não aplicada.",
+            **details,
+        )
+    if first < minimum or first - second < gap or first < second * ratio:
+        return unmatched(
+            "ambiguous_title",
+            "O idioma do título permanece ambíguo entre os idiomas comparados.",
+            **details,
+        )
     return {
         **base,
+        **details,
         "matched": True,
         "language": "pt-BR" if code == "pt" else "en",
         "detected_title_language": code,
-        "detector_score": round(first, 4),
-        "runner_up_score": round(second, 4),
-        "reason": "Idioma inferido pelo texto do título pela regra pessoal, após concluir as fontes sem evidência suficiente. Não é confirmação pelo áudio ou pela letra.",
+        "reason_code": "single_word" if single_word else "phrase",
+        "reason": "Idioma inferido pelo texto do título pela regra pessoal. Títulos de uma palavra também são aceitos quando distinguíveis. Não é confirmação pelo áudio ou pela letra.",
     }
 
 
@@ -176,9 +229,19 @@ def title_candidates(session, selection=None):
                 and lrc.get("query_version") != LRCLIB_QUERY_VERSION
             ):
                 continue
+            # Mesma compatibilidade usada pela fila de metadados: a análise
+            # antiga já concluída sem obras/candidatos não precisa ser refeita.
+            legacy_metadata_negative = (
+                mb.get("language_metadata_version") == "work-language-1"
+                and not mb.get("language_metadata_work_ids")
+                and not mb.get("language_metadata_candidates")
+                and not mb.get("language_metadata_ambiguous")
+                and not mb.get("language")
+            )
             if (
                 mb.get("matched")
                 and mb.get("language_metadata_version") != METADATA_LANGUAGE_VERSION
+                and not legacy_metadata_negative
             ):
                 continue
         candidates.append((track, result))

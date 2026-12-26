@@ -79,7 +79,8 @@ def resolve_language(track, evidence, *, as_of=None, strict=False):
             if (
                 item.payload.get("inferred") is True
                 and item.payload.get("matched") is True
-                and item.payload.get("rule_version") == "title-language-1"
+                and item.payload.get("rule_version")
+                in {"title-language-1", "title-language-2"}
                 and item.payload.get("language") in {"pt-BR", "en"}
                 and fresh(item, track=track)
             ):

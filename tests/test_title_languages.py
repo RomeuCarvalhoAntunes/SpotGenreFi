@@ -296,3 +296,109 @@ def test_retry_uses_saved_error_without_requesting_service_again(tmp_path, monke
     assert service.execution["title_fallback_report"]["applied_after_error"] == 1
     with service.db.session() as session:
         assert session.scalar(select(Track.language)) == "pt-BR"
+
+
+def test_single_word_and_short_title_regressions():
+    cases = {
+        "Caminhada": "pt-BR",
+        "Alô": "pt-BR",
+        "FAMOSINHA": "pt-BR",
+        "Sacanagenzinha": "pt-BR",
+        "Fatherhood": "en",
+        "Lighthouse": "en",
+        "Believer": "en",
+        "Downtown": "en",
+        "Ready": "en",
+        "YOU": "en",
+        "A Capital Parou": "pt-BR",
+        "Som de Preto": "pt-BR",
+        "Girassóis de Van Gogh": "pt-BR",
+        "All is for me": "en",
+        "The Thrill Is Gone": "en",
+        "Química do Amor": "pt-BR",
+    }
+    for title, code in cases.items():
+        result = infer_title(title)
+        assert result["matched"] and result["language"] == code, (title, result)
+        assert result["rule_version"] == "title-language-2"
+        assert infer_title(title) == result
+    for title in (
+        "Maria",
+        "John",
+        "Michael",
+        "Ana",
+        "California",
+        "Amor",
+        "33",
+        "!!!",
+        "",
+        "Corazón de mi vida",
+        "Loca Navidad",
+        "Merhaba dünya",
+        "Привет мир",
+    ):
+        assert not infer_title(title)["matched"], title
+
+
+def test_completed_legacy_negative_metadata_does_not_block_title(tmp_path):
+    service = create_app(Settings(tmp_path)).state.service
+    seed(service, 3)
+    with service.db.session() as session:
+        records = list(
+            session.scalars(
+                select(Evidence)
+                .where(Evidence.provider == "musicbrainz")
+                .order_by(Evidence.track_uri)
+            )
+        )
+        for record in records:
+            record.payload = {
+                **record.payload,
+                "matched": True,
+                "language_metadata_version": "work-language-1",
+                "language_metadata_work_ids": [],
+                "language_metadata_candidates": [],
+                "language_metadata_ambiguous": False,
+            }
+        records[1].payload = {
+            **records[1].payload,
+            "language_metadata_candidates": ["en"],
+        }
+        records[2].payload = {
+            **records[2].payload,
+            "language_metadata_work_ids": ["work-still-to-check"],
+        }
+        session.flush()
+        candidates, summary = title_candidates(session)
+        assert [t.uri for t, _ in candidates] == [records[0].track_uri]
+        assert summary["ready"] == 1
+
+
+def test_single_word_is_applied_with_provenance_and_old_decisions_remain_valid(
+    tmp_path,
+):
+    service = create_app(Settings(tmp_path)).state.service
+    seed(service)
+    with service.db.session() as session:
+        track = session.scalar(select(Track))
+        track.title = "Caminhada"
+        # Updated metadata identities represent this track, not the old fixture title.
+        identity = recording_key(track)
+        for source in session.scalars(select(Evidence)):
+            source.payload = {**source.payload, "_identity": identity}
+            if source.provider == "vagalume_language":
+                source.payload = {**source.payload, "query_url": candidate_url(track)}
+    job = service.start(
+        "classify", providers=["lastfm"], collect_only=True, title_fallback=True
+    )
+    wait_for_job(service, job)
+    with service.db.session() as session:
+        track = session.scalar(select(Track))
+        assert track.language == "pt-BR" and track.genre_id is None
+        source = session.scalar(
+            select(Evidence).where(Evidence.provider == "title_language")
+        )
+        assert source.payload["title_word_count"] == 1
+        assert source.payload["reason_code"] == "single_word"
+        source.payload = {**source.payload, "rule_version": "title-language-1"}
+        assert resolve_language(track, [source], strict=True).language == "pt-BR"
