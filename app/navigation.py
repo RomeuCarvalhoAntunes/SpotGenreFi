@@ -1,5 +1,7 @@
 """Navegação do fluxo; as rotas anteriores continuam disponíveis."""
 
+from app.step_guides import STAGE_GUIDES
+
 MAIN_LINKS = (
     ("overview", "/", "Visão geral", "overview"),
     ("analysis", "/analysis", "Análise", "waveform"),
@@ -74,6 +76,7 @@ def navigation(path, *, preview_kind=None):
             {
                 "label": "Análise" if section == "analysis" else "Playlists",
                 "active": active,
+                "guide": STAGE_GUIDES.get(active),
                 "step": {
                     "data": "automatic",
                     "tags": "automatic",

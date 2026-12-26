@@ -118,6 +118,14 @@ footer { margin: 1.5rem 2.5rem 0; padding: 1rem 0 1.5rem; border-top: 1px solid 
 .workspace-menu summary.current { color: var(--accent-ink); background: var(--accent-soft); }
 .workspace-menu-items { position: absolute; top: calc(100% + .4rem); right: 0; z-index: 30; display: grid; width: min(280px,calc(100vw - 32px)); padding: .4rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 30px #00224418; }
 .workspace-menu:not([open]) .workspace-menu-items { display: none; }
+.stage-help { margin: -.7rem 0 1.5rem; border-left: 2px solid var(--line); padding: .1rem 0 .1rem .85rem; color: var(--muted); font-size: .8125rem; }
+.stage-help > p { margin: 0; font-size: inherit; }
+.stage-help details { margin: .4rem 0 0; padding: 0; border: 0; font-size: inherit; }
+.stage-help summary { width: fit-content; color: var(--muted); }
+.stage-help dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem 1.5rem; margin: .85rem 0; }
+.stage-help dt { margin: 0; color: var(--ink); font-weight: 600; }
+.stage-help dd { margin: .2rem 0 0; font-size: inherit; }
+@media (max-width: 700px) { .stage-help dl { grid-template-columns: 1fr; } }
 @media (max-width: 700px) { .workspace-tabs.analysis-steps { grid-template-columns: repeat(3,minmax(0,1fr)); } }
 @media (max-width: 500px) {
   .sidebar nav { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); overflow: visible; gap: .2rem; }

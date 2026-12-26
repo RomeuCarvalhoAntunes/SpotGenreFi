@@ -18,5 +18,14 @@
     </a>
   {% endfor %}
 </nav>
+{% if workspace.guide %}
+<aside class="stage-help" role="note" aria-label="Orientações desta etapa">
+  <p>{{ workspace.guide.description }}</p>
+  <details><summary>Entenda as opções desta etapa</summary>
+    <dl>{% for title, description in workspace.guide.parts %}<div><dt>{{ title }}</dt><dd>{{ description }}</dd></div>{% endfor %}</dl>
+    <a href="{{ workspace.guide.next[0] }}">{{ workspace.guide.next[1] }}</a>
+  </details>
+</aside>
+{% endif %}
 </div>
 {% endif %}
