@@ -136,6 +136,9 @@ def language_routes(service, render, redirect):
             decisions = {
                 x.track_uri: x for x in session.scalars(select(LanguageDecision))
             }
+            from app.title_language import title_candidates
+
+            _, title_preview = title_candidates(session)
         return render(
             request,
             "languages.html",
@@ -154,6 +157,7 @@ def language_routes(service, render, redirect):
             workflow_report=report,
             decisions=decisions,
             state_labels=STATE_LABELS,
+            title_preview=title_preview,
         )
 
     @router.post("/languages/lookup-web")

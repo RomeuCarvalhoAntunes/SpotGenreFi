@@ -208,9 +208,20 @@ class Service:
         *,
         language_task="",
         collect_only=False,
+        title_fallback=False,
+        title_fallback_limit=None,
     ):
         if kind not in {"import", "classify", "diagnose", "sync", "cleanup"}:
             raise ValueError("Operação desconhecida.")
+        if title_fallback and kind not in {"import", "classify"}:
+            raise ValueError(
+                "A regra do título só pode ser usada na análise de músicas."
+            )
+        if title_fallback_limit is not None and (
+            type(title_fallback_limit) is not int
+            or not 0 <= title_fallback_limit <= 10000
+        ):
+            raise ValueError("Quantidade inválida para a regra do título.")
         if collect_only and providers is None and not language_task:
             with self.db.session() as session:
                 providers = get_setting(
@@ -257,6 +268,8 @@ class Service:
             "selection": selection,
             "language_task": language_task,
             "collect_only": bool(collect_only),
+            "title_fallback": bool(title_fallback),
+            "title_fallback_limit": title_fallback_limit,
             "providers": {
                 name: {"state": "ready", "done": 0, "errors": 0}
                 for name in (providers or PROVIDERS)
@@ -344,6 +357,10 @@ class Service:
                 self.execute_sync(preview_id, job_id)
             elif kind == "cleanup":
                 self.execute_cleanup(preview_id, job_id)
+            if self.execution.get("title_fallback") and kind in {"import", "classify"}:
+                from app.title_language import apply_title_fallback
+
+                apply_title_fallback(self, job_id)
             self.progress(
                 job_id,
                 state="done",

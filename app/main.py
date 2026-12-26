@@ -463,12 +463,16 @@ def create_app(settings=None):
                 "analysis_source_preferences",
                 {"providers": list(DEFAULT_ANALYSIS_PROVIDERS)},
             ).get("providers", list(DEFAULT_ANALYSIS_PROVIDERS))
+            from app.title_language import title_candidates
+
+            _, title_preview = title_candidates(session)
         return render(
             request,
             "analysis.html",
             stats=stats,
             flow=flow,
             selected_providers=selected_providers,
+            title_preview=title_preview,
             report_ready=bool(report),
             provider_health=service.provider_health(),
             analysis_providers={
@@ -522,6 +526,12 @@ def create_app(settings=None):
         selection = None
         selected_language_task = ""
         collect_only = form.get("collect_only") == "1"
+        title_fallback = form.get("title_fallback") == "1"
+        title_limit = (
+            int(form["title_fallback_limit"])
+            if title_fallback and form.get("title_fallback_limit")
+            else None
+        )
         force = form.get("force") == "1"
         providers = (
             form.getlist("providers") if form.get("providers_present") == "1" else None
@@ -563,6 +573,9 @@ def create_app(settings=None):
                 execution = (
                     get_setting(session, "job:" + previous.id, {}) if previous else {}
                 )
+            title_fallback = title_fallback or execution.get("title_fallback", False)
+            if title_limit is None:
+                title_limit = execution.get("title_fallback_limit")
             selection = execution.get("selection")
             if providers is None:
                 providers = list(execution.get("providers", {})) or None
@@ -610,6 +623,8 @@ def create_app(settings=None):
             providers=providers,
             language_task=selected_language_task,
             collect_only=collect_only,
+            title_fallback=title_fallback,
+            title_fallback_limit=title_limit,
         )
         return redirect(
             "/analysis", "Sessão iniciada. Acompanhe as faixas e fontes abaixo."

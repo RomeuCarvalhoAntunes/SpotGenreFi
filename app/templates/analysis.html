@@ -30,6 +30,7 @@
       <form method="post" action="/jobs/classify" data-analysis-resume {% if not flow.session.can_resume %}hidden{% endif %}><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="collect_only" value="1"><button class="secondary" name="scope" value="resume" data-idle data-blocked="{{ '0' if flow.session.can_resume else '1' }}" {% if not flow.session.can_resume %}disabled{% endif %}>Retomar sessão</button></form>
       <form method="post" id="stop-job-form" action="/jobs/{{ stats.job.id if stats.job else 'none' }}/stop" {% if not busy %}hidden{% endif %}><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary" id="stop-job-button" {% if not busy or stats.execution.stop_requested %}disabled{% endif %}>{{ 'Parando…' if stats.execution.stop_requested else 'Parar sessão' }}</button></form>
     </div></div>
+    <p class="form-help" data-title-fallback-result {% if not stats.execution.title_fallback_report %}hidden{% endif %}>{% if stats.execution.title_fallback_report %}{{ stats.execution.title_fallback_report.applied }} idiomas inferidos pelo texto do título · regra pessoal.{% endif %}</p>
     <p class="form-help" id="workload-summary">{% if stats.execution.workload %}{{ stats.execution.workload.reused }} músicas reutilizadas · {{ stats.execution.workload.pending }} com consultas pendentes nesta seleção.{% endif %}</p>
     <a id="analysis-report-link" href="/analysis/report/{{ stats.job.id if stats.job else 'none' }}" data-modal-url="/analysis/report/{{ stats.job.id if stats.job else 'none' }}" {% if not report_ready %}hidden{% endif %}>Ver resumo da sessão</a>
 
@@ -55,6 +56,7 @@
     <form method="post" action="/jobs/classify" data-analysis-source-form data-has-tracks="{{ '1' if flow.summary.total else '0' }}">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="collect_only" value="1"><input type="hidden" name="providers_present" value="1">
       <div class="actions"><button name="scope" value="all" data-collection-run data-idle data-blocked="{{ '0' if flow.summary.total else '1' }}" {% if busy or not flow.summary.total %}disabled{% endif %}>Buscar dados pendentes</button><a href="/library">Alterar seleção de músicas</a></div>
+      {% include "_title_fallback_option.html" %}
       <details class="analysis-options"><summary>Fontes e opções da coleta</summary>
         <p class="form-help">Last.fm, LRCLIB e MusicBrainz são as fontes principais. ListenBrainz e Discogs ficam disponíveis como complemento. Sua escolha é mantida para as próximas coletas.</p>
         <fieldset><legend>Fontes desta coleta</legend><div class="analysis-source-options">{% for provider,label in analysis_providers.items() %}<label class="check"><input type="checkbox" name="providers" value="{{ provider }}" {% if provider in selected_providers %}checked{% endif %}>{{ label }}</label>{% endfor %}</div></fieldset>

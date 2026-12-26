@@ -55,6 +55,12 @@ def codex_routes(service, redirect):
     async def research(request: Request):
         form = await request.form()
         selected_uris = set(form.getlist("uris"))
+        title_fallback = form.get("title_fallback") == "1"
+        title_limit = (
+            int(form["title_fallback_limit"])
+            if title_fallback and form.get("title_fallback_limit")
+            else None
+        )
         limit, model, effort = (
             form.get("limit", "10"),
             form.get("model", ""),
@@ -93,7 +99,13 @@ def codex_routes(service, redirect):
                         {"model": model, "effort": effort},
                     )
             # start adquire a janela exclusiva e valida novamente a disponibilidade.
-            service.start("classify", selection={"uris": uris}, language_task="llm")
+            service.start(
+                "classify",
+                selection={"uris": uris},
+                language_task="llm",
+                title_fallback=title_fallback,
+                title_fallback_limit=title_limit,
+            )
             return len(uris)
 
         count = await run_in_threadpool(start)

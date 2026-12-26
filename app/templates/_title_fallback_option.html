@@ -1,0 +1,6 @@
+<div class="section title-fallback-option">
+  <label class="check"><input type="checkbox" name="title_fallback" value="1">Última etapa: inferir português brasileiro ou inglês pelo título</label>
+  <input type="hidden" name="title_fallback_limit" value="{{ title_preview.potential }}">
+  <p class="form-help">Regra pessoal: inferência pelo texto do título, não confirmação pela letra. Só é aplicada às músicas selecionadas que continuarem sem idioma após concluir as buscas. Títulos ambíguos permanecem pendentes.</p>
+  <p class="form-help">Até <strong>{{ title_preview.potential }}</strong> músicas podem receber esta regra; <strong>{{ title_preview.ready }}</strong> já têm as buscas concluídas. O total aplicado aparece ao terminar. Erros e consultas interrompidas impedem a aplicação.</p>
+</div>

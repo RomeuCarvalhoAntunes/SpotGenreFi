@@ -10,12 +10,19 @@ PROVIDER_NAMES = {
     "wikidata_direct": "Wikidata · Spotify ID e ISRC",
     "codex_language": "Codex · pesquisa de idiomas",
     "vagalume_language": "Vagalume · letra original por scraping",
+    "title_language": "Regra pessoal · idioma do título",
 }
 PROVIDERS = tuple(
     name
     for name in PROVIDER_NAMES
     if name
-    not in {"wikidata", "wikidata_direct", "codex_language", "vagalume_language"}
+    not in {
+        "wikidata",
+        "wikidata_direct",
+        "codex_language",
+        "vagalume_language",
+        "title_language",
+    }
 )
 LANGUAGE_PROVIDERS = ("musicbrainz", "wikidata", "lrclib")
 DEFAULT_ANALYSIS_PROVIDERS = ("musicbrainz", "lastfm", "lrclib")

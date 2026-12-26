@@ -71,9 +71,20 @@ def resolve_language(track, evidence, *, as_of=None, strict=False):
         )
     values, origins, brazil = set(), set(), set()
     personal_match = False
+    title_inference = None
     mixed = legacy_mixed = metadata_ambiguous = False
     explicit_conflict = False
     for item in evidence:
+        if item.provider == "title_language":
+            if (
+                item.payload.get("inferred") is True
+                and item.payload.get("matched") is True
+                and item.payload.get("rule_version") == "title-language-1"
+                and item.payload.get("language") in {"pt-BR", "en"}
+                and fresh(item, track=track)
+            ):
+                title_inference = item.payload["language"]
+            continue
         if (
             item.provider == "codex_language"
             and item.payload.get("llm_verified") is not True
@@ -223,5 +234,12 @@ def resolve_language(track, evidence, *, as_of=None, strict=False):
     if legacy_mixed:
         return LanguageResolution(
             "mul", ("mul",), "Análise antiga sem idioma dominante confiável"
+        )
+    if title_inference:
+        return LanguageResolution(
+            title_inference,
+            (title_inference,),
+            "Regra pessoal · idioma do título",
+            inferred=True,
         )
     return LanguageResolution("und", (), "Sem metadado confiável de idioma")

@@ -16,6 +16,26 @@ from app.models import Track
 from app.db import revision
 
 
+def provider_row(counters=None):
+    counters = counters or {}
+    return {
+        "outcomes": {},
+        "http": dict(counters.get("http_responses", {})),
+        "failed_steps": counters.get("failed_steps", 0),
+        "final_http": {},
+        "requests": 0,
+        "reused": counters.get("cached", 0),
+        "skipped": counters.get("skipped", 0),
+        "recording_tags": 0,
+        "album_context": 0,
+        "artist_context": 0,
+        "language_evidence": 0,
+        "valid_evidence": 0,
+        "state": counters.get("state"),
+        "reason": counters.get("reason", ""),
+    }
+
+
 def build_report(session, job_id):
     job = session.get(Job, job_id)
     execution = get_setting(session, "job:" + job_id, {})
@@ -27,26 +47,11 @@ def build_report(session, job_id):
     version = revision(session)["taxonomy"]
     providers = {}
     for name, counters in execution.get("providers", {}).items():
-        providers[name] = {
-            "outcomes": {},
-            "http": dict(counters.get("http_responses", {})),
-            "failed_steps": counters.get("failed_steps", 0),
-            "final_http": {},
-            "requests": 0,
-            "reused": counters.get("cached", 0),
-            "skipped": counters.get("skipped", 0),
-            "recording_tags": 0,
-            "album_context": 0,
-            "artist_context": 0,
-            "language_evidence": 0,
-            "valid_evidence": 0,
-            "state": counters.get("state"),
-            "reason": counters.get("reason", ""),
-        }
+        providers[name] = provider_row(counters)
     for attempt in session.scalars(
         select(SourceAttempt).where(SourceAttempt.job_id == job_id)
     ):
-        row = providers.setdefault(attempt.provider, {})
+        row = providers.setdefault(attempt.provider, provider_row())
         row["requests"] = row.get("requests", 0) + attempt.request_count
         outcomes = row.setdefault("outcomes", {})
         outcomes[attempt.outcome] = outcomes.get(attempt.outcome, 0) + 1
@@ -100,4 +105,5 @@ def build_report(session, job_id):
         ),
         "providers": providers,
         "language_workflow": get_setting(session, "language_report:" + job_id, {}),
+        "title_fallback": execution.get("title_fallback_report"),
     }

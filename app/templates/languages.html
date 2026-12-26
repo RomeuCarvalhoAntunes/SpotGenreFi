@@ -44,6 +44,7 @@
     </div>
     <form method="post" action="/languages/codex/research" class="section" data-codex-research hidden>
       <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% include "_title_fallback_option.html" %}
       <div class="actions">
         <label>Modelo <select name="model" data-codex-model required></select></label>
         <label>Raciocínio <select name="effort" data-codex-effort required></select></label>
@@ -100,6 +101,7 @@
 {% if workflow_report %}
 <details class="panel section" {% if not counts.direct %}open{% endif %}>
   <summary>Resultado da última execução · {{ workflow_report.changed }} idiomas atualizados</summary>
+  {% if workflow_report.title_fallback %}<p>{{ workflow_report.title_fallback.applied }} idiomas inferidos pelo texto do título · regra pessoal, sem confirmação pela letra.</p>{% endif %}
   <p>{{ workflow_report.selected }} músicas selecionadas · {{ workflow_report.failed_tracks }} com falhas · {{ 'execução concluída' if workflow_report.finished else 'execução interrompida ou em andamento' }}.</p>
   <p>{{ 'Gêneros, datas e confirmações manuais preservados.' if workflow_report.protected_fields_preserved else 'Verifique os campos protegidos.' }}</p>
   <div class="table-wrap"><table><thead><tr><th>Fonte</th><th>Requisições</th><th>Resultados</th></tr></thead><tbody>{% for provider,result in workflow_report.providers.items() %}<tr><td>{{ provider_names.get(provider,provider) }}</td><td>{{ result.requests }}</td><td>{% for outcome,count in result.outcomes.items() %}{{ count }} {{ outcome }}{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>{% endfor %}</tbody></table></div>

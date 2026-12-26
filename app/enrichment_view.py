@@ -251,23 +251,32 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
     scope = payload.get("scope")
     host = urlsplit(public_link(evidence.url if evidence else "")).hostname or ""
     method = (
-        "Conta ChatGPT · pesquisa web"
-        if payload.get("method") == "codex_web"
+        "Regra local · texto do título"
+        if provider == "title_language"
         else (
-            "Scraping · página pública"
-            if payload.get("method") == "public_page"
+            "Conta ChatGPT · pesquisa web"
+            if payload.get("method") == "codex_web"
             else (
-                "API"
-                if provider != "lastfm"
-                or payload.get("method") == "track.getInfo"
-                or "audioscrobbler.com" in host
-                else "Não informado"
+                "Scraping · página pública"
+                if payload.get("method") == "public_page"
+                else (
+                    "API"
+                    if provider != "lastfm"
+                    or payload.get("method") == "track.getInfo"
+                    or "audioscrobbler.com" in host
+                    else "Não informado"
+                )
             )
         )
     )
     fields = (
         [
             ("Correspondência salva", matched if evidence else None),
+            (
+                "Inferido pelo texto do título · regra pessoal",
+                payload.get("inferred") if provider == "title_language" else None,
+            ),
+            ("Versão da regra do título", payload.get("rule_version")),
             ("Modelo pesquisador", payload.get("llm_model")),
             ("Regra de correspondência", payload.get("matching_rule")),
             (
@@ -483,6 +492,7 @@ def build_row(
                     "wikidata_direct",
                     "codex_language",
                     "vagalume_language",
+                    "title_language",
                 )
                 if name in saved
             ),

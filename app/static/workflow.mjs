@@ -71,6 +71,11 @@ document.addEventListener('genrefi:progress', (event) => {
     const live = document.querySelector('[data-analysis-live]'); if (live) live.hidden = !busy;
     if (collectionForm) { collectionForm.dataset.hasTracks = flow.summary.total ? '1' : '0'; collectionChoices(); }
   }
+  const titleResult = document.querySelector('[data-title-fallback-result]');
+  if (titleResult) {
+    titleResult.hidden = !execution.title_fallback_report;
+    titleResult.textContent = execution.title_fallback_report ? `${execution.title_fallback_report.applied} idiomas inferidos pelo texto do título · regra pessoal.` : '';
+  }
   const workload = document.querySelector('#workload-summary');
   if (workload && execution.workload) {
     const { reused, pending, selected } = execution.workload;

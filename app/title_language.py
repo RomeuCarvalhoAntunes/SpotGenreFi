@@ -1,0 +1,211 @@
+"""Último recurso opcional: regra pessoal sobre o texto do título, sem rede."""
+
+from collections import defaultdict
+from functools import lru_cache
+import hashlib
+import re
+
+from sqlalchemy import select
+
+from app.db import bump, get_setting, set_setting
+from app.evidence import fresh, save_result
+from app.language_detection import LANGUAGE_ANALYSIS_VERSION, language_detector
+from app.language_metadata import METADATA_LANGUAGE_VERSION
+from app.language_resolution import resolve_language
+from app.models import Evidence, Track
+from app.providers import LRCLIB_QUERY_VERSION
+from app.track_data import recording_key
+from app.taxonomy import normalize
+from app.lyric_identity import VERSION_WORDS
+
+TITLE_RULE_VERSION = "title-language-1"
+TITLE_PROVIDER = "title_language"
+TITLE_ORIGIN = "Regra pessoal · idioma do título"
+
+
+def clean_title(title):
+    text = re.sub(
+        r"\([^)]*\)|\[[^]]*\]",
+        lambda m: " " if VERSION_WORDS.search(normalize(m.group())) else m.group(),
+        title or "",
+    )
+    text = re.split(
+        r"\s+[-–—]\s+(?=(?:\d{4}\s+)?(?:live\b|ao vivo\b|remix\b|remaster\w*\b|radio\b|acoustic\b|ac[uú]stic[oa]\b|original mix\b|extended\b))",
+        text,
+        maxsplit=1,
+        flags=re.I,
+    )[0]
+    text = re.split(r"\s+(?:feat\.?|ft\.?|featuring)\s+", text, maxsplit=1, flags=re.I)[
+        0
+    ]
+    return re.sub(r"\s+", " ", text).strip()
+
+
+@lru_cache(maxsize=4096)
+def infer_title(title):
+    text = clean_title(title)
+    words = re.findall(r"[^\W\d_]+(?:['’\-][^\W\d_]+)*", text, re.UNICODE)
+    base = {
+        "rule_version": TITLE_RULE_VERSION,
+        "inferred": True,
+        "method": "title_text_inference",
+        "title_text_hash": hashlib.sha256(text.encode()).hexdigest(),
+        "scope": "recording",
+    }
+    if (
+        len(set(w.casefold() for w in words)) < 2
+        or sum(map(len, words)) < 6
+        or re.search(r"\binstrumental\b", title or "", re.I)
+    ):
+        return {
+            **base,
+            "matched": False,
+            "language": "und",
+            "reason": "Título curto, ambíguo ou marcado como instrumental; regra não aplicada.",
+        }
+    ranked = language_detector().compute_language_confidence_values(text)
+    if len(ranked) < 2:
+        return {**base, "matched": False, "language": "und"}
+    code = ranked[0].language.iso_code_639_1.name.lower()
+    first, second = ranked[0].value, ranked[1].value
+    if (
+        code not in {"pt", "en"}
+        or first < 0.08
+        or first - second < 0.04
+        or first < second * 2
+    ):
+        return {
+            **base,
+            "matched": False,
+            "language": "und",
+            "reason": "O texto do título não indica português ou inglês de forma suficientemente distinta.",
+        }
+    return {
+        **base,
+        "matched": True,
+        "language": "pt-BR" if code == "pt" else "en",
+        "detected_title_language": code,
+        "detector_score": round(first, 4),
+        "runner_up_score": round(second, 4),
+        "reason": "Idioma inferido pelo texto do título pela regra pessoal, após concluir as fontes sem evidência suficiente. Não é confirmação pelo áudio ou pela letra.",
+    }
+
+
+def title_candidates(session, selection=None):
+    from app.language_decisions import unresolved_query
+    from app.language_llm import llm_pending
+    from app.language_web import web_pending
+    from app.wikidata_direct import direct_pending
+
+    tracks = list(session.scalars(unresolved_query().order_by(Track.uri)))
+    if selection is not None:
+        from app.analysis import selected_tracks
+
+        allowed = set(session.scalars(selected_tracks(select(Track.uri), selection)))
+        tracks = [track for track in tracks if track.uri in allowed]
+    by_track = defaultdict(dict)
+    for source in session.scalars(
+        select(Evidence).where(Evidence.track_uri.in_([t.uri for t in tracks]))
+    ):
+        by_track[source.track_uri][source.provider] = source
+    pending = (
+        {
+            t.uri
+            for finder in (llm_pending, web_pending, direct_pending)
+            for t in finder(session)
+        }
+        if tracks
+        else set()
+    )
+    candidates, potential = [], 0
+    for track in tracks:
+        result = infer_title(track.title)
+        if not result.get("matched"):
+            continue
+        potential += 1
+        sources = by_track[track.uri]
+        actual = resolve_language(
+            track,
+            [source for name, source in sources.items() if name != TITLE_PROVIDER],
+            strict=True,
+        )
+        if actual.language != "und" or actual.conflict or track.uri in pending:
+            continue
+        if any(
+            not sources.get(name) or not fresh(sources[name], track=track)
+            for name in ("lrclib", "musicbrainz", "lastfm")
+        ):
+            continue
+        lrc, mb = sources["lrclib"].payload, sources["musicbrainz"].payload
+        if (
+            lrc.get("matched")
+            and lrc.get("language_analysis_version") != LANGUAGE_ANALYSIS_VERSION
+        ):
+            continue
+        if not lrc.get("matched") and lrc.get("query_version") != LRCLIB_QUERY_VERSION:
+            continue
+        if (
+            mb.get("matched")
+            and mb.get("language_metadata_version") != METADATA_LANGUAGE_VERSION
+        ):
+            continue
+        candidates.append((track, result))
+    return candidates, {
+        "potential": potential,
+        "ready": len(candidates),
+        "ambiguous": len(tracks) - potential,
+        "waiting_sources": potential - len(candidates),
+        "version": TITLE_RULE_VERSION,
+    }
+
+
+def apply_title_fallback(service, job_id):
+    from app.jobs import check_stop
+    from app.language_decisions import apply_language, language_summary
+
+    check_stop(service.cancel_event)
+    service.progress(
+        job_id, stage="Última etapa · inferindo idioma pelo texto do título"
+    )
+    with service.db.session() as session:
+        candidates, summary = title_candidates(
+            session, service.execution.get("selection")
+        )
+        limit = service.execution.get("title_fallback_limit")
+        if limit is not None:
+            candidates = candidates[:limit]
+        summary["applied"] = 0
+        for track, payload in candidates:
+            check_stop(service.cancel_event)
+            save_result(
+                session,
+                track.uri,
+                TITLE_PROVIDER,
+                "matched",
+                {**payload, "_identity": recording_key(track), "_schema": 2},
+                "",
+                job_id=job_id,
+                metadata={"requests": 0},
+            )
+            session.flush()
+            evidence = list(
+                session.scalars(select(Evidence).where(Evidence.track_uri == track.uri))
+            )
+            summary["applied"] += apply_language(session, track, evidence, strict=True)
+        if summary["applied"]:
+            bump(session)
+        report = get_setting(session, "language_report:" + job_id)
+        if report:
+            report = {
+                **report,
+                "title_fallback": summary,
+                "changed": report.get("changed", 0) + summary["applied"],
+                "after": language_summary(session),
+                "catalog_after": language_summary(session, include_local=False),
+            }
+            set_setting(session, "language_report:" + job_id, report)
+            set_setting(session, "language_workflow_report", report)
+    with service.progress_lock:
+        service.execution["title_fallback_report"] = summary
+        service._publish_execution()
+    return summary
