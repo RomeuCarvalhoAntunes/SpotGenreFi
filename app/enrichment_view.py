@@ -277,11 +277,30 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
         method = "Página pública · Spotify ID, título e ISRC exatos"
     elif provider == "primary_artist_language":
         method = "Regra pessoal · idioma habitual de canto documentado"
+    elif provider == "genius_language":
+        method = "Genius · API oficial de metadados · sem download de letras"
     fields = (
         [
             ("Correspondência salva", matched if evidence else None),
-            ("Idioma inferido pelo cantor principal", payload.get("inferred") if provider == "primary_artist_language" else None),
-            ("Cantor principal", payload.get("artist", {}).get("name") if provider == "primary_artist_language" else None),
+            ("ID da música no Genius", payload.get("genius_song_id")),
+            ("Idioma declarado pelo Genius", payload.get("declared_language")),
+            ("Versão da consulta Genius", payload.get("genius_version")),
+            (
+                "Idioma inferido pelo cantor principal",
+                (
+                    payload.get("inferred")
+                    if provider == "primary_artist_language"
+                    else None
+                ),
+            ),
+            (
+                "Cantor principal",
+                (
+                    payload.get("artist", {}).get("name")
+                    if provider == "primary_artist_language"
+                    else None
+                ),
+            ),
             ("Fundamento documentado", payload.get("statement")),
             (
                 "Inferido pelo texto do título · regra pessoal",
@@ -519,6 +538,7 @@ def build_row(
                     "alternative_language",
                     "spotify_id_language",
                     "primary_artist_language",
+                    "genius_language",
                 )
                 if name in saved
             ),

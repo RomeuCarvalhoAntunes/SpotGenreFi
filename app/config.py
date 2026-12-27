@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 import os
 
@@ -26,6 +26,7 @@ class Settings:
     lastfm_browser_headless: bool = True
     codex_binary: str = "codex"
     codex_timeout: int = 180
+    genius_access_token: str = field(default="", repr=False)
 
     @classmethod
     def from_env(cls):
@@ -48,4 +49,5 @@ class Settings:
             not in {"false", "0", "no"},
             codex_binary=app_env("CODEX_BINARY", "codex"),
             codex_timeout=max(30, min(300, int(app_env("CODEX_TIMEOUT", "180")))),
+            genius_access_token=os.getenv("GENIUS_ACCESS_TOKEN", "").strip(),
         )

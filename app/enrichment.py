@@ -307,6 +307,7 @@ class Enricher:
             "query-next.wikidata.org": RequestGate(1.1),
             "api.listenbrainz.org": RequestGate(1.1),
             "api.discogs.com": RequestGate(1.1),
+            "api.genius.com": RequestGate(1.0),
         }
         self.discogs_cache = OrderedDict()
         self.discogs_search_cache = OrderedDict()
@@ -407,6 +408,10 @@ class Enricher:
                 if provider == "musicbrainz":
                     headers["User-Agent"] = (
                         f"GenreFi/1.0 ({self.settings.contact or 'personal local catalog'})"
+                    )
+                if provider == "genius_language":
+                    headers["Authorization"] = (
+                        "Bearer " + self.settings.genius_access_token
                     )
                 if provider == "wikidata":
                     headers["User-Agent"] = (

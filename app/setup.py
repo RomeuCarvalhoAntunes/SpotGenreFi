@@ -112,4 +112,10 @@ def setup_checks(settings, connected, sources):
             False,
             "Preencha DISCOGS_TOKEN com seu token pessoal para consultar estilos dos lançamentos.",
         ),
+        SetupCheck(
+            "Genius · idiomas",
+            bool(settings.genius_access_token),
+            False,
+            "Preencha GENIUS_ACCESS_TOKEN com o Client Access Token gratuito de genius.com/api-clients. Busca metadados, sem baixar letras.",
+        ),
     ]

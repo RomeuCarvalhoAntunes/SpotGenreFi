@@ -16,6 +16,7 @@ PROVIDER_NAMES = {
     "alternative_language": "Pesquisa alternativa · idioma",
     "spotify_id_language": "Idioma por Spotify ID + ISRC · índice público",
     "primary_artist_language": "Regra pessoal · cantor principal",
+    "genius_language": "Genius · API de metadados de idioma",
 }
 PROVIDERS = tuple(
     name
@@ -32,6 +33,7 @@ PROVIDERS = tuple(
         "alternative_language",
         "spotify_id_language",
         "primary_artist_language",
+        "genius_language",
     }
 )
 LANGUAGE_PROVIDERS = ("musicbrainz", "wikidata", "lrclib")
@@ -49,6 +51,7 @@ PROVIDER_HOSTS = {
     "wikidata_direct": "query-next.wikidata.org",
     "codex_language": "chatgpt.com",
     "vagalume_language": "www.vagalume.com.br",
+    "genius_language": "api.genius.com",
 }
 
 

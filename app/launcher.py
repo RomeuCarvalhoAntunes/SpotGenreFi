@@ -88,6 +88,7 @@ class LocalServer:
             "LASTFM_BROWSER_HEADLESS": str(settings.lastfm_browser_headless).lower(),
             "MUSICBRAINZ_CONTACT": settings.contact,
             "DISCOGS_TOKEN": settings.discogs_token,
+            "GENIUS_ACCESS_TOKEN": settings.genius_access_token,
             "DISCOGS_WORKERS": str(settings.discogs_workers),
         }
         options = (
