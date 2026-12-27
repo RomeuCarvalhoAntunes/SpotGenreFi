@@ -102,7 +102,7 @@ class WebLanguageWorkflow(LanguageWorkflow):
         verifier = LanguageSourceVerifier(
             service.enricher.provider_events[provider], relaxed=True
         )
-        service.source_totals(len(tracks))
+        service.source_totals(len(tracks), providers=(provider,))
         service.progress(
             self.job_id,
             total=len(tracks),

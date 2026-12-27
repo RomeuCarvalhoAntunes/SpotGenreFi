@@ -1,6 +1,7 @@
 """Tipos de atualização de idioma e leitura de sessões anteriores."""
 
 TASK_PROVIDERS = {
+    "search": "musicbrainz",
     "complete": "musicbrainz",
     "direct": "wikidata_direct",
     "llm": "codex_language",

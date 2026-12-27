@@ -17,8 +17,27 @@
   <div><strong>{{ counts.unresolved }}</strong><span>Pendentes · {{ summary.states.get('conflict',0) }} com divergências</span></div>
 </section>
 {% if summary.states.get('preserved') %}<p class="form-help">{{ summary.states.preserved }} resultados anteriores preservados; as evidências disponíveis podem ser conferidas na ficha de cada música.</p>{% endif %}
+<section class="panel section" id="language-search-flow">
+  <h2>Buscar idiomas · fluxo completo</h2>
+  <p>Uma única execução percorre as etapas abaixo. Só músicas ainda pendentes seguem para a próxima fonte. Resultados completos são reutilizados; erros, fontes ausentes e a origem de cada decisão ficam registrados.</p>
+  <ol>{% for key,label in search_stages %}<li>{{ label.split(' · ',1)[1] }}</li>{% endfor %}</ol>
+  <p class="form-help">As fontes públicas começam pelo Vagalume. A pesquisa ampliada e a revisão semântica usam a conta ChatGPT conectada; sem conexão, essas partes são indicadas como indisponíveis. O índice experimental por Spotify ID fica nas ferramentas avançadas e não faz parte do fluxo principal.</p>
+  <form method="post" action="/languages/run">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% include "_title_fallback_option.html" %}
+    <p class="form-help">Neste fluxo, a regra do título é aplicada somente após todas as outras etapas, inclusive quando uma consulta falha.</p>
+    <button data-idle data-blocked="{{ '0' if counts.unresolved else '1' }}" {% if busy or not counts.unresolved %}disabled{% endif %}>Buscar idiomas de {{ counts.unresolved }} músicas pendentes</button>
+    <a class="button secondary" href="/analysis">Acompanhar consultas</a>
+  </form>
+</section>
+<details class="panel section" id="language-source-coverage">
+  <summary>Cobertura histórica de cada fonte isolada</summary>
+  <p class="form-help">Avaliação dos dados já salvos, sem novas consultas. Conta idiomas informados por cada fonte separadamente, sem usar decisões manuais, títulos ou o resultado de outras fontes. Inclui resultados de versões anteriores dos detectores; não é medição de precisão. Fontes consultadas só nas pendências não tiveram a mesma amostra das fontes consultadas na biblioteca completa.</p>
+  <div class="table-wrap"><table><thead><tr><th>Fonte</th><th>Consultadas</th><th>Com idioma</th><th>Cobertura do catálogo</th></tr></thead><tbody>{% for row in source_coverage.sources %}<tr><td>{{ row.name }}</td><td>{{ row.consulted }} / {{ row.total }}</td><td>{{ row.identified }}</td><td>{{ row.coverage }}%</td></tr>{% endfor %}</tbody></table></div>
+</details>
 <details class="panel section" id="automatic-language-tools">
-  <summary>Buscar automaticamente os {{ counts.unresolved }} idiomas pendentes</summary>
+  <summary>Ferramentas avançadas · consultar etapas isoladas</summary>
+  <p class="form-help">Genius: {{ 'token configurado' if genius_configured else 'opcional, configure GENIUS_ACCESS_TOKEN no .env' }}. A busca automática inclui sua API gratuita, com título e artista principal conferidos. Somente um idioma explícito da música pode ser aplicado; encontrar a página sem idioma mantém a pendência. O Genius é consultado antes das regras pessoais e do título; resultados concluídos são reutilizados.</p>
   <p class="form-help">Use primeiro as fontes diretas gratuitas. A pesquisa com ChatGPT usa a cota da conta conectada e confere as fontes antes de preencher um idioma.</p>
 <section class="panel section">
   <h2>Pesquisar idiomas com ChatGPT</h2>
@@ -105,6 +124,7 @@
 <details class="panel section" {% if not counts.direct %}open{% endif %}>
   <summary>Resultado da última execução · {{ workflow_report.changed }} idiomas atualizados</summary>
   {% if workflow_report.title_fallback %}<p>{{ workflow_report.title_fallback.applied }} idiomas inferidos pelo texto do título · {{ workflow_report.title_fallback.get("applied_after_error", 0) }} após erro · regra pessoal, sem confirmação pela letra.</p>{% endif %}
+  {% if workflow_report.stages %}<div class="table-wrap"><table><thead><tr><th>Etapa</th><th>Situação</th><th>Idiomas definidos</th><th>Pendentes após a etapa</th></tr></thead><tbody>{% for stage in workflow_report.stages %}<tr><td>{{ stage.label }}</td><td>{{ {'done':'Concluída','skipped':'Sem pendências','disabled':'Não selecionada','unconfigured':'Não configurada','paused':'Pausada','running':'Executando'}.get(stage.state,stage.state) }}{% if stage.reason %}<span class="table-secondary">{{ stage.reason }}</span>{% endif %}</td><td>{{ stage.changed }}</td><td>{{ stage.after }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
   <p>{{ workflow_report.selected }} músicas selecionadas · {{ workflow_report.failed_tracks }} com falhas · {{ 'execução concluída' if workflow_report.finished else 'execução interrompida ou em andamento' }}.</p>
   <p>{{ 'Gêneros, datas e confirmações manuais preservados.' if workflow_report.protected_fields_preserved else 'Verifique os campos protegidos.' }}</p>
   <div class="table-wrap"><table><thead><tr><th>Fonte</th><th>Requisições</th><th>Resultados</th></tr></thead><tbody>{% for provider,result in workflow_report.providers.items() %}<tr><td>{{ provider_names.get(provider,provider) }}</td><td>{{ result.requests }}</td><td>{% for outcome,count in result.outcomes.items() %}{{ count }} {{ outcome }}{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>{% endfor %}</tbody></table></div>

@@ -146,16 +146,32 @@ def unresolved_query():
     )
 
 
-def pending_work(session):
+def pending_work(session, *, genius_enabled=False):
     current_version = completion_version()
     decisions = {x.track_uri: x for x in session.scalars(select(LanguageDecision))}
     evidence = {}
     for item in session.scalars(select(Evidence)):
         evidence.setdefault(item.track_uri, []).append(item)
+    from app.genius_language import completed as genius_completed
+
     return [
         track
         for track in session.scalars(unresolved_query())
-        if not (
+        if (
+            genius_enabled
+            and not genius_completed(
+                track,
+                next(
+                    (
+                        e
+                        for e in evidence.get(track.uri, [])
+                        if e.provider == "genius_language"
+                    ),
+                    None,
+                ),
+            )
+        )
+        or not (
             (decision := decisions.get(track.uri))
             and decision.identity == recording_key(track)
             and decision.completed_version == current_version

@@ -20,7 +20,7 @@ from app.language_llm import llm_pending
 from app.language_web import web_pending
 
 
-def language_queue(session):
+def language_queue(session, settings=None):
     tracks = list(session.scalars(select(Track).order_by(Track.title, Track.uri)))
     sources = {
         e.track_uri: e
@@ -106,7 +106,9 @@ def language_queue(session):
         "llm": llm_pending(session),
         "web": web_pending(session),
         "manual_local": manual_local,
-        "complete": pending_work(session),
+        "complete": pending_work(
+            session, genius_enabled=bool(settings and settings.genius_access_token)
+        ),
         "reprocess": reprocess,
         "missing": missing,
         "portuguese": portuguese,
@@ -122,7 +124,7 @@ def language_routes(service, render, redirect):
     @router.get("/languages")
     def overview(request: Request, page: int = 1):
         with db.session() as session:
-            queue = language_queue(session)
+            queue = language_queue(session, service.enricher.settings)
             counts = {key: len(value) for key, value in queue.items()}
             total = session.scalar(select(func.count()).select_from(Track))
             page = max(1, min(page, max(1, (counts["unresolved"] + 49) // 50)))
@@ -139,6 +141,10 @@ def language_routes(service, render, redirect):
             from app.title_language import title_candidates
 
             _, title_preview = title_candidates(session)
+            from app.language_source_audit import source_coverage
+
+            coverage = source_coverage(session)
+            from app.language_pipeline import STAGES
         return render(
             request,
             "languages.html",
@@ -158,6 +164,9 @@ def language_routes(service, render, redirect):
             decisions=decisions,
             state_labels=STATE_LABELS,
             title_preview=title_preview,
+            genius_configured=bool(service.enricher.settings.genius_access_token),
+            source_coverage=coverage,
+            search_stages=STAGES,
         )
 
     @router.post("/languages/lookup-web")
@@ -207,17 +216,29 @@ def language_routes(service, render, redirect):
 
     @router.post("/languages/run")
     async def run_languages(request: Request):
-        await request.form()
+        form = await request.form()
+        title_fallback = form.get("title_fallback") == "1"
+        title_limit = (
+            int(form["title_fallback_limit"])
+            if title_fallback and form.get("title_fallback_limit")
+            else None
+        )
 
         def start():
             service.require_idle()
             with db.session() as session:
-                tracks = pending_work(session)
+                from app.language_decisions import unresolved_query
+
+                tracks = list(session.scalars(unresolved_query()))
                 uris = [track.uri for track in tracks]
             if not uris:
                 return 0
             service.start(
-                "classify", selection={"uris": uris}, language_task="complete"
+                "classify",
+                selection={"uris": uris},
+                language_task="search",
+                title_fallback=title_fallback,
+                title_fallback_limit=title_limit,
             )
             return len(uris)
 
@@ -225,7 +246,7 @@ def language_routes(service, render, redirect):
         return redirect(
             "/analysis" if count else "/languages",
             (
-                f"Identificando idiomas de {count} músicas pendentes; resultados concluídos serão reutilizados."
+                f"Fluxo completo de idiomas iniciado para {count} músicas; fontes concluídas serão reutilizadas e o título fica por último."
                 if count
                 else "Todas as consultas elegíveis já foram concluídas. As pendências sem evidência continuam identificadas na lista."
             ),

@@ -30,7 +30,7 @@ class DirectLanguageWorkflow(LanguageWorkflow):
                 allowed = set(self.selection.get("uris", []))
                 tracks = [t for t in tracks if t.uri in allowed]
             initial = {t.uri: t.language for t in tracks}
-        service.source_totals(len(tracks))
+        service.source_totals(len(tracks), providers=(provider,))
         with service.progress_lock:
             service.execution["workload"] = {
                 "selected": catalog["total"],

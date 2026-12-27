@@ -151,6 +151,7 @@ class Service:
     @property
     def review_available(self):
         if self.work_lock.locked() and self.execution.get("language_task") in {
+            "search",
             "complete",
             "direct",
             "llm",
@@ -231,7 +232,7 @@ class Service:
                 ).get("providers", list(DEFAULT_ANALYSIS_PROVIDERS))
         providers = (
             LANGUAGE_PROVIDERS
-            if language_task == "complete"
+            if language_task in {"complete", "search"}
             else (
                 (
                     {
@@ -250,7 +251,7 @@ class Service:
         if language_task and (
             language_task not in TASK_PROVIDERS
             or (
-                language_task != "complete"
+                language_task not in {"complete", "search"}
                 and providers != (TASK_PROVIDERS[language_task],)
             )
             or kind != "classify"
@@ -316,7 +317,11 @@ class Service:
                 scope = self.execution.get("selection")
                 self.enrich_and_classify(job_id, force, scope, providers)
             elif kind == "classify":
-                if self.execution.get("language_task") == "web":
+                if self.execution.get("language_task") == "search":
+                    from app.language_pipeline import LanguagePipeline
+
+                    LanguagePipeline(self, job_id, selection).run()
+                elif self.execution.get("language_task") == "web":
                     from app.language_web import WebLanguageWorkflow
 
                     WebLanguageWorkflow(self, job_id, selection).run()
@@ -362,7 +367,11 @@ class Service:
                 self.execute_sync(preview_id, job_id)
             elif kind == "cleanup":
                 self.execute_cleanup(preview_id, job_id)
-            if self.execution.get("title_fallback") and kind in {"import", "classify"}:
+            if (
+                self.execution.get("title_fallback")
+                and not self.execution.get("language_pipeline_finalized")
+                and kind in {"import", "classify"}
+            ):
                 from app.title_language import apply_title_fallback
 
                 apply_title_fallback(self, job_id)
@@ -532,10 +541,16 @@ class Service:
                     "failures", 0
                 )
 
-    def source_totals(self, total):
+    def source_totals(self, total, providers=None):
         with self.progress_lock:
-            for counter in self.execution.get("providers", {}).values():
+            counters = self.execution.setdefault("providers", {})
+            for name in (tuple(counters) if providers is None else providers):
+                counter = counters.setdefault(
+                    name, {"state": "ready", "done": 0, "errors": 0}
+                )
                 counter["total"] = total
+                if total == 0 and counter.get("state") != "paused":
+                    counter["state"] = "done"
             self._publish_execution()
 
     def source_wait(self, provider, seconds, reason):
@@ -708,7 +723,11 @@ class Service:
         Analyzer(self, job_id, force, selection, providers).run()
 
     def fallback_title_after_error(self, job_id, uri):
-        if self.execution.get("title_fallback") and not self.cancel_event.is_set():
+        if (
+            self.execution.get("title_fallback")
+            and not self.execution.get("defer_title_fallback")
+            and not self.cancel_event.is_set()
+        ):
             from app.title_language import apply_title_fallback
 
             return apply_title_fallback(

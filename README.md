@@ -309,3 +309,19 @@ A revisão semântica de letras usa a conta ChatGPT conectada e calcula a predom
 Como último recurso, a regra pessoal do cantor principal pode usar um perfil previamente documentado de seu idioma habitual de canto, salvo por `app.artist_language.save_vocal_profile`. Ela usa o artista principal, não os convidados, e não deduz idioma de nacionalidade. O resultado fica como **Regra pessoal**, com fonte e fundamento visíveis, preservando a evidência de mistura da letra. Perfis não são inventados pelo modelo. Gêneros não são atribuídos a artistas por essa regra. Faixas ainda sem base suficiente permanecem para confirmação manual em lote.
 
 O MusicBrainz compartilha um limitador de **uma requisição por segundo** entre os workers de cada instância do aplicativo, incluindo consultas por ISRC, buscas em lote, obras e novas tentativas. Respostas 503 continuam sujeitas a recuo progressivo e `Retry-After`; o limite não garante disponibilidade do servidor nem controla outros aplicativos usando o mesmo IP.
+
+### Fluxo completo de checagem de idiomas
+
+O botão **Buscar idiomas** inicia uma execução exclusiva de idiomas, sem reclassificar gêneros nem publicar playlists. Cada música segue para a próxima etapa somente se continuar pendente:
+
+1. Reutilizar evidências salvas e idiomas de gravações idênticas já verificadas.
+2. Consultar o LRCLIB e detectar o idioma do texto disponível, sem armazenar letras.
+3. Consultar metadados da API oficial do Genius, quando `GENIUS_ACCESS_TOKEN` estiver configurado. [Configuração e critérios](docs/genius.md).
+4. Consultar idioma declarado em obras MusicBrainz e registros Wikidata. O limite do MusicBrainz continua sendo uma requisição por segundo.
+5. Conferir fontes públicas: primeiro Vagalume; depois revisão semântica e pesquisa ampliada, se a conta ChatGPT estiver conectada. As buscas concluídas e seus resultados negativos são reutilizados.
+6. Aplicar somente perfis documentados do idioma habitual de canto do cantor principal, como regra pessoal.
+7. Se o usuário marcou a opção, inferir pelo texto do título, sempre por último, inclusive após falhas de outras fontes.
+
+O índice público experimental por Spotify ID permanece nas ferramentas avançadas, fora do fluxo principal. As ações isoladas também ficam disponíveis como diagnóstico. Parar toda a execução impede novas etapas; pausar uma fonte preserva as etapas já concluídas e permite avaliar as demais. O relatório registra situação, quantidade resolvida e pendências após cada etapa. Fontes não configuradas são identificadas, sem simular consultas.
+
+**Cobertura histórica de cada fonte isolada** compara as evidências já salvas no catálogo Spotify, excluindo arquivos locais, confirmações manuais, inferências pelo título e combinações de fontes diferentes. Conta uma música como identificada somente se aquela fonte, isolada, fornece um código de idioma utilizável. Inclui os idiomas salvos por versões anteriores dos detectores e não mede acurácia: fontes consultadas apenas nos casos difíceis têm uma amostra diferente das fontes consultadas em toda a biblioteca. O auditor também calcula separadamente quantos resultados são compatíveis com as regras atuais; ele não executa consultas externas nem altera o catálogo.

@@ -49,7 +49,7 @@ class LLMLanguageWorkflow(LanguageWorkflow):
             initial = {t.uri: t.language for t in tracks}
             options = get_setting(session, "language_llm_options", {})
         researcher = TrackLanguageResearch(service, options)
-        service.source_totals(len(tracks))
+        service.source_totals(len(tracks), providers=(provider,))
         service.progress(
             self.job_id,
             total=len(tracks),

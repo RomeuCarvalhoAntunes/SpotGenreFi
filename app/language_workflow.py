@@ -1,6 +1,7 @@
 """Execução finita, retomável e exclusiva de idiomas; não escreve no Spotify."""
 
 from collections import Counter
+from copy import deepcopy
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import json
@@ -472,7 +473,10 @@ class LanguageWorkflow:
         service = self.service
         with self.db.session() as session:
             before, protected = language_summary(session), protected_digest(session)
-            tracks = pending_work(session)
+            tracks = pending_work(
+                session,
+                genius_enabled=bool(service.enricher.settings.genius_access_token),
+            )
             if self.selection is not None:
                 allowed = set(self.selection.get("uris", []))
                 tracks = [t for t in tracks if t.uri in allowed]
@@ -553,6 +557,11 @@ class LanguageWorkflow:
                             future.cancel()
             service.progress(self.job_id, stage="Conferindo metadados Wikidata")
             self.wikidata(tracks)
+            from app.genius_language import lookup_genius_languages
+
+            service.execution["genius_language"] = lookup_genius_languages(
+                service, self.job_id, list(initial)
+            )
             for index, track in enumerate(tracks):
                 check_stop(service.cancel_event)
                 with self.db.session() as session:
@@ -594,6 +603,7 @@ class LanguageWorkflow:
                 "reused_recordings": reused,
                 "failed_tracks": len(self.failed),
                 "title_fallback": self.service.execution.get("title_fallback_report"),
+                "stages": deepcopy(self.service.execution.get("language_stages", [])),
                 "protected_fields_preserved": protected_digest(session) == protected,
             }
             attempts = list(

@@ -16,6 +16,7 @@ from app.title_language import apply_title_fallback
 from app.lyric_review import review_pending_lyrics
 from app.recording_language import lookup_recording_languages
 from app.artist_language import apply_primary_artist_fallback
+from app.genius_language import lookup_genius_languages
 
 ALTERNATIVE_VERSION = "alternative-language-2"
 
@@ -242,24 +243,25 @@ class LanguageRescueWorkflow(LanguageWorkflow):
         self.report(before, protected, initial, 0, finished=False)
         finished = False
         try:
+            service.execution["genius_language"] = lookup_genius_languages(
+                service, self.job_id, uris
+            )
             service.execution["spotify_id_language"] = lookup_recording_languages(
                 service, self.job_id, uris
             )
             service.execution["lyric_review"] = review_pending_lyrics(
                 service, self.job_id, uris
             )
-            if service.execution.get("title_fallback"):
-                apply_title_fallback(service, self.job_id)
             service.execution["alternative_research"] = alternative_sources(
                 service, self.job_id, uris
             )
             if service.execution["alternative_research"].get("state") == "paused":
                 raise OperationStopped()
-            if service.execution.get("title_fallback"):
-                apply_title_fallback(service, self.job_id)
             service.execution["primary_artist_language"] = (
                 apply_primary_artist_fallback(service, self.job_id, uris)
             )
+            if service.execution.get("title_fallback"):
+                apply_title_fallback(service, self.job_id)
             finished = True
         finally:
             self.report(before, protected, initial, 0, finished=finished)
