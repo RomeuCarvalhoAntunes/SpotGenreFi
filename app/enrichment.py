@@ -299,7 +299,9 @@ class Enricher:
         self.provider_events = {name: threading.Event() for name in PROVIDER_HOSTS}
         self.provider_events["wikidata_direct"] = self.provider_events["wikidata"]
         self.gates = {
-            "musicbrainz.org": RequestGate(1.1),
+            # Uma única porta de entrada para buscas, lotes, obras e tentativas.
+            # O intervalo é compartilhado pelos workers deste Enricher.
+            "musicbrainz.org": RequestGate(1.0),
             "ws.audioscrobbler.com": RequestGate(0.5),
             "lrclib.net": RequestGate(0.25),
             "query-next.wikidata.org": RequestGate(1.1),

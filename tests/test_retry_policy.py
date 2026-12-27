@@ -8,6 +8,36 @@ from app.enrichment import Enricher, decode_reply
 from app.evidence import SourceError
 import time
 import pytest
+import httpx
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
+
+def test_musicbrainz_parallel_calls_share_one_request_per_second(tmp_path):
+    enricher = Enricher(Settings(tmp_path))
+    starts, lock = [], threading.Lock()
+
+    def respond(request):
+        with lock:
+            starts.append(time.monotonic())
+        return httpx.Response(200, json={"recordings": []})
+
+    enricher.http.close()
+    enricher.http = httpx.Client(transport=httpx.MockTransport(respond))
+    try:
+        assert enricher.gates["musicbrainz.org"].base_interval == 1.0
+
+        def request(index):
+            return enricher.request(
+                "https://musicbrainz.org/ws/2/recording", {"query": str(index)}
+            )
+
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            assert len(list(pool.map(request, range(3)))) == 3
+        assert len(starts) == 3
+        assert all(b - a >= 0.99 for a, b in zip(starts, starts[1:]))
+    finally:
+        enricher.http.close()
 
 
 def test_failure_budget_is_per_track_and_shared_across_lookup_steps():
