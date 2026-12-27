@@ -74,7 +74,6 @@ def test_title_detection_is_repeatable_and_conservative():
         "Maria",
         "Amor",
         "Corazón de mi vida",
-        "Today is bright (Instrumental)",
     ):
         assert not infer_title(title)["matched"]
     assert infer_title("This Is Our Home") == infer_title("This Is Our Home")
@@ -320,7 +319,7 @@ def test_single_word_and_short_title_regressions():
     for title, code in cases.items():
         result = infer_title(title)
         assert result["matched"] and result["language"] == code, (title, result)
-        assert result["rule_version"] == "title-language-2"
+        assert result["rule_version"] == "title-language-4"
         assert infer_title(title) == result
     for title in (
         "Maria",
@@ -402,3 +401,10 @@ def test_single_word_is_applied_with_provenance_and_old_decisions_remain_valid(
         assert source.payload["reason_code"] == "single_word"
         source.payload = {**source.payload, "rule_version": "title-language-1"}
         assert resolve_language(track, [source], strict=True).language == "pt-BR"
+
+
+def test_explicit_instrumental_title_is_a_personal_no_vocals_rule():
+    result = infer_title("Dutty Babylon - Instrumental")
+    assert result["matched"] and result["language"] == "zxx"
+    assert result["inferred"] and result["reason_code"] == "explicit_instrumental_title"
+    assert not infer_title("InstrumentManiac")["matched"]

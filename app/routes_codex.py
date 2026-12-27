@@ -52,8 +52,10 @@ def codex_routes(service, redirect):
             return response({"error": str(error)}, 400)
 
     @router.post("/research")
+    @router.post("/rescue")
     async def research(request: Request):
         form = await request.form()
+        rescue = request.url.path.endswith("/rescue")
         selected_uris = set(form.getlist("uris"))
         title_fallback = form.get("title_fallback") == "1"
         title_limit = (
@@ -82,9 +84,16 @@ def codex_routes(service, redirect):
                         "Escolha um modelo e um nível de raciocínio disponíveis na sua conta."
                     )
                 with service.db.session() as session:
+                    from app.language_decisions import unresolved_query
+
+                    pool = (
+                        list(session.scalars(unresolved_query()))
+                        if rescue
+                        else llm_pending(session)
+                    )
                     tracks = [
                         track
-                        for track in llm_pending(session)
+                        for track in pool
                         if not selected_uris or track.uri in selected_uris
                     ]
                     uris = [
@@ -102,7 +111,7 @@ def codex_routes(service, redirect):
             service.start(
                 "classify",
                 selection={"uris": uris},
-                language_task="llm",
+                language_task="rescue" if rescue else "llm",
                 title_fallback=title_fallback,
                 title_fallback_limit=title_limit,
             )

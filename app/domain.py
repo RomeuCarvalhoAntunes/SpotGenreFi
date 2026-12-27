@@ -14,6 +14,7 @@ LANGUAGES = {
     "mul": "Idiomas equilibrados",
     "und": "Não identificado",
     "fr": "Francês",
+    "haw": "Havaiano",
     "de": "Alemão",
     "it": "Italiano",
     "ja": "Japonês",
@@ -166,9 +167,7 @@ def validate_rules(node, genres, depth=0):
     default_op = (
         "between"
         if field in ("year", "duration")
-        else "contains"
-        if field in ("title", "artist", "album")
-        else "is"
+        else "contains" if field in ("title", "artist", "album") else "is"
     )
     if (
         not isinstance(node.get("op", default_op), str)

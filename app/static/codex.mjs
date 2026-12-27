@@ -6,7 +6,7 @@ if (panel) {
   function efforts() {
     const model = models.find(m => m.id === find('model').value);
     find('effort').replaceChildren(...(model?.efforts || []).map(value => new Option(value, value, false, value === model.default_effort)));
-    find('run').disabled = !model || !find('effort').value || find('run').dataset.blocked === '1' || document.querySelector('#global-job')?.textContent === 'Processando';
+    panel.querySelectorAll('[data-codex-run]').forEach(button => { button.disabled = !model || !find('effort').value || button.dataset.blocked === '1' || document.querySelector('#global-job')?.textContent === 'Processando'; });
   }
   function show(state) {
     waiting = !!state.login;

@@ -18,7 +18,7 @@ from app.track_data import recording_key
 from app.taxonomy import normalize
 from app.lyric_identity import VERSION_WORDS
 
-TITLE_RULE_VERSION = "title-language-2"
+TITLE_RULE_VERSION = "title-language-4"
 TITLE_PROVIDER = "title_language"
 TITLE_ORIGIN = "Regra pessoal · idioma do título"
 
@@ -38,6 +38,13 @@ def clean_title(title):
     text = re.split(r"\s+(?:feat\.?|ft\.?|featuring)\s+", text, maxsplit=1, flags=re.I)[
         0
     ]
+    # Créditos do remixer também não pertencem ao idioma do título.
+    text = re.split(
+        r"\s+[-–—]\s+(?=[^\n]*\b(?:remix|radio edit|radio version|acoustic|ao vivo)\b)",
+        text,
+        maxsplit=1,
+        flags=re.I,
+    )[0]
     return re.sub(r"\s+", " ", text).strip()
 
 
@@ -90,10 +97,14 @@ def infer_title(title):
     if not words:
         return unmatched("no_text", "Título sem palavras; regra não aplicada.")
     if re.search(r"\binstrumental\b", title or "", re.I):
-        return unmatched(
-            "instrumental_title",
-            "Título marcado como instrumental; a regra de português ou inglês não atribui idioma vocal.",
-        )
+        return {
+            **base,
+            "matched": True,
+            "language": "zxx",
+            "instrumental": True,
+            "reason_code": "explicit_instrumental_title",
+            "reason": "Ausência de canto inferida pela indicação explícita Instrumental no título cadastrado; regra pessoal, sem análise de áudio.",
+        }
     global_ranked = language_detector().compute_language_confidence_values(text)
     if len(global_ranked) >= 2:
         global_code = global_ranked[0].language.iso_code_639_1.name.lower()
@@ -170,12 +181,17 @@ def title_candidates(session, selection=None):
         if tracks
         else set()
     )
-    candidates, potential, error_ready = [], 0, 0
+    candidates, potential, error_ready, matched_titles = [], 0, 0, 0
     for track in tracks:
+        potential += bool(re.search(r"[^\W\d_]", track.title, re.UNICODE))
         result = infer_title(track.title)
         if not result.get("matched"):
+            from app.title_semantics import cached_title_result
+
+            result = cached_title_result(session, track.title) or result
+        if not result.get("matched"):
             continue
-        potential += 1
+        matched_titles += 1
         sources = by_track[track.uri]
         actual = resolve_language(
             track,
@@ -249,8 +265,9 @@ def title_candidates(session, selection=None):
         "potential": potential,
         "ready": len(candidates),
         "error_ready": error_ready,
-        "ambiguous": len(tracks) - potential,
-        "waiting_sources": potential - len(candidates),
+        "ambiguous": len(tracks) - matched_titles,
+        "text_pending": potential - matched_titles,
+        "waiting_sources": matched_titles - len(candidates),
         "version": TITLE_RULE_VERSION,
     }
 
@@ -264,6 +281,10 @@ def apply_title_fallback(service, job_id, *, selection=None, in_queue=False):
         service.progress(
             job_id, stage="Última etapa · inferindo idioma pelo texto do título"
         )
+    if not in_queue and service.execution.get("title_fallback"):
+        from app.title_semantics import prepare_title_semantics
+
+        prepare_title_semantics(service, job_id, selection=selection)
     previous = service.execution.get("title_fallback_report", {})
     with service.db.session() as session:
         candidates, summary = title_candidates(

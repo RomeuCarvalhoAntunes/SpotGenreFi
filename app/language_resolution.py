@@ -69,6 +69,23 @@ def resolve_language(track, evidence, *, as_of=None, strict=False):
         return LanguageResolution(
             track.manual_language, (track.manual_language,), "Confirmado por você"
         )
+    # Uma recontagem completa da letra original substitui os antigos blocos de
+    # 40 palavras e tags que não medem predominância; confirmações manuais vêm antes.
+    from app.lyric_review import trusted_review
+
+    reviewed = trusted_review(track, evidence)
+    from app.artist_language import fallback_resolution
+
+    artist_fallback = fallback_resolution(track, evidence)
+    if reviewed and reviewed.payload["language"] != "und":
+        code = reviewed.payload["language"]
+        if code == "mul" and artist_fallback:
+            return artist_fallback
+        return LanguageResolution(
+            code,
+            (code,),
+            "Idioma dominante por palavras da letra · revisão semântica ChatGPT · LRCLIB",
+        )
     values, origins, brazil = set(), set(), set()
     personal_match = False
     title_inference = None
@@ -80,8 +97,14 @@ def resolve_language(track, evidence, *, as_of=None, strict=False):
                 item.payload.get("inferred") is True
                 and item.payload.get("matched") is True
                 and item.payload.get("rule_version")
-                in {"title-language-1", "title-language-2"}
-                and item.payload.get("language") in {"pt-BR", "en"}
+                in {
+                    "title-language-1",
+                    "title-language-2",
+                    "title-language-3",
+                    "title-language-4",
+                }
+                and item.payload.get("language") in LANGUAGES
+                and item.payload.get("language") not in {"und", "mul"}
                 and fresh(item, track=track)
             ):
                 title_inference = (
@@ -204,7 +227,7 @@ def resolve_language(track, evidence, *, as_of=None, strict=False):
             "und", candidates, "Metadados de idioma divergentes", conflict=True
         )
     if mixed:
-        return LanguageResolution(
+        return artist_fallback or LanguageResolution(
             "mul", ("mul",), "Mistura sem idioma dominante informado"
         )
     if values:
@@ -247,4 +270,6 @@ def resolve_language(track, evidence, *, as_of=None, strict=False):
             + (" · após erro na consulta" if title_inference[1] else ""),
             inferred=True,
         )
-    return LanguageResolution("und", (), "Sem metadado confiável de idioma")
+    return artist_fallback or LanguageResolution(
+        "und", (), "Sem metadado confiável de idioma"
+    )

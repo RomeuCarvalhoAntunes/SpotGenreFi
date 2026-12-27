@@ -48,11 +48,13 @@
       <div class="actions">
         <label>Modelo <select name="model" data-codex-model required></select></label>
         <label>Raciocínio <select name="effort" data-codex-effort required></select></label>
-        <label>Faixas <select name="limit"><option value="10">Até 10 pendentes</option><option value="50">Até 50 pendentes</option><option value="all">Todas as {{ counts.llm }} pendentes</option></select></label>
+        <label>Faixas <select name="limit"><option value="10">Até 10 pendentes</option><option value="50">Até 50 pendentes</option><option value="all">Todas as pendentes da etapa escolhida</option></select></label>
         <button data-idle data-codex-run data-blocked="{{ '0' if counts.llm else '1' }}" {% if busy or not counts.llm %}disabled{% endif %}>Pesquisar idiomas pendentes</button>
+        <button class="secondary" formaction="/languages/codex/rescue" data-idle data-codex-run data-blocked="{{ '0' if counts.unresolved else '1' }}" {% if busy or not counts.unresolved %}disabled{% endif %}>Resolver pendências difíceis</button>
       </div>
     </form>
   </div>
+  <p class="form-help">Resolver pendências difíceis revisa a predominância nas letras já identificadas e procura fontes alternativas, reutilizando os resultados salvos. A opção do título continua sendo uma regra pessoal; usa a cota do ChatGPT quando conectado. Letras são usadas apenas em memória.</p>
   <p class="form-help">{{ counts.llm }} faixas elegíveis para pesquisa. Buscas antigas nos motores principais são reaproveitadas; a nova etapa ampliada verifica as pendências. Idiomas já registrados permanecem preservados. Usa a cota da sua conta; a aplicação não compra créditos nem contrata API. Pode parar e retomar cada etapa. Letras não são armazenadas.</p>
 </section>
 <section class="panel section">
@@ -98,6 +100,7 @@
   </form>
   <div class="pagination"><span>Página {{ page }} · 50 músicas por página</span><div>{% if page > 1 %}<a href="?page={{ page - 1 }}">Anterior</a>{% endif %}{% if page * 50 < counts.unresolved %}<a href="?page={{ page + 1 }}">Próxima</a>{% endif %}</div></div>
 </section>
+<p class="form-help">Ao resolver pendências difíceis, primeiro buscamos idioma explícito pelo Spotify ID, título e ISRC da gravação em um índice público independente do Spotify. A fonte pode não ter o registro ou estar indisponível. Por último, um perfil documentado do idioma habitual de canto do cantor principal pode resolver as pendências restantes, incluindo misturas: essa atribuição é uma regra pessoal, não uma confirmação pela letra. Nacionalidade e idioma da página não definem o idioma. As fontes e a origem ficam nos detalhes de cada música.</p>
 {% if workflow_report %}
 <details class="panel section" {% if not counts.direct %}open{% endif %}>
   <summary>Resultado da última execução · {{ workflow_report.changed }} idiomas atualizados</summary>

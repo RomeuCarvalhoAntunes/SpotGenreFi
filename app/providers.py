@@ -11,6 +11,11 @@ PROVIDER_NAMES = {
     "codex_language": "Codex · pesquisa de idiomas",
     "vagalume_language": "Vagalume · letra original por scraping",
     "title_language": "Regra pessoal · idioma do título",
+    "title_semantics": "ChatGPT · interpretação do título",
+    "lyrics_semantic_review": "LRCLIB · revisão semântica da letra",
+    "alternative_language": "Pesquisa alternativa · idioma",
+    "spotify_id_language": "Idioma por Spotify ID + ISRC · índice público",
+    "primary_artist_language": "Regra pessoal · cantor principal",
 }
 PROVIDERS = tuple(
     name
@@ -22,6 +27,11 @@ PROVIDERS = tuple(
         "codex_language",
         "vagalume_language",
         "title_language",
+        "title_semantics",
+        "lyrics_semantic_review",
+        "alternative_language",
+        "spotify_id_language",
+        "primary_artist_language",
     }
 )
 LANGUAGE_PROVIDERS = ("musicbrainz", "wikidata", "lrclib")

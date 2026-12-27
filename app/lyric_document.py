@@ -211,8 +211,65 @@ def selected_lyrics(track, blocks, selection, *, relaxed):
     }
 
 
+def declared_track_metadata(track, text, url):
+    """Lê apenas o idioma explícito de um registro com Spotify ID e ISRC exatos."""
+    from app.taxonomy import normalize
+
+    parsed = urlsplit(url)
+    track_id = (track.uri or "").removeprefix("spotify:track:")
+    if (
+        parsed.hostname != "spotify.checkleaked.cc"
+        or parsed.path != "/tracks/" + track_id
+        or not track.isrc
+    ):
+        return None
+    root = Document(text).root
+    linked = root.find(
+        lambda n: n.tag == "a"
+        and urlsplit(n.attrs.get("href", "")).hostname == "open.spotify.com"
+        and urlsplit(n.attrs.get("href", "")).path == "/track/" + track_id
+    )
+    headings = root.find(lambda n: n.tag == "h1")
+    title = (
+        re.sub(
+            r"\s+Spotify streams.*$", "", headings[0].visible_text(), flags=re.I
+        ).strip()
+        if headings
+        else ""
+    )
+    if not linked or normalize(title) != normalize(track.title):
+        return None
+    fields = {}
+    for container in root.find(lambda n: n.tag == "dl"):
+        key = ""
+        for node in container.find(lambda n: n.tag in {"dt", "dd"}):
+            if node.tag == "dt":
+                key = node.visible_text().strip()
+            elif key:
+                fields.setdefault(key, set()).add(node.visible_text().strip())
+    if (
+        fields.get("ISRC") != {track.isrc.upper()}
+        or len(fields.get("Language", set())) != 1
+    ):
+        return None
+    code = language_code(next(iter(fields["Language"])))
+    if not code:
+        return None
+    return {
+        "matched": True,
+        "scope": "recording",
+        "language": code,
+        "verification_method": "spotify_id_isrc_declared_language",
+        "source_title": title,
+        "source_isrc": track.isrc,
+        "reason": "Idioma declarado por faixa no índice público, com Spotify ID, título e ISRC correspondentes. Não inferido pelo artista ou pelo álbum.",
+    }
+
+
 def verified_document(track, text, url, *, relaxed=False, extractor=None):
     """Ignora idioma da interface, país, biografia e texto de snippets."""
+    if (urlsplit(url).hostname or "") == "spotify.checkleaked.cc":
+        return declared_track_metadata(track, text, url)
     if (urlsplit(url).hostname or "").removeprefix("www.") == "lrclib.net":
         try:
             data = json.loads(text)

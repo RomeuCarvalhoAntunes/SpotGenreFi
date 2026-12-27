@@ -237,10 +237,11 @@ class Service:
                     {
                         "direct": "wikidata_direct",
                         "llm": "codex_language",
+                        "rescue": "codex_language",
                         "web": "vagalume_language",
                     }[language_task],
                 )
-                if language_task in {"direct", "llm", "web"}
+                if language_task in {"direct", "llm", "web", "rescue"}
                 else resolve_providers(providers)
             )
         )
@@ -319,6 +320,10 @@ class Service:
                     from app.language_web import WebLanguageWorkflow
 
                     WebLanguageWorkflow(self, job_id, selection).run()
+                elif self.execution.get("language_task") == "rescue":
+                    from app.language_rescue import LanguageRescueWorkflow
+
+                    LanguageRescueWorkflow(self, job_id, selection).run()
                 elif self.execution.get("language_task") == "llm":
                     from app.language_llm import LLMLanguageWorkflow
 

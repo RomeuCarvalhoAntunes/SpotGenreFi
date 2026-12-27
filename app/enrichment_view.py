@@ -269,14 +269,34 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
             )
         )
     )
+    if provider == "title_language" and payload.get("method") == "title_text_semantics":
+        method = "Conta ChatGPT · interpretação do título"
+    elif provider == "lyrics_semantic_review":
+        method = "LRCLIB API + ChatGPT · contagem por idioma"
+    elif provider == "spotify_id_language":
+        method = "Página pública · Spotify ID, título e ISRC exatos"
+    elif provider == "primary_artist_language":
+        method = "Regra pessoal · idioma habitual de canto documentado"
     fields = (
         [
             ("Correspondência salva", matched if evidence else None),
+            ("Idioma inferido pelo cantor principal", payload.get("inferred") if provider == "primary_artist_language" else None),
+            ("Cantor principal", payload.get("artist", {}).get("name") if provider == "primary_artist_language" else None),
+            ("Fundamento documentado", payload.get("statement")),
             (
                 "Inferido pelo texto do título · regra pessoal",
                 payload.get("inferred") if provider == "title_language" else None,
             ),
             ("Versão da regra do título", payload.get("rule_version")),
+            ("Versão da revisão da letra", payload.get("language_review_version")),
+            ("Modelo da revisão da letra", payload.get("review_model")),
+            ("Palavras por idioma", payload.get("languages")),
+            ("Participação do idioma dominante", payload.get("dominant_share")),
+            ("Participação do segundo idioma", payload.get("runner_up_share")),
+            ("Vocalizações sem vocabulário", payload.get("vocalization_words")),
+            ("Palavras com idioma incerto", payload.get("uncertain_words")),
+            ("Modelo de interpretação do título", payload.get("semantic_model")),
+            ("Versão da interpretação", payload.get("semantic_version")),
             ("Fallback após erro", payload.get("after_source_error")),
             ("Fontes com falha", payload.get("fallback_errors")),
             ("Modelo pesquisador", payload.get("llm_model")),
@@ -495,6 +515,10 @@ def build_row(
                     "codex_language",
                     "vagalume_language",
                     "title_language",
+                    "lyrics_semantic_review",
+                    "alternative_language",
+                    "spotify_id_language",
+                    "primary_artist_language",
                 )
                 if name in saved
             ),

@@ -8,7 +8,7 @@ from app.taxonomy import normalize
 
 PERSONAL_MATCH = "title_primary_artist"
 VERSION_WORDS = re.compile(
-    r"\b(?:live|ao vivo|remix|acoustic|acustico|remaster\w*|radio(?: edit| version)?|album version|single version|edit|feat\w*|ft|with)\b",
+    r"\b(?:live|ao vivo|remix|acoustic|acustico|remaster\w*|radio(?: edit| version)?|album version|single version|edit|feat\w*|ft|with|part|participacao|participacoes|papasessions?)\b",
     re.I,
 )
 
@@ -73,7 +73,11 @@ def identity_rule(track, title, artists, duration=None, *, relaxed=False):
     )[0]
     if (
         expected
-        and artist_words(actual) == expected
+        and (
+            artist_words(actual) == expected
+            or re.sub(r"^mc\s+", "", artist_words(actual))
+            == re.sub(r"^mc\s+", "", expected)
+        )
         and song_title(track.title)
         and song_title(track.title) == song_title(title)
     ):
