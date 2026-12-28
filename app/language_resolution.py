@@ -88,6 +88,7 @@ def resolve_language(track, evidence, *, as_of=None, strict=False):
         )
     values, origins, brazil = set(), set(), set()
     personal_match = False
+    genius_candidates = set()
     title_inference = None
     mixed = legacy_mixed = metadata_ambiguous = False
     explicit_conflict = False
@@ -127,6 +128,21 @@ def resolve_language(track, evidence, *, as_of=None, strict=False):
             continue
         if payload.get("scope") in {"artist", "release"}:
             continue
+        if item.provider in {"genius_language", "genius_web"}:
+            from app.genius_validation import text_verified
+            from app.lyric_document import language_code
+
+            if item.provider == "genius_web" and payload.get("conflict"):
+                metadata_ambiguous = explicit_conflict = True
+                continue
+            if item.provider == "genius_language" or not text_verified(payload):
+                code = language_code(payload.get("language")) or language_code(
+                    payload.get("declared_language")
+                )
+                if code:
+                    genius_candidates.add(code)
+                # Não transformar metadado isolado ou texto insuficiente em confirmação.
+                continue
         if payload.get("conflict"):
             metadata_ambiguous = True
             explicit_conflict = True
@@ -270,6 +286,12 @@ def resolve_language(track, evidence, *, as_of=None, strict=False):
             + (" · após erro na consulta" if title_inference[1] else ""),
             inferred=True,
         )
-    return artist_fallback or LanguageResolution(
-        "und", (), "Sem metadado confiável de idioma"
-    )
+    if artist_fallback:
+        return artist_fallback
+    if genius_candidates:
+        return LanguageResolution(
+            "und",
+            tuple(sorted(genius_candidates)),
+            "Idioma sugerido pelo Genius; aguardando conferência pelo texto ou outra evidência da música",
+        )
+    return LanguageResolution("und", (), "Sem metadado confiável de idioma")

@@ -47,7 +47,7 @@ STAGE_GUIDES = {
         "parts": (
             (
                 "Buscar automaticamente",
-                "Procura evidências para os casos pendentes. A pesquisa com ChatGPT utiliza a cota da conta conectada.",
+                "Percorre LRCLIB, Genius e as alternativas apenas para pendências. A API Genius sugere; o texto confere. Etapas encerradas e idiomas definidos têm contagens separadas.",
             ),
             (
                 "Conferir fontes",
@@ -59,7 +59,7 @@ STAGE_GUIDES = {
             ),
             (
                 "Inferência pelo título",
-                "Quando habilitada, é a última tentativa de cada faixa: usa o título após as buscas ou um erro de consulta, registra a regra pessoal e segue na fila. Não é confirmação pela letra.",
+                "Quando habilitada, só entra após todas as etapas da busca de idiomas, inclusive após falhas. Registra a regra pessoal, não confirmação pela letra.",
             ),
         ),
         "next": ("/calibration", "Depois, calibre seus critérios"),

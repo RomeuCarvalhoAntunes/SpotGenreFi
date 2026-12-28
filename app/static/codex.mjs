@@ -47,6 +47,10 @@ if (panel) {
     finally { delete button.dataset.blocked; button.disabled = false; }
   });
   find('model').addEventListener('change', efforts);
-  refresh(true);
+  const advanced = panel.closest('details');
+  if (advanced && !advanced.open) {
+    const load = () => { if (advanced.open) { advanced.removeEventListener('toggle', load); refresh(true); } };
+    advanced.addEventListener('toggle', load);
+  } else refresh(true);
   window.addEventListener('pagehide', () => clearTimeout(timer), {once: true});
 }

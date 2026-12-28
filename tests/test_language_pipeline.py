@@ -73,8 +73,13 @@ def test_track_resolved_by_one_source_never_reaches_later_sources(
             t = session.get(Track, "domain:pending")
             e = Evidence(
                 track_uri=t.uri,
-                provider="genius_language",
-                payload={"matched": True, "scope": "song", "language": "en"},
+                provider="lrclib",
+                payload={
+                    "matched": True,
+                    "scope": "song",
+                    "language": "en",
+                    "language_analysis_version": "lyrics-3",
+                },
             )
             session.add(e)
             session.flush()
@@ -103,7 +108,11 @@ def test_source_pause_keeps_later_fallbacks_but_global_stop_prevents_them(
     LanguagePipeline(service, "pipeline").run()
     assert seen[-2:] == ["artist", "title"]
     with service.db.session() as session:
-        assert not get_setting(session, "language_report:pipeline")["finished"]
+        report = get_setting(session, "language_report:pipeline")
+        assert report["finished"]
+        assert (
+            next(s for s in report["stages"] if s["key"] == "web")["state"] == "paused"
+        )
     seen.clear()
     service.cancel_event.set()
     with pytest.raises(OperationStopped):

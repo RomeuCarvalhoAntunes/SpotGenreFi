@@ -9,6 +9,7 @@ from app.language_resolution import resolve_language
 from app.models import Evidence
 
 PENDING_REASONS = {
+    "candidate": "Idioma candidato; falta conferir evidência da música",
     "no_match": "Sem letra correspondente à gravação",
     "no_dominant": "Sem idioma predominante seguro",
     "insufficient": "Texto insuficiente para identificação",
@@ -38,6 +39,8 @@ def pending_language_reasons(session, tracks):
             and resolved.language != track.language
         ):
             key = "preserved"
+        elif resolved.candidates and resolved.language == "und":
+            key = "candidate"
         elif not source or not fresh(source, track=track):
             key = "source_pending"
         elif not source.payload.get("matched"):

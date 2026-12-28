@@ -183,7 +183,8 @@ def test_ui_explains_stages_and_title_checkbox_is_unchecked(tmp_path):
     app = create_app(Settings(tmp_path))
     seed(app.state.service)
     with TestClient(app) as client:
-        page = client.get("/analysis").text
+        assert 'name="title_fallback"' not in client.get("/analysis").text
+        page = client.get("/languages").text
         field = re.search(r'<input[^>]*name="title_fallback"[^>]*>', page)[0]
         assert "checked" not in field
         assert 'name="title_fallback_limit" value="1"' in page

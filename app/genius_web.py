@@ -226,27 +226,30 @@ def parse_page(track, html, url, metadata):
             base.update(
                 language="zxx",
                 instrumental=True,
+                verification_method="explicit_instrumental_marker",
                 reason="A letra da página está explicitamente marcada apenas como instrumental.",
             )
         else:
             base.update(analyze_lyrics(text))
+    base["text_language"] = base.get("language", "und")
+    base["declared_language"] = next(iter(codes)) if len(codes) == 1 else None
     if len(codes) > 1:
         base.update(
-            language="und",
-            conflict=True,
-            reason="A página Genius informou metadados de idioma divergentes.",
+            metadata_conflict=True,
+            reason="Metadados Genius divergentes; somente a análise do texto pode definir o idioma.",
         )
     elif codes:
         code = next(iter(codes))
         if base.get("language") not in {None, "und", "mul", code}:
             base.update(
-                language="und",
-                conflict=True,
-                reason="Idioma declarado e análise do texto divergem na página Genius.",
+                metadata_conflict=True,
+                reason="Idioma declarado pelo Genius diverge do texto. O idioma analisado no texto é preservado; o metadado fica registrado como divergente.",
             )
         elif base.get("language") in {None, "und"}:
             base.update(
-                language=code, verification_method="explicit_song_language_metadata"
+                language="und",
+                verification_method="metadata_candidate_only",
+                reason="Genius informou um idioma, mas o texto disponível não permite confirmá-lo. A música segue para as próximas fontes.",
             )
     base.setdefault("language", "und")
     return base

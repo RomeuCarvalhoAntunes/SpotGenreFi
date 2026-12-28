@@ -161,7 +161,8 @@ def lookup(enricher, track):
     if code and code not in {"und", "mul"}:
         payload.update(
             language=code,
-            reason="Idioma explicitamente informado nos metadados da música no Genius; correspondência por título e artista principal.",
+            requires_confirmation=True,
+            reason="Idioma declarado pela API Genius, ainda candidato; conferir o texto ou outra evidência antes de aplicá-lo.",
         )
     return payload, song_url(song) or BASE + f"/songs/{identity}"
 

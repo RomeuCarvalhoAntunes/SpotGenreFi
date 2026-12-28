@@ -118,6 +118,11 @@ def language_queue(session, settings=None):
     }
 
 
+def get_setting_snapshot(db):
+    with db.session() as session:
+        return get_setting(session, "language_source_benchmark", {})
+
+
 def language_routes(service, render, redirect):
     router, db = APIRouter(), service.db
 
@@ -145,9 +150,19 @@ def language_routes(service, render, redirect):
 
             coverage = source_coverage(session)
             from app.language_pipeline import STAGES
+        from app.language_flow import language_flow, STAGE_DEFINITIONS
+
+        stats = service.dashboard()
         return render(
             request,
             "languages.html",
+            stats=stats,
+            language_flow=language_flow(
+                stats.get("execution", {}),
+                busy=stats.get("busy", False),
+                job=stats.get("job"),
+            ),
+            stage_definitions=STAGE_DEFINITIONS,
             counts=counts,
             tracks=tracks,
             covers=covers,
@@ -166,6 +181,7 @@ def language_routes(service, render, redirect):
             title_preview=title_preview,
             genius_configured=bool(service.enricher.settings.genius_access_token),
             source_coverage=coverage,
+            source_benchmark=get_setting_snapshot(db),
             search_stages=STAGES,
         )
 
@@ -244,7 +260,7 @@ def language_routes(service, render, redirect):
 
         count = await run_in_threadpool(start)
         return redirect(
-            "/analysis" if count else "/languages",
+            "/languages#language-search-flow",
             (
                 f"Fluxo completo de idiomas iniciado para {count} músicas; fontes concluídas serão reutilizadas e o título fica por último."
                 if count

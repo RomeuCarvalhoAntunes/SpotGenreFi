@@ -133,7 +133,7 @@ def test_explicit_language_conflict_and_wrong_entity_tags(monkeypatch):
         URL,
         metadata(),
     )
-    assert result["language"] == "und" and result["conflict"]
+    assert result["language"] == "en" and result["metadata_conflict"]
     # Only the actual song's references may resolve tags.
     assert result["tags"] == ["Pop", "Wrong artist tag"]
     result = parse_page(track(), page("Synthetic text", tags=[123]), URL, metadata())
@@ -286,6 +286,11 @@ def test_collectors_overlap_and_apply_decision_once_after_both_complete(
                 "scope": "song",
                 "language": "en" if provider == "lastfm" else "es",
                 "genius_web_version": VERSION,
+                "lyrics_found": True,
+                "source_text_hash": "a" * 64,
+                "language_analysis_version": "lyrics-3",
+                "analyzed_words": 80,
+                "languages": {"es": 80},
             }, URL
 
         return run
@@ -412,6 +417,11 @@ def test_three_failures_skip_song_and_process_next(tmp_path, monkeypatch):
             "scope": "song",
             "language": "es",
             "genius_web_version": VERSION,
+            "lyrics_found": True,
+            "source_text_hash": "b" * 64,
+            "language_analysis_version": "lyrics-3",
+            "analyzed_words": 80,
+            "languages": {"es": 80},
         }, URL
 
     service.enricher.genius_reader = SimpleNamespace(trace={"requests": 1}, read=read)

@@ -282,6 +282,11 @@ def create_app(settings=None):
         if analysis:
             with database.session() as session:
                 data["analysis_flow"] = analysis_flow(session, data)
+        from app.language_flow import language_flow
+
+        data["language_flow"] = language_flow(
+            data.get("execution", {}), busy=data.get("busy", False), job=data.get("job")
+        )
         job = data.pop("job")
         data["genres"] = [
             {"id": genre.id, "name": genre.name} for genre in data["genres"]
@@ -450,6 +455,8 @@ def create_app(settings=None):
 
     @app.get("/analysis")
     def analysis_page(request: Request):
+        from app.language_flow import language_flow
+
         stats = service.dashboard()
         with database.session() as session:
             report = (
@@ -472,6 +479,11 @@ def create_app(settings=None):
             stats=stats,
             flow=flow,
             selected_providers=selected_providers,
+            language_flow=language_flow(
+                stats.get("execution", {}),
+                busy=stats.get("busy", False),
+                job=stats.get("job"),
+            ),
             title_preview=title_preview,
             report_ready=bool(report),
             provider_health=service.provider_health(),
@@ -586,13 +598,16 @@ def create_app(settings=None):
                 else collect_only or execution.get("collect_only", False)
             )
             if selected_language_task:
-                force, providers = True, [TASK_PROVIDERS[selected_language_task]]
+                force = selected_language_task not in {"search", "complete"}
+                providers = [TASK_PROVIDERS[selected_language_task]]
                 previous_uris = set((selection or {}).get("uris", []))
                 with database.session() as session:
                     queue = language_queue(session)
                     task = selected_language_task
                     uris = [
-                        track.uri for track in queue[task] if track.uri in previous_uris
+                        track.uri
+                        for track in queue.get(task, queue["unresolved"])
+                        if track.uri in previous_uris
                     ]
                 if not uris:
                     return redirect(

@@ -152,7 +152,7 @@ def test_found_without_explicit_language_is_cached_but_remains_pending(tmp_path)
         assert protected_digest(session) == before
 
 
-def test_explicit_language_is_applied_without_genres_dates_or_knowns_changing(tmp_path):
+def test_explicit_api_language_is_candidate_and_preserves_protected_fields(tmp_path):
     def handler(request):
         return httpx.Response(
             200,
@@ -169,10 +169,13 @@ def test_explicit_language_is_applied_without_genres_dates_or_knowns_changing(tm
     result = lookup_genius_languages(
         service, "genius-test", ["domain:genius", "domain:known", "spotify:local:a"]
     )
-    assert result["selected"] == 1 and result["changed"] == 1
+    assert (
+        result["selected"] == 1 and result["changed"] == 0 and result["identified"] == 1
+    )
     with service.db.session() as session:
-        assert session.get(Track, "domain:genius").language == "en"
-        assert session.get(LanguageDecision, "domain:genius").state == "personal"
+        assert session.get(Track, "domain:genius").language == "und"
+        assert session.get(LanguageDecision, "domain:genius").state == "pending"
+        assert session.get(LanguageDecision, "domain:genius").candidates == ["en"]
         assert session.get(Track, "domain:known").language == "pt"
         assert protected_digest(session) == before
 

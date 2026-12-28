@@ -1,6 +1,9 @@
 <div class="section title-fallback-option">
   <label class="check"><input type="checkbox" name="title_fallback" value="1">Última etapa: inferir idioma pelo título</label>
   <input type="hidden" name="title_fallback_limit" value="{{ title_preview.potential }}">
-  <p class="form-help">Regra pessoal: inferência pelo texto do título, não confirmação pela letra. É aplicada às músicas selecionadas que continuarem sem idioma ao concluir as buscas ou após erro de consulta, antes de seguir para a próxima. Aceita títulos de uma palavra e identifica a indicação explícita “Instrumental” como ausência de canto. Com ChatGPT conectado, títulos não resolvidos pelo detector local são interpretados em lotes usando a cota da conta, sem pesquisar músicas nem comprar créditos. Resultados salvos não vencem. Títulos ambíguos permanecem pendentes.</p>
-  <p class="form-help">Até <strong>{{ title_preview.potential }}</strong> músicas podem receber esta regra; <strong>{{ title_preview.ready }}</strong> já estão elegíveis, incluindo {{ title_preview.error_ready }} por falha de consulta. O total aplicado aparece ao terminar. Falhas continuam registradas; a inferência é identificada como regra pessoal após erro. Parar a sessão interrompe também o fallback.</p>
+  <p class="form-help">Regra pessoal pelo título, não confirmação pela letra. Até <strong>{{ title_preview.potential }}</strong> músicas podem receber esta regra após as buscas; o total aplicado aparece ao terminar.</p>
+  <details><summary>Critérios desta opção</summary>
+    <p class="form-help">Aceita títulos de uma palavra e indicação explícita “Instrumental”. {{ title_preview.ready }} músicas já estão elegíveis, incluindo {{ title_preview.error_ready }} após falha de consulta. Títulos ambíguos permanecem pendentes.</p>
+    <p class="form-help">Com ChatGPT conectado, títulos não resolvidos pelo detector local são interpretados em lotes usando a cota da conta. Resultados concluídos são reutilizados. Falhas continuam registradas e parar a sessão interrompe também esta etapa.</p>
+  </details>
 </div>

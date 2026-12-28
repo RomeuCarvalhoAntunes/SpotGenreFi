@@ -227,6 +227,8 @@ def public_link(value):
 
 
 def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
+    from app.genius_validation import text_verified
+
     payload = evidence.payload if evidence else {}
     matched = bool(payload.get("matched"))
     usable = bool(evidence and fresh(evidence, now=as_of, track=track))
@@ -285,7 +287,20 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
         [
             ("Correspondência salva", matched if evidence else None),
             ("ID da música no Genius", payload.get("genius_song_id")),
-            ("Idioma declarado pelo Genius", payload.get("declared_language")),
+            (
+                "Idioma candidato declarado pelo Genius",
+                payload.get("declared_language"),
+            ),
+            ("Idioma pelo texto Genius", payload.get("text_language")),
+            ("Metadado Genius diverge do texto", payload.get("metadata_conflict")),
+            (
+                "Idioma Genius conferido pelo texto",
+                (
+                    text_verified(payload)
+                    if provider in {"genius_language", "genius_web"}
+                    else None
+                ),
+            ),
             ("Versão da consulta Genius", payload.get("genius_version")),
             ("Versão do scraping Genius", payload.get("genius_web_version")),
             ("Identidade da página conferida", payload.get("page_identity_verified")),
@@ -350,7 +365,12 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
             ("Tags do álbum · contexto", available.get("album_tags")),
             ("Tags do artista · contexto", available.get("artist_tags")),
             (
-                "Idioma identificado",
+                (
+                    "Idioma candidato · aguarda conferência"
+                    if provider == "genius_language"
+                    or (provider == "genius_web" and not text_verified(payload))
+                    else "Idioma identificado"
+                ),
                 LANGUAGES.get(available.get("language"), available.get("language")),
             ),
             (

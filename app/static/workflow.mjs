@@ -1,6 +1,8 @@
 const names = { title_language: 'Idioma do título · após erro', musicbrainz: 'MusicBrainz', listenbrainz: 'ListenBrainz', discogs: 'Discogs', lastfm: 'Last.fm', lrclib: 'LRCLIB', wikidata: 'Wikidata', wikidata_direct: 'Wikidata · identificadores', codex_language: 'Codex · pesquisa de idiomas', vagalume_language: 'Vagalume · scraping' };
 names.lastfm = document.documentElement.dataset.lastfmMode === 'web' ? 'Last.fm · scraping' : 'Last.fm · API';
+Object.assign(names, { genius_language: 'Genius · API · candidato', genius_web: 'Genius · scraping · conferir texto', primary_artist_language: 'Cantor principal · regra pessoal' });
 const states = { cached: 'Dados salvos', start: 'Iniciando', request: 'Consultando', response: 'Resposta recebida', waiting: 'Aguardando limite', retry: 'Nova tentativa', fallback: 'Consultando contexto', done: 'Concluída', error: 'Falha', paused: 'Pausada', query: 'Pesquisando', primary_search: 'Fontes principais', expanded_search: 'Pesquisa web', verifying: 'Conferindo fonte', extracting: 'Analisando letra', source_error: 'Fonte indisponível', unverified: 'Evidência insuficiente' };
+let languageRunId = null;
 const collectionForm = document.querySelector('[data-analysis-source-form]');
 function collectionChoices() {
   if (!collectionForm) return;
@@ -57,6 +59,40 @@ setInterval(elapsed, 1000);
 document.addEventListener('genrefi:progress', (event) => {
   const { job, execution = {}, busy } = event.detail;
   const flow = event.detail.analysis_flow;
+  const language = event.detail.language_flow;
+  if (document.querySelector('[data-language-page]')) {
+    if (busy && language?.visible) languageRunId = job?.id;
+    if (!busy && languageRunId && job?.id === languageRunId) { location.reload(); return; }
+  }
+  const languagePanel = document.querySelector('[data-language-run]');
+  if (languagePanel && language) {
+    languagePanel.hidden = !language.visible;
+    languagePanel.querySelector('[data-language-headline]').textContent = language.headline;
+    languagePanel.querySelector('[data-language-result]').textContent = language.result;
+    languagePanel.querySelector('[data-language-progress-label]').textContent = language.progress_label;
+    const progress = languagePanel.querySelector('[data-language-progress]');
+    progress.max = language.total_stages; progress.value = language.completed;
+    const current = languagePanel.querySelector('[data-language-current]');
+    current.hidden = !language.current;
+    languagePanel.querySelector('[data-language-current-title]').textContent = language.current?.title || '';
+    languagePanel.querySelector('[data-language-current-description]').textContent = language.current?.description || '';
+    const activeList = languagePanel.querySelector('[data-language-active]');
+    activeList.replaceChildren(...(language.active || []).map(task => {
+      const li = node('li'); const link = node('a', task.title);
+      link.href = `/music-details?uri=${encodeURIComponent(task.uri)}`; link.dataset.modalUrl = link.href;
+      const detail = node('span', `${task.artists} · ${names[task.provider] || task.provider} · ${task.message || 'Iniciando consulta'}`);
+      detail.className = 'table-secondary'; li.append(link, detail); return li;
+    }));
+    for (const stage of language.stages) {
+      const item = languagePanel.querySelector(`[data-language-step="${stage.key}"]`);
+      if (!item) continue;
+      item.dataset.state = stage.state;
+      if (stage.state === 'running') item.setAttribute('aria-current', 'step'); else item.removeAttribute('aria-current');
+      item.querySelector('[data-language-step-status]').textContent = stage.state_label + (!['waiting','running'].includes(stage.state) ? ` · ${stage.changed} idiomas definidos` : '');
+      item.querySelector('[data-language-step-reason]').textContent = stage.reason || '';
+    }
+    const generic = document.querySelector('[data-general-job-progress]'); if (generic) generic.hidden = language.visible;
+  }
   if (flow) {
     document.querySelectorAll('[data-analysis-metric]').forEach(element => { element.textContent = flow.summary[element.dataset.analysisMetric]?.toLocaleString('pt-BR') ?? '—'; });
     const coverage = document.querySelector('[data-analysis-coverage]'); if (coverage) coverage.textContent = `${flow.summary.coverage.toLocaleString('pt-BR')}%`;
@@ -109,18 +145,20 @@ document.addEventListener('genrefi:progress', (event) => {
     if (!rows.length) { const row = node('tr'); const cell = node('td', 'Sem consultas em andamento.'); cell.colSpan = 4; cell.className = 'empty'; row.append(cell); rows.push(row); }
     table.replaceChildren(...rows); elapsed();
   }
-  for (const provider of Object.keys(names)) {
+  for (const provider of new Set([...Object.keys(names), ...Object.keys(execution.providers || {})])) {
     const counter = execution.providers?.[provider];
+    const providerRow = document.querySelector(`[data-provider-row="${provider}"]`);
+    if (providerRow) providerRow.hidden = !counter;
     const label = document.querySelector(`[data-provider-state="${provider}"]`);
     if (label) {
       label.removeAttribute('data-provider-retry-at');
-      label.textContent = counter?.state === 'paused' ? ['access_blocked', 'request_blocked'].includes(counter.outcome) ? 'Bloqueada pelo site' : 'Pausada' : counter?.state === 'done' ? 'Concluída' : busy && counter ? 'Em andamento' : counter ? job?.state === 'done' ? 'Concluída' : 'Parada' : 'Não selecionada';
+      label.textContent = counter?.state === 'paused' ? ['access_blocked', 'request_blocked'].includes(counter.outcome) ? 'Bloqueada pelo site' : 'Pausada' : counter?.state === 'done' ? 'Concluída' : busy && counter ? counter.state === 'ready' && !Object.values(execution.active || {}).some(task => task.provider === provider) ? 'Na fila' : 'Em andamento' : counter ? job?.state === 'done' ? 'Concluída' : 'Parada' : 'Não selecionada';
       if (busy && counter?.state === 'waiting' && counter.retry_at) { label.dataset.providerRetryAt = counter.retry_at; elapsed(); }
     }
     for (const key of ['done', 'errors', 'cached', 'skipped']) { const element = document.querySelector(`[data-provider-${key}="${provider}"]`); if (element) element.textContent = counter?.[key] || 0; }
     const reason = document.querySelector(`[data-provider-reason="${provider}"]`); if (reason) reason.textContent = counter?.reason || '';
     const form = document.querySelector(`[data-stop-provider="${provider}"]`);
-    if (form && job) { form.action = `/jobs/${encodeURIComponent(job.id)}/sources/${provider}/stop`; form.querySelector('button').disabled = !busy || !counter || counter.state === 'paused'; }
+    if (form && job) { form.action = `/jobs/${encodeURIComponent(job.id)}/sources/${provider}/stop`; form.querySelector('button').disabled = !busy || !counter || ['paused','done'].includes(counter.state); }
   }
   const log = document.querySelector('#query-log');
   if (log) {

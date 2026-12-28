@@ -31,3 +31,21 @@
   .analysis-session .session-details { align-items: stretch; }
   .analysis-session .session-details > .actions { width: 100%; }
 }
+.language-run > progress { width: 100%; height: 6px; margin: .25rem 0 1rem; accent-color: var(--green); }
+.language-current { border-left: 3px solid var(--green); padding: .6rem 1rem; margin: .5rem 0 1.25rem; background: var(--soft); border-radius: 0 6px 6px 0; }
+.language-current p { margin: .35rem 0 0; color: var(--muted); font-size: .875rem; }
+.language-steps { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem 1rem; }
+.language-steps > li { display: flex; align-items: flex-start; gap: .7rem; padding: .7rem; border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+.language-steps > li[data-state="running"] { border-color: var(--green); background: var(--soft); }
+.language-steps > li[data-state="waiting"] { color: var(--muted); }
+.language-steps > li > div { min-width: 0; overflow-wrap: anywhere; }
+.language-steps strong { font-size: .8125rem; }
+.language-step-number { flex-shrink: 0; font-size: .8125rem; color: var(--muted); }
+.language-steps [data-language-step-reason]:empty { display: none; }
+.language-plan { margin: 1rem 0; }
+.language-plan li { margin: .8rem 0; }
+.analysis-session > .language-run { background: var(--surface); }
+@media (max-width: 700px) { .language-steps { grid-template-columns: 1fr; } .language-run .section-heading { flex-wrap: wrap; } }
+.language-active { list-style: none; padding: 0; margin: .5rem 0 1rem; }
+.language-active:empty { display: none; }
+.language-active li { padding: .6rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }

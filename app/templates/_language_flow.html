@@ -1,0 +1,14 @@
+<section class="language-run panel section" data-language-run {% if not language_flow.visible %}hidden{% endif %} aria-label="Acompanhamento da busca de idiomas">
+  <div class="section-heading"><div><p class="eyebrow">Busca de idiomas</p><h2 data-language-headline>{{ language_flow.headline }}</h2></div><span class="badge" data-language-progress-label>{{ language_flow.progress_label }}</span></div>
+  <p class="form-help" data-language-result>{{ language_flow.result }}</p>
+  <progress data-language-progress value="{{ language_flow.completed }}" max="{{ language_flow.total_stages }}" aria-label="Etapas da busca encerradas"></progress>
+  <div class="language-current" data-language-current {% if not language_flow.current %}hidden{% endif %} role="status" aria-live="polite">
+    <strong data-language-current-title>{{ language_flow.current.title if language_flow.current else '' }}</strong>
+    <p data-language-current-description>{{ language_flow.current.description if language_flow.current else '' }}</p>
+  </div>
+  <ul class="language-active" data-language-active>{% for task in language_flow.active %}<li><a href="/music-details?uri={{ task.uri|urlquote }}" data-modal-url="/music-details?uri={{ task.uri|urlquote }}">{{ task.title }}</a><span class="table-secondary">{{ task.artists }} · {{ provider_names.get(task.provider, task.provider) }} · {{ task.get('message','Iniciando consulta') }}</span></li>{% endfor %}</ul>
+  <ol class="language-steps">{% for stage in language_flow.stages %}<li data-language-step="{{ stage.key }}" data-state="{{ stage.state }}" {% if stage.state == 'running' %}aria-current="step"{% endif %}>
+    <span class="language-step-number">{{ loop.index }}</span><div><strong>{{ stage.title }}</strong><span class="table-secondary" data-language-step-status>{{ stage.state_label }}{% if stage.state not in ['waiting','running'] %} · {{ stage.changed }} idiomas definidos{% endif %}</span><span class="table-secondary" data-language-step-reason>{{ stage.get('reason','') }}</span></div>
+  </li>{% endfor %}</ol>
+  <p class="form-help">Concluir todas as etapas não significa que todos os idiomas foram encontrados. Candidatos, regras pessoais e idiomas confirmados ficam separados nas evidências.</p>
+</section>

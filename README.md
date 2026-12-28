@@ -314,13 +314,16 @@ O MusicBrainz compartilha um limitador de **uma requisição por segundo** entre
 
 O botão **Buscar idiomas** inicia uma execução exclusiva de idiomas, sem reclassificar gêneros nem publicar playlists. Cada música segue para a próxima etapa somente se continuar pendente:
 
-1. Reutilizar evidências salvas e idiomas de gravações idênticas já verificadas.
-2. Consultar o LRCLIB e detectar o idioma do texto disponível, sem armazenar letras.
-3. Consultar metadados da API oficial do Genius, quando `GENIUS_ACCESS_TOKEN` estiver configurado. [Configuração e critérios](docs/genius.md).
-4. Consultar idioma declarado em obras MusicBrainz e registros Wikidata. O limite do MusicBrainz continua sendo uma requisição por segundo.
-5. Conferir fontes públicas: primeiro scraping da página da música no Genius, reutilizando a identidade da API; depois Vagalume; depois revisão semântica e pesquisa ampliada, se a conta ChatGPT estiver conectada. As buscas concluídas e seus resultados negativos são reutilizados.
-6. Aplicar somente perfis documentados do idioma habitual de canto do cantor principal, como regra pessoal.
-7. Se o usuário marcou a opção, inferir pelo texto do título, sempre por último, inclusive após falhas de outras fontes.
+1. Reutilizar evidências salvas e idiomas de gravações idênticas verificadas.
+2. LRCLIB: idioma pelo texto original ou indicação explícita de instrumental.
+3. Genius: a API localiza e registra um candidato; o scraping confere o texto na mesma etapa. Metadado isolado não preenche idioma.
+4. Vagalume: outra fonte de letra original para as pendências.
+5. MusicBrainz com identidades já disponíveis e Wikidata por identificadores.
+6. Pesquisa e revisão com ChatGPT, quando conectado, com conferência das fontes.
+7. Regra pessoal documentada do cantor principal.
+8. Inferência opcional pelo título, sempre por último.
+
+A avaliação dos mecanismos, limites da comparação de 500 músicas e critérios de decisão estão em [Fluxo de idiomas](docs/language-flow.md). A interface separa etapas encerradas de idiomas encontrados, mostra a faixa atual e mantém ferramentas isoladas em uma área avançada.
 
 O índice público experimental por Spotify ID permanece nas ferramentas avançadas, fora do fluxo principal. As ações isoladas também ficam disponíveis como diagnóstico. Parar toda a execução impede novas etapas; pausar uma fonte preserva as etapas já concluídas e permite avaliar as demais. O relatório registra situação, quantidade resolvida e pendências após cada etapa. Fontes não configuradas são identificadas, sem simular consultas.
 
