@@ -318,7 +318,7 @@ O botão **Buscar idiomas** inicia uma execução exclusiva de idiomas, sem recl
 2. Consultar o LRCLIB e detectar o idioma do texto disponível, sem armazenar letras.
 3. Consultar metadados da API oficial do Genius, quando `GENIUS_ACCESS_TOKEN` estiver configurado. [Configuração e critérios](docs/genius.md).
 4. Consultar idioma declarado em obras MusicBrainz e registros Wikidata. O limite do MusicBrainz continua sendo uma requisição por segundo.
-5. Conferir fontes públicas: primeiro Vagalume; depois revisão semântica e pesquisa ampliada, se a conta ChatGPT estiver conectada. As buscas concluídas e seus resultados negativos são reutilizados.
+5. Conferir fontes públicas: primeiro scraping da página da música no Genius, reutilizando a identidade da API; depois Vagalume; depois revisão semântica e pesquisa ampliada, se a conta ChatGPT estiver conectada. As buscas concluídas e seus resultados negativos são reutilizados.
 6. Aplicar somente perfis documentados do idioma habitual de canto do cantor principal, como regra pessoal.
 7. Se o usuário marcou a opção, inferir pelo texto do título, sempre por último, inclusive após falhas de outras fontes.
 

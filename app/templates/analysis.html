@@ -58,11 +58,12 @@
       <div class="actions"><button name="scope" value="all" data-collection-run data-idle data-blocked="{{ '0' if flow.summary.total else '1' }}" {% if busy or not flow.summary.total %}disabled{% endif %}>Buscar dados pendentes</button><a href="/library">Alterar seleção de músicas</a></div>
       {% include "_title_fallback_option.html" %}
       <details class="analysis-options"><summary>Fontes e opções da coleta</summary>
-        <p class="form-help">Last.fm, LRCLIB e MusicBrainz são as fontes principais. ListenBrainz e Discogs ficam disponíveis como complemento. Sua escolha é mantida para as próximas coletas.</p>
+        <p class="form-help">Last.fm, LRCLIB e MusicBrainz são as fontes principais. Genius, ListenBrainz e Discogs ficam disponíveis como complemento. Sua escolha é mantida para as próximas coletas.</p>
         <fieldset><legend>Fontes desta coleta</legend><div class="analysis-source-options">{% for provider,label in analysis_providers.items() %}<label class="check"><input type="checkbox" name="providers" value="{{ provider }}" {% if provider in selected_providers %}checked{% endif %}>{{ label }}</label>{% endfor %}</div></fieldset>
         <p class="form-help" data-no-collection-sources hidden>Selecione pelo menos uma fonte para iniciar a coleta.</p>
         <p class="form-help">O ListenBrainz usa a identidade verificada no MusicBrainz. Tags de álbum e artista apoiam a revisão; os gêneros continuam pertencendo às faixas.</p>
         {% if lastfm_mode == 'web' %}<p class="form-help">Last.fm por scraping de páginas públicas, com limite de três falhas por música e respeito aos intervalos do site.</p>{% endif %}
+        <p class="form-help">Genius por scraping: analisa o texto disponível e guarda tags da obra como contexto. Pode rodar junto com o Last.fm em uma fila independente. Letras não são armazenadas; resultados concluídos são reutilizados.</p>
         <label class="check"><input type="checkbox" name="force" value="1">Refazer consultas concluídas — use apenas para uma atualização explícita.</label>
       </details>
     </form>

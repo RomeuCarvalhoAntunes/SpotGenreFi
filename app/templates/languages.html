@@ -21,7 +21,7 @@
   <h2>Buscar idiomas · fluxo completo</h2>
   <p>Uma única execução percorre as etapas abaixo. Só músicas ainda pendentes seguem para a próxima fonte. Resultados completos são reutilizados; erros, fontes ausentes e a origem de cada decisão ficam registrados.</p>
   <ol>{% for key,label in search_stages %}<li>{{ label.split(' · ',1)[1] }}</li>{% endfor %}</ol>
-  <p class="form-help">As fontes públicas começam pelo Vagalume. A pesquisa ampliada e a revisão semântica usam a conta ChatGPT conectada; sem conexão, essas partes são indicadas como indisponíveis. O índice experimental por Spotify ID fica nas ferramentas avançadas e não faz parte do fluxo principal.</p>
+  <p class="form-help">As fontes públicas leem a página Genius já identificada e depois consultam o Vagalume. A letra fica somente em memória; tags da obra não são confirmação de gênero da gravação. A pesquisa ampliada e a revisão semântica usam a conta ChatGPT conectada; sem conexão, essas partes são indicadas como indisponíveis. O índice experimental por Spotify ID fica nas ferramentas avançadas e não faz parte do fluxo principal.</p>
   <form method="post" action="/languages/run">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% include "_title_fallback_option.html" %}
@@ -37,7 +37,7 @@
 </details>
 <details class="panel section" id="automatic-language-tools">
   <summary>Ferramentas avançadas · consultar etapas isoladas</summary>
-  <p class="form-help">Genius: {{ 'token configurado' if genius_configured else 'opcional, configure GENIUS_ACCESS_TOKEN no .env' }}. A busca automática inclui sua API gratuita, com título e artista principal conferidos. Somente um idioma explícito da música pode ser aplicado; encontrar a página sem idioma mantém a pendência. O Genius é consultado antes das regras pessoais e do título; resultados concluídos são reutilizados.</p>
+  <p class="form-help">Genius: {{ 'token configurado' if genius_configured else 'opcional, configure GENIUS_ACCESS_TOKEN no .env' }}. A busca automática usa a API para conferir título e artista principal. O idioma explícito da música é aproveitado; se continuar pendente, a etapa de fontes públicas analisa o texto por scraping. Encontrar uma página sem texto suficiente nem idioma explícito mantém a pendência. O Genius é consultado antes das regras pessoais e do título; resultados concluídos são reutilizados.</p>
   <p class="form-help">Use primeiro as fontes diretas gratuitas. A pesquisa com ChatGPT usa a cota da conta conectada e confere as fontes antes de preencher um idioma.</p>
 <section class="panel section">
   <h2>Pesquisar idiomas com ChatGPT</h2>

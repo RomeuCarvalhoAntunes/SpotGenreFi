@@ -14,6 +14,7 @@ from app.enrichment import choose_recording, choose_lyrics, decode_reply
 
 def test_completed_results_never_expire_and_resume_has_no_remote_work(tmp_path):
     from app.providers import PROVIDERS
+    from app.genius_web import VERSION as GENIUS_WEB_VERSION
 
     app = create_app(Settings(tmp_path))
     service = app.state.service
@@ -34,6 +35,11 @@ def test_completed_results_never_expire_and_resume_has_no_remote_work(tmp_path):
                         "_identity": recording_key(track),
                         "_album": track.album,
                         "source_fetched_at": old,
+                        **(
+                            {"genius_web_version": GENIUS_WEB_VERSION}
+                            if provider == "genius_web"
+                            else {}
+                        ),
                         **(
                             {"dependency_missing": True}
                             if provider == "listenbrainz"

@@ -49,6 +49,7 @@ class Analyzer:
         service = self.service
         started_at, started = utcnow(), time.monotonic()
         service.enricher.context.metadata = {}
+        service.enricher.context.api_discovery = None
         service.enricher.context.wait = lambda delay, reason: service.source_wait(
             provider, delay, reason
         )
@@ -91,6 +92,20 @@ class Analyzer:
                         "started_at": started_at,
                         "elapsed": time.monotonic() - started,
                         "metadata": metadata,
+                        "related_evidence": (
+                            [
+                                {
+                                    "provider": "genius_language",
+                                    "payload": service.enricher.context.api_discovery[
+                                        0
+                                    ],
+                                    "url": service.enricher.context.api_discovery[1],
+                                }
+                            ]
+                            if provider == "genius_web"
+                            and service.enricher.context.api_discovery is not None
+                            else []
+                        ),
                     },
                 )
             return results
@@ -190,6 +205,20 @@ class Analyzer:
                         else ""
                     ),
                 )
+            elif provider == "genius_web":
+                with self.db.session() as session:
+                    saved = {
+                        e.provider: e
+                        for e in session.scalars(
+                            select(Evidence).where(
+                                Evidence.track_uri == tracks[0].uri,
+                                Evidence.provider.in_(
+                                    ["genius_language", "genius_web"]
+                                ),
+                            )
+                        )
+                    }
+                values[tracks[0].uri] = service.enricher.genius_web(tracks[0], saved)
             else:
                 values[tracks[0].uri] = getattr(service.enricher, provider)(tracks[0])
             for track in tracks:
@@ -316,6 +345,7 @@ class Analyzer:
             "discogs": settings.discogs_workers,
             "lastfm": 1 if settings.lastfm_mode == "web" else settings.lastfm_workers,
             "lrclib": settings.lrclib_workers,
+            "genius_web": 1,
         }
         pools = {
             provider: ThreadPoolExecutor(
@@ -324,7 +354,7 @@ class Analyzer:
             for provider in self.providers
         }
         pending, canceled = {}, set()
-        service.source_totals(len(tracks))
+        service.source_totals(len(tracks), providers=self.providers)
         plan = AnalysisQueue(tracks, {name: workers[name] for name in self.providers})
         if "listenbrainz" in self.providers:
             # Identidades válidas já salvas não esperam uma busca MB lenta anterior.
@@ -332,7 +362,11 @@ class Analyzer:
                 evidence = saved.get(track.uri, {}).get("musicbrainz")
                 if self.usable_cache(evidence, track):
                     plan.musicbrainz_done(track.uri, evidence.payload)
+        tracks_by_uri = {track.uri: track for track in tracks}
         remaining = {track.uri: set(self.providers) for track in tracks}
+        # Consultas podem terminar em qualquer ordem; decisões só são aplicadas
+        # quando todas as fontes da faixa encerram, preservando determinismo.
+        service.execution["defer_source_decisions"] = True
         unsettled = set()
         processed = failures = 0
 
@@ -346,15 +380,17 @@ class Analyzer:
             service.source_result(provider, state)
             remaining[uri].remove(provider)
             if not remaining[uri]:
+                if collect_only and uri not in canceled and not self.diagnostic:
+                    service.collect_saved_metadata({"uris": [uri]})
                 if not self.diagnostic and uri in unsettled and uri not in canceled:
                     service.fallback_title_after_error(self.job_id, uri)
                 if uri not in canceled:
                     processed += 1
-                if not self.diagnostic and not collect_only and uri not in unsettled:
+                if not self.diagnostic and not collect_only and uri not in canceled:
                     # Fixa apenas depois das fontes terminarem, independentemente da ordem.
                     service.classify_one(
                         uri,
-                        seal=True,
+                        seal=uri not in unsettled,
                         refine_language=bool(language_task(service.execution)),
                     )
                 del remaining[uri]
@@ -444,6 +480,25 @@ class Analyzer:
                     )
                     for uri, result in results.items():
                         state, payload, url, error, trace = result
+                        for related in trace.pop("related_evidence", []):
+                            service.record_source_result(
+                                uri,
+                                related["provider"],
+                                (
+                                    "matched"
+                                    if related["payload"].get("matched")
+                                    else "no_match"
+                                ),
+                                {
+                                    **related["payload"],
+                                    "_identity": recording_key(tracks_by_uri[uri]),
+                                    "_schema": 2,
+                                },
+                                related["url"],
+                                job_id=self.job_id,
+                                metadata={"requests": 0},
+                                diagnostic=self.diagnostic,
+                            )
                         service.source_trace(provider, trace.get("metadata", {}))
                         if provider == "musicbrainz":
                             plan.musicbrainz_done(uri, payload)
@@ -485,6 +540,7 @@ class Analyzer:
             for pool in pools.values():
                 pool.shutdown(wait=True, cancel_futures=True)
             service.enricher.close_browser()
+            service.execution.pop("defer_source_decisions", None)
             with service.progress_lock:
                 service._publish_execution()
             if not self.diagnostic:
@@ -510,6 +566,10 @@ class Analyzer:
 
     @staticmethod
     def usable_cache(evidence, track):
+        if evidence is not None and getattr(evidence, "provider", "") == "genius_web":
+            from app.genius_web import completed
+
+            return completed(track, evidence)
         return (
             evidence is not None
             and fresh(evidence, track=track)

@@ -89,9 +89,18 @@ class LanguagePipeline(LanguageWorkflow):
         DirectLanguageWorkflow(self.service, self.job_id, {"uris": self.uris}).run()
 
     def web_stage(self):
+        from app.analysis import Analyzer
         from app.language_web import WebLanguageWorkflow
         from app.language_llm import LLMLanguageWorkflow
         from app.lyric_review import review_pending_lyrics
+
+        if self.service.enricher.settings.genius_access_token:
+            Analyzer(
+                self.service,
+                self.job_id,
+                selection={"uris": [t.uri for t in self.remaining()]},
+                providers=["genius_web"],
+            ).run()
 
         WebLanguageWorkflow(self.service, self.job_id, {"uris": self.uris}).run()
         if not self.remaining():

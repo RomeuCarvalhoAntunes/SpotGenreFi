@@ -10,7 +10,7 @@ from urllib.parse import quote
 import httpx
 
 from app.taxonomy import normalize
-from app.jobs import RequestGate, check_stop
+from app.jobs import RequestGate, SourceStopGroup, check_stop
 from app.evidence import SourceError
 from app.providers import (
     PROVIDERS,
@@ -308,13 +308,20 @@ class Enricher:
             "api.listenbrainz.org": RequestGate(1.1),
             "api.discogs.com": RequestGate(1.1),
             "api.genius.com": RequestGate(1.0),
+            "genius.com": RequestGate(2.0),
         }
         self.discogs_cache = OrderedDict()
         self.discogs_search_cache = OrderedDict()
         self.musicbrainz_cache = OrderedDict()
         self.discogs_lock = threading.RLock()
         self.lastfm_browser = None
+        self.genius_reader = None
         self.gates["www.last.fm"] = RequestGate(5)
+
+    def genius_web(self, track, saved=None):
+        from app.genius_web import collect
+
+        return collect(self, track, saved)
 
     def close_browser(self):
         if self.lastfm_browser is not None:
@@ -327,6 +334,7 @@ class Enricher:
         for event in self.provider_events.values():
             event.clear()
         self.musicbrainz_cache.clear()
+        self.genius_reader = None
         with self.discogs_lock:
             self.discogs_cache.clear()
             self.discogs_search_cache.clear()
@@ -391,7 +399,14 @@ class Enricher:
             report = getattr(self.context, "report", None) or (
                 lambda state, message: None
             )
-            gate.wait(self.cancel_event, self.provider_events[provider], report)
+            gate.wait(
+                self.cancel_event,
+                SourceStopGroup(
+                    self.provider_events[provider],
+                    getattr(self.context, "source_stop", None),
+                ),
+                report,
+            )
             method = "POST" if json_body is not None or form_body is not None else "GET"
             report("request", f"{method} {host}{urlparse(url).path}")
             metadata = getattr(self.context, "metadata", None)

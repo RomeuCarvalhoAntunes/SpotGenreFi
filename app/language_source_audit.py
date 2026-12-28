@@ -11,7 +11,7 @@ SOURCES = (
     ("lrclib", "LRCLIB · detector local", ("lrclib",)),
     ("musicbrainz", "MusicBrainz", ("musicbrainz",)),
     ("wikidata", "Wikidata", ("wikidata", "wikidata_direct")),
-    ("genius", "Genius · API", ("genius_language",)),
+    ("genius", "Genius · API e scraping", ("genius_language", "genius_web")),
     ("vagalume", "Vagalume", ("vagalume_language",)),
     ("spotify_index", "Índice público por Spotify ID", ("spotify_id_language",)),
 )

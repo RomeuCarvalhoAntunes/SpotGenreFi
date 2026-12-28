@@ -279,12 +279,17 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
         method = "Regra pessoal · idioma habitual de canto documentado"
     elif provider == "genius_language":
         method = "Genius · API oficial de metadados · sem download de letras"
+    elif provider == "genius_web":
+        method = "Genius · scraping de texto e tags da página da faixa"
     fields = (
         [
             ("Correspondência salva", matched if evidence else None),
             ("ID da música no Genius", payload.get("genius_song_id")),
             ("Idioma declarado pelo Genius", payload.get("declared_language")),
             ("Versão da consulta Genius", payload.get("genius_version")),
+            ("Versão do scraping Genius", payload.get("genius_web_version")),
+            ("Identidade da página conferida", payload.get("page_identity_verified")),
+            ("Letra localizada · texto não armazenado", payload.get("lyrics_found")),
             (
                 "Idioma inferido pelo cantor principal",
                 (
@@ -338,6 +343,10 @@ def source_view(track, provider, evidence, attempt, as_of, *, detailed=False):
             ("Consultada em", timestamp(evidence.fetched_at) if evidence else None),
             ("Dados originais obtidos em", timestamp(payload.get("source_fetched_at"))),
             ("Tags diretas", recording_tags(available) if scope == "recording" else []),
+            (
+                "Tags da obra · Genius · contexto",
+                available.get("tags") if provider == "genius_web" else None,
+            ),
             ("Tags do álbum · contexto", available.get("album_tags")),
             ("Tags do artista · contexto", available.get("artist_tags")),
             (

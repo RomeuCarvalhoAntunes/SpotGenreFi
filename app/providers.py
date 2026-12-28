@@ -17,6 +17,7 @@ PROVIDER_NAMES = {
     "spotify_id_language": "Idioma por Spotify ID + ISRC · índice público",
     "primary_artist_language": "Regra pessoal · cantor principal",
     "genius_language": "Genius · API de metadados de idioma",
+    "genius_web": "Genius · scraping da faixa",
 }
 PROVIDERS = tuple(
     name
@@ -52,6 +53,7 @@ PROVIDER_HOSTS = {
     "codex_language": "chatgpt.com",
     "vagalume_language": "www.vagalume.com.br",
     "genius_language": "api.genius.com",
+    "genius_web": "genius.com",
 }
 
 
@@ -77,7 +79,10 @@ def context_tags(payload):
 
 def resolve_providers(providers=None):
     """ListenBrainz precisa da identidade da gravação verificada no MusicBrainz."""
-    selected = set(PROVIDERS if providers is None else providers)
+    # Scraping Genius é uma fonte optativa na coleta, selecionável junto a Last.fm.
+    selected = set(
+        (p for p in PROVIDERS if p != "genius_web") if providers is None else providers
+    )
     if not selected or not selected <= set(PROVIDERS):
         raise ValueError("Selecione ao menos uma fonte de análise válida.")
     if "listenbrainz" in selected:

@@ -12,6 +12,7 @@ from app.jobs import check_stop, RequestGate, SourceStopped
 from app.lyric_identity import matches_recording
 from app.lyric_document import Document, Node, json_nodes, verified_document
 from app.public_lyric_urls import public_lyric_url, pinned_request
+from app.retry import retry_after_seconds
 
 VERIFIER_VERSION = "language-source-2"
 USER_AGENT = "GenreFi/1.0"
@@ -54,6 +55,9 @@ class LanguageSourceVerifier:
         self.source_stop = source_stop
         self.broad, self.relaxed, self.extractor = broad, relaxed, extractor
         self.trace = {"requests": 0, "http_responses": {}}
+
+    def allows(self, url):
+        return allowed_url(url, broad=self.broad)
 
     def _rules_for(self, client, url, cancel):
         origin = "https://" + urlsplit(url).netloc
@@ -106,7 +110,7 @@ class LanguageSourceVerifier:
                     return "", url
                 if response.is_redirect and redirects:
                     target = urljoin(url, response.headers.get("location", ""))
-                    if not allowed_url(target, broad=self.broad) or (
+                    if not self.allows(target) or (
                         not self.broad
                         and urlsplit(target).netloc != urlsplit(url).netloc
                     ):
@@ -125,6 +129,9 @@ class LanguageSourceVerifier:
                         ),
                         "Fonte pública não disponibilizou o conteúdo para conferência.",
                         http_status=response.status_code,
+                        retry_after=retry_after_seconds(
+                            response.headers.get("Retry-After")
+                        ),
                     )
                 chunks, size = [], 0
                 media_type = response.headers.get("content-type", "").split(";", 1)[0]
@@ -158,7 +165,7 @@ class LanguageSourceVerifier:
         )
 
     def verify(self, track, url, cancel):
-        if not allowed_url(url, broad=self.broad):
+        if not self.allows(url):
             return None
         try:
             with httpx.Client(

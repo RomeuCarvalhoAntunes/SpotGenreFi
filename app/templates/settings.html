@@ -65,6 +65,8 @@
       <dd>{{ 'Token configurado' if config.discogs_token else 'Configure DISCOGS_TOKEN no .env' }} · estilos do lançamento para revisão.</dd>
       <dt>Genius · idiomas</dt>
       <dd>{{ 'Token configurado' if config.genius_access_token else 'Configure GENIUS_ACCESS_TOKEN no .env' }} · API gratuita de metadados; não baixa letras.</dd>
+      <dt>Genius · scraping</dt>
+      <dd>Leitura da letra em memória e tags da página da faixa, após conferir a identidade pelo Genius. Um worker, intervalo mínimo de dois segundos e parada independente. Pode ser selecionado junto ao Last.fm na coleta; não armazena letras nem carrega áudio.</dd>
       <dt>LRCLIB</dt>
       <dd>
         Consulta pública de letras e indicação de instrumentais

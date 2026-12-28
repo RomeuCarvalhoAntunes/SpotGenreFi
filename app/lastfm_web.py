@@ -61,15 +61,17 @@ def page_payload(track, data):
         "scope": "recording",
         "source_family": "lastfm",
         "method": "public_page",
-        "tags": sorted(
-            {
-                tag.strip()
-                for tag in section.get("tags", [])
-                if isinstance(tag, str) and tag.strip()
-            }
-        )
-        if matched
-        else [],
+        "tags": (
+            sorted(
+                {
+                    tag.strip()
+                    for tag in section.get("tags", [])
+                    if isinstance(tag, str) and tag.strip()
+                }
+            )
+            if matched
+            else []
+        ),
         "reason": (
             "Tags da faixa obtidas por scraping da página pública; modo experimental."
             if matched
@@ -110,15 +112,17 @@ def context_payload(track, data, scope):
         "source_family": "lastfm",
         "method": "public_page",
         "recording_match": False,
-        "album_tags" if scope == "release" else "artist_tags": sorted(
-            {
-                tag.strip()
-                for tag in section.get("tags", [])
-                if isinstance(tag, str) and tag.strip()
-            }
-        )
-        if matched
-        else [],
+        "album_tags" if scope == "release" else "artist_tags": (
+            sorted(
+                {
+                    tag.strip()
+                    for tag in section.get("tags", [])
+                    if isinstance(tag, str) and tag.strip()
+                }
+            )
+            if matched
+            else []
+        ),
         "reason": "Scraping do álbum ou artista após ausência de tags seguras da faixa; apenas contexto para revisão, sem atribuição automática de gênero.",
     }
 
@@ -167,6 +171,22 @@ class LastfmWeb:
                 timeout=15000,
             )
             self.context = self.browser.new_context()
+            # A coleta usa texto e tags; players e prévias não são carregados.
+            self.context.route(
+                "**/*",
+                lambda route: (
+                    route.abort()
+                    if (
+                        route.request.resource_type == "media"
+                        or re.search(
+                            r"\.(?:mp3|mp4|m4a|aac|ogg|wav|flac|m3u8|webm)(?:[?#]|$)",
+                            route.request.url,
+                            re.I,
+                        )
+                    )
+                    else route.continue_()
+                ),
+            )
             self.page = self.context.new_page()
         except Error:
             self._close()
@@ -337,9 +357,11 @@ class LastfmWeb:
                 )
                 raise SourceError(
                     "access_blocked" if challenge else "invalid_response",
-                    "Last.fm exige verificação de acesso; nenhuma tag foi coletada."
-                    if challenge
-                    else "O HTML do Last.fm não contém o cabeçalho esperado; é necessário revisar o leitor da página.",
+                    (
+                        "Last.fm exige verificação de acesso; nenhuma tag foi coletada."
+                        if challenge
+                        else "O HTML do Last.fm não contém o cabeçalho esperado; é necessário revisar o leitor da página."
+                    ),
                     status,
                 )
             self.check()

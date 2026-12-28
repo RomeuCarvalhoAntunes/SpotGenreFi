@@ -12,6 +12,16 @@ class SourceStopped(Exception):
     pass
 
 
+class SourceStopGroup:
+    """Une paradas de etapas da mesma fonte, sem pausar serviços independentes."""
+
+    def __init__(self, *events):
+        self.events = [event for event in events if event is not None]
+
+    def is_set(self):
+        return any(event.is_set() for event in self.events)
+
+
 def check_stop(event):
     if event.is_set():
         raise OperationStopped()

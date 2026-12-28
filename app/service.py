@@ -758,7 +758,11 @@ class Service:
     def record_source_result(self, uri, provider, outcome, payload, url, **details):
         with self.db.session() as session:
             save_result(session, uri, provider, outcome, payload, url, **details)
-            if details.get("diagnostic") or outcome == "stopped":
+            if (
+                details.get("diagnostic")
+                or outcome == "stopped"
+                or self.execution.get("defer_source_decisions")
+            ):
                 return
             from app.language_tasks import language_task
 
