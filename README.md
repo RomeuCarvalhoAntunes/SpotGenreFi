@@ -340,3 +340,5 @@ Na seleção de playlists da Análise, o filtro **Pessoais e curtidas / Externas
 Em **Playlists e curtidas**, use o menu **Selecionar várias** para acessar **Selecionar todas**, **Limpar seleção** e o interruptor estilo iOS **Incluir seguidas**. Os filtros e a busca continuam diretamente visíveis. A seleção individual pela linha preserva as escolhas entre os filtros.
 
 Após selecionar playlists, o interruptor **Incluir seguidas** atualiza as marcações imediatamente: desligar remove as seguidas e preserva as suas/curtidas; ligar inclui as seguidas disponíveis. Antes de iniciar a seleção, ele configura o alcance de **Selecionar todas**. Marcar ou desmarcar seguidas individualmente também atualiza o interruptor, e **Limpar seleção** zera as marcações e desativa essa inclusão.
+
+A seleção em lote fica diretamente acima da lista, sem menu: escolha **Sem seguidas** ou **Com seguidas** e use **Selecionar todas**. **Limpar seleção** só aparece quando há playlists marcadas. Alterar o seletor após começar a seleção atualiza as seguidas imediatamente, preservando as próprias e curtidas.

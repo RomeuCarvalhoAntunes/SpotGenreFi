@@ -24,15 +24,12 @@
           <label class="playlist-picker-search"><span class="sr-only">Buscar playlist</span><input type="search" placeholder="Buscar playlist pelo nome" data-source-search></label>
         </div>
         <div class="playlist-picker-actions"><p data-source-selection-count role="status"></p>
-          <details class="playlist-bulk-menu" data-playlist-bulk-menu data-workspace-menu>
-            <summary>Selecionar várias <span aria-hidden="true">⌄</span></summary>
-            <div class="playlist-bulk-panel">
-              <div class="playlist-followed-setting" data-include-followed-option><span id="include-followed-label">Incluir seguidas</span><button type="button" class="ios-switch" role="switch" aria-checked="false" aria-labelledby="include-followed-label" aria-describedby="include-followed-help" data-followed-switch><span aria-hidden="true"></span></button></div>
-              <p id="include-followed-help" class="sr-only" data-include-followed-help>Define a seleção inicial. Depois de selecionar, ligar ou desligar atualiza as playlists seguidas imediatamente e mantém suas playlists e curtidas.</p>
-              <button type="button" class="secondary" data-selection-bulk="all">Selecionar todas</button>
-              <button type="button" class="text-button" data-selection-bulk="none">Limpar seleção</button>
-            </div>
-          </details>
+          <div class="playlist-inline-actions">
+            <label class="playlist-followed-select" data-include-followed-option><span class="sr-only">Incluir playlists seguidas</span><select data-followed-select aria-describedby="include-followed-help"><option value="exclude">Sem seguidas</option><option value="include">Com seguidas</option></select></label>
+            <span id="include-followed-help" class="sr-only" data-include-followed-help>Define quais playlists entram em Selecionar todas. Depois de selecionar, esta escolha atualiza as seguidas imediatamente.</span>
+            <button type="button" class="secondary" data-selection-bulk="all">Selecionar todas</button>
+            <button type="button" class="text-button" data-selection-bulk="none" hidden>Limpar seleção</button>
+          </div>
         </div>
         {{ selection_notice("playlists") }}
         <div class="playlist-choice-list" aria-label="Playlists disponíveis">

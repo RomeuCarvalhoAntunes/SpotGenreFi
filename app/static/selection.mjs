@@ -17,7 +17,8 @@ if (root) {
   let sourceSelectionStarted = false;
   function setFollowedPreference(include) {
     includeFollowed = include;
-    root.querySelector('[data-followed-switch]')?.setAttribute('aria-checked', String(include));
+    const control = root.querySelector('[data-followed-select]');
+    if (control) control.value = include ? 'include' : 'exclude';
   }
   function setFollowedSelection(include) {
     sourceForm.querySelectorAll('input[name="sources"]:not(:disabled)').forEach(input => {
@@ -114,6 +115,8 @@ if (root) {
   function sync() {
     root.dataset.selectionActive = mode ? 'true' : 'false';
     const sources = checkedSources();
+    const clear = root.querySelector('[data-selection-bulk="none"]');
+    if (clear) clear.hidden = sources.length === 0;
     const external = sources.filter(input => inputGroup(input) === 'external');
     updateBulkControls();
     const countLabel = root.querySelector('[data-source-selection-count]');
@@ -172,8 +175,8 @@ if (root) {
   [sourceForm, trackForm].filter(Boolean).forEach(form => form.addEventListener('submit', event => {
     if (!submitting || !confirming) event.preventDefault();
   }));
-  root.querySelector('[data-followed-switch]')?.addEventListener('click', () => {
-    setFollowedPreference(!includeFollowed);
+  root.querySelector('[data-followed-select]')?.addEventListener('change', event => {
+    setFollowedPreference(event.currentTarget.value === 'include');
     // Antes da primeira seleção, configura o próximo "Selecionar todas".
     // Depois, inclui/remove as seguidas imediatamente, sem tocar nas próprias.
     if (sourceSelectionStarted || !includeFollowed) setFollowedSelection(includeFollowed);
@@ -197,9 +200,8 @@ if (root) {
       if (group === 'external') setFollowedPreference(true);
     }
     sourceForm.querySelector('[data-source-mode]').value = 'selected';
-    const menu = root.querySelector('[data-playlist-bulk-menu]');
-    if (menu) { menu.open = false; menu.querySelector('summary').focus(); }
     sync();
+    if (button.dataset.selectionBulk === 'none') root.querySelector('[data-selection-bulk="all"]').focus();
   }));
 
   document.addEventListener('change', event => {
