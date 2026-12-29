@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import nav_icon %}
+{% from "_selection_notice.html" import selection_notice %}
 {% block title %}Análise · Selecionar músicas{% endblock %}
 {% block content %}
 <section class="analysis-selection" data-analysis-selection data-connected="{{ '1' if connected else '0' }}" data-busy="{{ '1' if busy else '0' }}">
@@ -11,24 +12,30 @@
       <button type="button" class="selection-mode" data-selection-mode="playlists" aria-pressed="false" {% if not connected %}disabled{% endif %}>{{ nav_icon('playlist') }}<strong>Playlists e curtidas</strong><span>Escolha quais playlists entram nesta análise.</span></button>
       <button type="button" class="selection-mode" data-selection-mode="tracks" aria-pressed="false" {% if not connected %}disabled{% endif %}>{{ nav_icon('music') }}<strong>Músicas específicas</strong><span>Selecione faixas do catálogo já importado.</span></button>
     </div>
-    {% if connected %}<div class="selection-library-total" data-playlist-selection-context hidden><strong>{{ external_playlist_total }}</strong><span>{{ 'playlist externa identificada' if external_playlist_total == 1 else 'playlists externas identificadas' }} na sua biblioteca</span>{% if unknown_playlist_total %}<small>{{ unknown_playlist_total }} playlists ainda sem proprietário confirmado. Atualize as playlists para conferir.</small>{% else %}<small>Conforme a última atualização do Spotify.</small>{% endif %}</div>{% endif %}
+    {% if connected %}<div class="selection-library-total" data-library-total hidden><strong>{{ external_playlist_total }}</strong><span>{{ 'playlist externa identificada' if external_playlist_total == 1 else 'playlists externas identificadas' }} na sua biblioteca</span>{% if unknown_playlist_total %}<small>{{ unknown_playlist_total }} playlists ainda sem proprietário confirmado. Atualize as playlists para conferir.</small>{% else %}<small>Conforme a última atualização do Spotify.</small>{% endif %}</div>{% endif %}
     <p class="selection-instruction" data-selection-empty>Escolha uma opção acima para continuar.</p>
-    <section class="panel selection-pane" data-selection-pane="whole" hidden><h2>Enriquecer toda a biblioteca</h2><p>Vamos importar suas músicas curtidas e todas as playlists disponíveis à sua conta, incluindo as externas. Faixas repetidas entram uma vez no catálogo.</p><p class="selection-external-warning" data-whole-external-warning hidden><strong></strong> Os dados já encontrados serão reutilizados.</p><p class="form-help">A busca de tags, idiomas e datas só será iniciada na próxima etapa.</p></section>
+    <section class="panel selection-pane" data-selection-pane="whole" hidden><h2>Enriquecer toda a biblioteca</h2><p>Vamos importar suas músicas curtidas e todas as playlists disponíveis à sua conta, incluindo as externas. Faixas repetidas entram uma vez no catálogo.</p>{{ selection_notice("whole") }}<p class="form-help">A busca de tags, idiomas e datas só será iniciada na próxima etapa.</p></section>
     {% if connected %}
     <form method="post" action="/jobs/import" id="source-selection-form">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="import_only" value="1"><input type="hidden" name="scope" value="sources"><input type="hidden" name="source_mode" value="selected" data-source-mode>
       <section class="selection-pane" data-selection-pane="playlists" hidden aria-label="Escolher playlists">
-        <div class="dashboard-toolbar"><div class="actions"><button type="button" class="secondary" data-selection-bulk="all">Selecionar grupo</button><button type="button" class="text-button" data-selection-bulk="none">Limpar seleção</button></div><label class="selection-group-filter">Mostrar<select data-source-group-filter><option value="personal">Playlists pessoais e curtidas</option><option value="external">Playlists externas</option><option value="all">Todas as playlists</option></select></label><label class="dashboard-search"><span class="sr-only">Buscar playlist</span><input type="search" placeholder="Buscar playlist" data-source-search></label></div>
-        <p class="filter-summary" data-source-selection-count role="status"></p><p data-selected-external-warning class="selection-external-warning" hidden><strong></strong></p>
-        <div class="source-grid library-sources selection-source-grid">
-        {% for item in sources %}<article class="panel source-card" data-source-card data-source-name="{{ item.name }}" data-source-group="{{ item.source_group }}">
-          <input type="checkbox" class="sr-only source-card-input" id="source-{{ loop.index }}" name="sources" value="{{ item.id }}" aria-label="Selecionar {{ item.name }}" {% if item.selected %}checked{% endif %} {% if item.unavailable %}disabled{% endif %}>
-          <label class="source-card-select" for="source-{{ loop.index }}"><span class="sr-only">Selecionar {{ item.name }}</span></label>
-          <div class="source-cover" aria-hidden="true">{% if item.id == 'liked' %}<img src="/static/brand/liked-songs.svg" alt="" loading="lazy">{% elif item.image %}<img src="{{ item.image }}" alt="" loading="lazy">{% else %}<span class="source-cover-fallback">♫</span>{% endif %}</div>
-          <div class="source-card-tools"><span class="badge muted">{{ 'Curtidas' if item.id == 'liked' else 'Externa' if item.source_group == 'external' else 'Pessoal' if item.source_group == 'personal' else 'Proprietário não identificado' }}</span><span class="source-selected" aria-hidden="true">Selecionada</span></div>
-          <h2 title="{{ item.name }}">{{ item.name }}</h2><p class="selection-source-count">{{ (item.total|string + ' músicas') if item.total is defined and item.total is not none else 'Quantidade ainda não consultada' }}</p>
-          <div class="source-card-links"><a href="/library/source/{{ item.id|urlquote }}?selection_only=true" data-modal-url="/library/source/{{ item.id|urlquote }}?selection_only=true">Ver músicas</a></div>
-          {% if item.unavailable %}<p class="form-help">Atualize as playlists para conferir o acesso.</p>{% endif %}
+        <div class="playlist-picker-header">
+          <div class="playlist-kind-filters" role="group" aria-label="Filtrar playlists por proprietário">
+            {% for key,label in [('personal','Suas e curtidas'),('external','Seguidas'),('all','Todas')] %}<button type="button" data-source-group-choice="{{ key }}" aria-pressed="{{ 'true' if key == 'personal' else 'false' }}">{{ label }}<span>{{ source_group_counts[key] }}</span></button>{% endfor %}
+          </div>
+          <label class="playlist-picker-search"><span class="sr-only">Buscar playlist</span><input type="search" placeholder="Buscar playlist pelo nome" data-source-search></label>
+        </div>
+        <div class="playlist-picker-actions"><p data-source-selection-count role="status"></p><div><button type="button" class="secondary" data-selection-bulk="all">Selecionar suas e curtidas</button><button type="button" class="text-button" data-selection-bulk="none">Limpar seleção</button></div></div>
+        {{ selection_notice("playlists") }}
+        <div class="playlist-choice-list" aria-label="Playlists disponíveis">
+
+        {% for item in sources %}<article class="playlist-choice" data-source-card data-source-name="{{ item.name }}" data-source-group="{{ item.source_group }}">
+          <input type="checkbox" class="sr-only playlist-choice-input" id="source-{{ loop.index }}" name="sources" value="{{ item.id }}" aria-label="Selecionar {{ item.name }}" {% if item.unavailable %}disabled{% endif %}>
+          <label class="playlist-choice-hitbox" for="source-{{ loop.index }}"><span class="sr-only">Selecionar {{ item.name }}</span></label>
+          {% if item.id == 'liked' %}<img class="playlist-choice-cover" src="/static/brand/liked-songs.svg" alt="" width="48" height="48" loading="lazy">{% elif item.image %}<img class="playlist-choice-cover" src="{{ item.image }}" alt="" width="48" height="48" loading="lazy">{% else %}<span class="playlist-choice-cover playlist-choice-placeholder" aria-hidden="true">{{ nav_icon('playlist') }}</span>{% endif %}
+          <div class="playlist-choice-copy"><h2 title="{{ item.name }}">{{ item.name }}</h2><div class="playlist-choice-meta"><span class="playlist-kind {{ 'playlist-kind-owned' if item.source_group == 'personal' else '' }}">{{ 'Músicas curtidas' if item.id == 'liked' else 'Playlist seguida' if item.source_group == 'external' else 'Sua playlist' if item.source_group == 'personal' else 'Proprietário não identificado' }}</span><span>{{ (item.total|string + ' músicas') if item.total is defined and item.total is not none else 'Quantidade não informada' }}</span>{% if item.unavailable %}<span>Indisponível · atualize as playlists</span>{% endif %}</div></div>
+          <a class="playlist-choice-details" href="/library/source/{{ item.id|urlquote }}?selection_only=true" data-modal-url="/library/source/{{ item.id|urlquote }}?selection_only=true" aria-label="Ver músicas de {{ item.name }}">Ver músicas</a>
+          <span class="playlist-choice-state" aria-hidden="true"><span class="playlist-choice-on">Selecionada</span><span class="playlist-choice-off">Selecionar</span><span class="playlist-choice-check"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m4 10 4 4 8-8"/></svg></span></span>
         </article>{% endfor %}
         </div><p class="empty" data-source-no-results hidden>Nenhuma playlist deste grupo corresponde à busca.</p>
       </section>
@@ -37,7 +44,7 @@
     <section class="panel selection-pane" data-selection-pane="tracks" hidden><h2>Escolher músicas</h2><p>{{ catalog_total }} músicas do Spotify já importadas estão disponíveis para seleção.</p>{% if catalog_total %}<a class="button secondary" href="/analysis/select/tracks" data-modal-url="/analysis/select/tracks">Buscar e selecionar músicas</a>{% else %}<p class="form-help">Importe primeiro uma playlist ou suas curtidas para escolher músicas individualmente.</p>{% endif %}<p data-selection-track-count role="status">Nenhuma música selecionada.</p><ul class="selection-track-preview" data-selection-track-preview></ul><p class="form-help">Arquivos locais ficam fora do enriquecimento automático.</p></section>
     {% if connected %}<details class="selection-refresh" data-playlist-selection-context hidden><summary>Não encontrou uma playlist?</summary><p>Atualize as playlists e curtidas para buscar as informações mais recentes da conta.</p><form method="post" action="/settings/refresh-playlists"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="secondary" data-idle {% if busy %}disabled{% endif %}>Atualizar playlists</button></form></details>{% endif %}
   </div>
-  <section class="panel selection-confirmation" data-selection-confirm hidden aria-labelledby="selection-confirm-title"><p class="eyebrow">Confira sua escolha</p><h2 id="selection-confirm-title">Sua seleção</h2><p data-selection-confirm-count></p><ul data-selection-confirm-list></ul><p class="selection-external-warning" data-confirm-external-warning hidden><strong></strong></p><p class="form-help" data-selection-confirm-help></p></section>
+  <section class="panel selection-confirmation" data-selection-confirm hidden aria-labelledby="selection-confirm-title"><p class="eyebrow">Confira sua escolha</p><h2 id="selection-confirm-title">Sua seleção</h2><p data-selection-confirm-count></p><ul data-selection-confirm-list></ul>{{ selection_notice("confirm") }}<p class="form-help" data-selection-confirm-help></p></section>
   <form method="post" action="/analysis/select/tracks" id="individual-track-selection"><input type="hidden" name="csrf" value="{{ csrf }}"><div data-selection-track-inputs></div></form>
 </section>
 <script type="module" src="/static/selection.mjs"></script>

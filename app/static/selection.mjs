@@ -9,12 +9,12 @@ if (root) {
   let mode = '', confirming = false, submitting = false;
   let playlistChoice = [];
   sourceForm?.querySelectorAll('input[name="sources"]').forEach(input => { input.checked = false; });
-  const groupFilter = root.querySelector('[data-source-group-filter]');
+  let sourceGroup = 'personal';
   const search = root.querySelector('[data-source-search]');
   const clean = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const inputGroup = input => input.closest('[data-source-card]').dataset.sourceGroup;
   function filterSources() {
-    const group = groupFilter?.value || 'personal';
+    const group = sourceGroup;
     const query = clean(search?.value || '');
     let visible = 0;
     root.querySelectorAll('[data-source-card]').forEach(card => {
@@ -30,29 +30,25 @@ if (root) {
     root.querySelectorAll('[data-playlist-selection-context]').forEach(element => {
       element.hidden = !playlistMode || confirming;
     });
-    const message = externalCount === 1
-      ? '1 playlist externa selecionada. O enriquecimento pode demorar bastante se ela adicionar muitas músicas novas.'
-      : `${externalCount} playlists externas selecionadas. O enriquecimento pode demorar bastante se elas adicionarem muitas músicas novas.`;
-    const warnings = [
-      ['[data-whole-external-warning]', mode === 'whole' && !confirming],
-      ['[data-selected-external-warning]', mode === 'playlists' && !confirming],
-      ['[data-confirm-external-warning]', playlistMode && confirming],
-    ];
-    for (const [selector, active] of warnings) {
-      const warning = root.querySelector(selector);
-      if (!warning) continue;
+    const total = root.querySelector('[data-library-total]');
+    if (total) total.hidden = mode !== 'whole' || confirming;
+    const message = `${externalCount} ${externalCount === 1 ? 'playlist seguida incluída' : 'playlists seguidas incluídas'}. O tempo depende das músicas novas; dados já encontrados serão reutilizados.`;
+    for (const warning of root.querySelectorAll('[data-selection-warning]')) {
+      const place = warning.dataset.selectionWarning;
+      const active = place === 'confirm' ? playlistMode && confirming : mode === place && !confirming;
       warning.hidden = !active || !externalCount;
-      warning.querySelector('strong').textContent = active && externalCount ? message : '';
+      const detail = warning.querySelector('[data-warning-message]');
+      const text = active && externalCount ? message : '';
+      if (detail.textContent !== text) detail.textContent = text;
     }
   }
 
   function sync() {
     const sources = checkedSources();
     const external = sources.filter(input => inputGroup(input) === 'external').length;
-    const personal = sources.filter(input => inputGroup(input) === 'personal').length;
-    const unknown = sources.length - external - personal;
     const countLabel = root.querySelector('[data-source-selection-count]');
-    if (countLabel) countLabel.textContent = `${sources.length} selecionadas · ${personal} pessoais/curtidas · ${external} externas${unknown ? ` · ${unknown} sem proprietário identificado` : ''}`;
+    const countText = !sources.length ? 'Clique em uma playlist para selecionar.' : `${sources.length} ${sources.length === 1 ? 'selecionada' : 'selecionadas'}`;
+    if (countLabel && countLabel.textContent !== countText) countLabel.textContent = countText;
     renderContext(external);
     const valid = mode === 'whole' || (mode === 'playlists' && checkedSources().length > 0) || (mode === 'tracks' && selected.size > 0);
     next.dataset.blocked = valid && root.dataset.connected === '1' && !submitting ? '0' : '1';
@@ -85,14 +81,20 @@ if (root) {
     if (event.target.matches('input[name="sources"]')) sourceForm.querySelector('[data-source-mode]').value = 'selected';
     sync();
   });
-  groupFilter?.addEventListener('change', filterSources);
+  root.querySelectorAll('[data-source-group-choice]').forEach(button => button.addEventListener('click', () => {
+    sourceGroup = button.dataset.sourceGroupChoice;
+    root.querySelectorAll('[data-source-group-choice]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    const bulk = root.querySelector('[data-selection-bulk="all"]');
+    bulk.textContent = sourceGroup === 'personal' ? 'Selecionar suas e curtidas' : sourceGroup === 'external' ? 'Selecionar seguidas' : 'Selecionar todas';
+    filterSources();
+  }));
   search?.addEventListener('input', filterSources);
   // Enter na busca não pode importar antes da conferência.
   [sourceForm, trackForm].filter(Boolean).forEach(form => form.addEventListener('submit', event => {
     if (!submitting || !confirming) event.preventDefault();
   }));
   root.querySelectorAll('[data-selection-bulk]').forEach(button => button.addEventListener('click', () => {
-    const group = groupFilter.value;
+    const group = sourceGroup;
     sourceForm.querySelectorAll('input[name="sources"]:not(:disabled)').forEach(input => {
       if (button.dataset.selectionBulk === 'none') input.checked = false;
       else if (group === 'all' || inputGroup(input) === group) input.checked = true;
