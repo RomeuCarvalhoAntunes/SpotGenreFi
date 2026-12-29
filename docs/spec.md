@@ -130,3 +130,10 @@ As tags preservam seu texto original e têm um uso separado na tela de Tags do L
 O dashboard tem as abas Visão geral, Biblioteca, Gêneros e Análise, nessa ordem. A distribuição por gênero foi movida da Visão geral para Gêneros, mantendo a expansão vertical e os pop-ups de músicas.
 
 Falhas de conexão, autorização, conteúdo indisponível, limite de consultas e erros internos têm mensagens em português. Consultas em pop-up permitem tentar novamente. Falhas durante alterações avisam quando o resultado não pôde ser confirmado e não repetem o envio automaticamente. Quando o painel perde a conexão, conserva os dados e informa que os números são da última atualização. Detalhes técnicos de erros internos ficam no log.
+
+
+A prévia “Na sua biblioteca” apresenta até seis cards reais: curtidas fixadas no início e até cinco playlists em ordem decrescente de quantidade. Com até seis origens disponíveis, todas são exibidas, sem preencher espaços com dados fictícios.
+
+O dashboard da Biblioteca distingue playlists importadas (do Spotify para o catálogo) e playlists de gêneros geradas (do app para o Spotify, com publicação concluída e regra de inclusão de gênero/subgênero). Uma mesma playlist pode pertencer aos dois indicadores; eles não são somados.
+
+A entrada temporária Componentes da barra lateral apresenta os componentes reais de interface, prévias visuais de carregamento, erro e ausência de resultados, labels, botões e ícones. Os anéis usam dados reais do catálogo; as prévias de estados são explicitamente identificadas e não iniciam coletas. O erro usa a cor vermelha dos anéis de pendências e uma nota musical riscada. Consultas sem resposta têm tempo limite, respostas JSON inválidas têm mensagem própria e formulários em pop-up bloqueiam envios repetidos enquanto aguardam resposta. A página temporária pode ser removida sem alterar os componentes reutilizáveis.

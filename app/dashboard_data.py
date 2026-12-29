@@ -71,7 +71,7 @@ def origins_by_track(origins):
 
 
 def library_preview(available, liked_total):
-    """Curtidas fixadas no início, seguidas pelas três maiores playlists."""
+    """Curtidas fixadas no início, seguidas pelas cinco maiores playlists."""
     ordered = sorted(
         available or [],
         key=lambda item: (
@@ -93,7 +93,7 @@ def library_preview(available, liked_total):
             "image": i.get("image", ""),
             "total": i.get("total"),
         }
-        for i in ordered[:3]
+        for i in ordered[:5]
     ]
 
 
@@ -166,3 +166,18 @@ def service_coverage(session, tracks):
         if any(count and count > 0 for count in counts):
             enriched.add(uri)
     return found, enriched, tag_coverage
+
+
+def generated_genre_playlists(playlists):
+    """Playlists por gênero que já tiveram publicação concluída no Spotify."""
+
+    def includes_genre(rule):
+        if not isinstance(rule, dict):
+            return False
+        if rule.get("field") in {"genre", "subgenre"} and rule.get("op", "is") == "is":
+            return True
+        return any(includes_genre(child) for child in rule.get("children", []))
+
+    return [
+        p for p in playlists if p.spotify_id and p.synced_at and includes_genre(p.rules)
+    ]

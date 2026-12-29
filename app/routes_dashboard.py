@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from app.dashboard_data import (
     direct_lastfm_ids,
+    generated_genre_playlists,
     service_coverage,
     DASHBOARD_SERVICES,
     has_date,
@@ -20,10 +21,11 @@ from app.dashboard_data import (
 from app.db import get_setting, revision
 from app.domain import catalogued, memberships
 from app.library_stats import duplicate_groups
-from app.models import Evidence, Genre, LanguageDecision, Origin, Track
+from app.models import Evidence, Genre, LanguageDecision, Origin, Track, Playlist
 from app.track_data import album_images
 
 TITLES = {
+    "generated-playlists": "Playlists de gêneros geradas pelo GenreFi",
     "not-classified": "Músicas não catalogadas",
     "undated": "Músicas sem datas",
     "without-tags": "Músicas sem tags nos serviços",
@@ -100,7 +102,13 @@ def dashboard_routes(service, render):
                 TITLES[kind],
                 "Dados do catálogo importado. Nenhuma análise é iniciada ao abrir estes dados.",
             )
-            if kind in {"playlists", "imported-playlists"}:
+            if kind == "generated-playlists":
+                playlists = sorted(
+                    generated_genre_playlists(list(session.scalars(select(Playlist)))),
+                    key=lambda p: (p.name.casefold(), p.id),
+                )
+                note = "Playlists com regra de inclusão de gênero ou subgênero e pelo menos uma publicação concluída no Spotify. Rascunhos e publicações não concluídas ficam fora. Esta lista usa o histórico local; não consulta o Spotify ao abrir."
+            elif kind in {"playlists", "imported-playlists"}:
                 playlists = [
                     i
                     for i in sources(session, origins).values()
@@ -230,7 +238,7 @@ def dashboard_routes(service, render):
             rows.sort(key=lambda t: (t.title.casefold(), t.uri))
             items = (
                 playlists
-                if kind in {"playlists", "imported-playlists"}
+                if kind in {"playlists", "imported-playlists", "generated-playlists"}
                 else groups if kind == "duplicates" else rows
             )
             size = 10 if kind == "duplicates" else 50
@@ -243,7 +251,9 @@ def dashboard_routes(service, render):
                 if kind == "duplicates"
                 else (
                     []
-                    if playlists or kind in {"playlists", "imported-playlists"}
+                    if playlists
+                    or kind
+                    in {"playlists", "imported-playlists", "generated-playlists"}
                     else visible
                 )
             )

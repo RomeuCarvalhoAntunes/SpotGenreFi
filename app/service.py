@@ -59,6 +59,7 @@ from app.spotify import SpotifyHTTPError, spotify_image
 from app.library_stats import library_totals
 from app.dashboard_data import (
     library_preview,
+    generated_genre_playlists,
     service_coverage,
     DASHBOARD_SERVICES,
     personal_language_ids,
@@ -1467,6 +1468,7 @@ class Service:
                     if connected
                     else []
                 ),
+                "generated_genre_playlists": len(generated_genre_playlists(playlists)),
                 "available_playlists": (
                     (len(available["items"]) if available is not None else None)
                     if connected

@@ -14,6 +14,8 @@ def ring(
     kind="progress",
     tone="green",
     unit="músicas",
+    label="",
+    count_label="na sua conta",
 ):
     known = isinstance(value, int) and isinstance(total, int) and total > 0
     percentage = round(max(0, min(100, value / total * 100)), 1) if known else None
@@ -29,6 +31,8 @@ def ring(
         "tone": tone,
         "modal": True,
         "unit": unit,
+        "label": label,
+        "count_label": count_label,
     }
 
 
@@ -95,10 +99,23 @@ def dashboard_view(stats):
                     "Playlists importadas",
                     stats.get("imported_playlists", 0),
                     stats.get("spotify_playlists"),
-                    "Playlists com músicas no catálogo.",
+                    "Playlists do Spotify que já tiveram músicas importadas.",
                     "/dashboard/details/imported-playlists",
                     tone="blue",
                     unit="playlists",
+                    label="Do Spotify para o app",
+                ),
+                ring(
+                    "generated-playlists",
+                    "Playlists de gêneros geradas",
+                    stats.get("generated_genre_playlists", 0),
+                    stats.get("generated_genre_playlists", 0),
+                    "Criadas pelo GenreFi no Spotify a partir de regras de gênero. Rascunhos não entram.",
+                    "/dashboard/details/generated-playlists",
+                    kind="count",
+                    unit="playlists",
+                    label="Do app para o Spotify",
+                    count_label="publicadas no Spotify",
                 ),
                 ring(
                     "shared",

@@ -151,10 +151,11 @@ function updateDashboard(data) {
     const card = home.querySelector(`[data-dashboard-ring="${CSS.escape(item.id)}"]`);
     if (!card) continue;
     text(card.querySelector('[data-ring-title]'), item.title);
+    text(card.querySelector('[data-ring-label]'), item.label || '');
     card.href = item.href;
     if (item.modal) card.dataset.modalUrl = item.href;
     text(card.querySelector('[data-ring-value]'), item.value === null ? '—' : formatter.format(item.value));
-    const label = item.kind === 'progress' ? item.percentage === null ? '—' : `${formatter.format(item.percentage)}%` : item.kind === 'count' ? 'na sua conta' : 'no catálogo';
+    const label = item.kind === 'progress' ? item.percentage === null ? '—' : `${formatter.format(item.percentage)}%` : item.kind === 'count' ? item.count_label || 'na sua conta' : 'no catálogo';
     text(card.querySelector('[data-ring-percentage]'), label);
     text(card.querySelector('[data-ring-detail]'), item.detail);
     text(card.querySelector('[data-ring-total]'), item.total === null ? 'Total não disponível' : item.total ? `de ${formatter.format(item.total)} ${item.unit || 'músicas'}` : 'Nenhum item registrado');

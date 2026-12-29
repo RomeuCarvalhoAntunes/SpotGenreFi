@@ -2,13 +2,14 @@
 <section class="dashboard-ring-grid" aria-label="Indicadores da aba">
   {% for item in items %}
   <a class="dashboard-ring-card ring-tone-{{ item.tone }}" href="{{ item.href }}" data-dashboard-ring="{{ item.id }}" data-ring-kind="{{ item.kind }}" {% if item.modal %}data-modal-url="{{ item.href }}" aria-haspopup="dialog"{% endif %}>
+    {% if item.label %}<span class="badge muted" data-ring-label>{{ item.label }}</span>{% endif %}
     <h2 data-ring-title>{{ item.title }}</h2>
     <div class="dashboard-ring-visual">
       <svg class="dashboard-ring-svg" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
         <circle class="dashboard-ring-track" cx="60" cy="60" r="50"/>
         <circle class="dashboard-ring-fill" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="{{ spotify_share if item.kind == 'composition' else (100 if item.kind == 'count' and item.value else item.percentage or 0) }} 100"/>
       </svg>
-      <div class="dashboard-ring-center"><strong data-ring-value>{{ '{:,}'.format(item.value).replace(',','.') if item.value is not none else '—' }}</strong><span data-ring-percentage>{% if item.kind == 'progress' %}{{ ('{:g}'.format(item.percentage)|replace('.',',') + '%') if item.percentage is not none else '—' }}{% elif item.kind == 'count' %}na sua conta{% else %}no catálogo{% endif %}</span></div>
+      <div class="dashboard-ring-center"><strong data-ring-value>{{ '{:,}'.format(item.value).replace(',','.') if item.value is not none else '—' }}</strong><span data-ring-percentage>{% if item.kind == 'progress' %}{{ ('{:g}'.format(item.percentage)|replace('.',',') + '%') if item.percentage is not none else '—' }}{% elif item.kind == 'count' %}{{ item.count_label }}{% else %}no catálogo{% endif %}</span></div>
     </div>
     <p class="dashboard-ring-detail" data-ring-detail>{{ item.detail }}</p>
     {% if item.kind == 'progress' %}<small data-ring-total>{{ 'Total não disponível' if item.total is none else ('de ' + '{:,}'.format(item.total).replace(',','.') + ' ' + item.unit) if item.total else 'Nenhum item registrado' }}</small>{% endif %}
