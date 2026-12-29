@@ -71,7 +71,7 @@ def origins_by_track(origins):
 
 
 def library_preview(available, liked_total):
-    """As maiores playlists e as curtidas, ordenadas pela quantidade de músicas."""
+    """Curtidas fixadas no início, seguidas pelas três maiores playlists."""
     ordered = sorted(
         available or [],
         key=lambda item: (
@@ -79,7 +79,14 @@ def library_preview(available, liked_total):
             item["name"].casefold(),
         ),
     )
-    cards = [
+    return [
+        {
+            "id": "liked",
+            "name": "Músicas curtidas",
+            "image": "/static/brand/liked-songs.svg",
+            "total": liked_total,
+        }
+    ] + [
         {
             "id": i["id"],
             "name": i["name"],
@@ -87,18 +94,4 @@ def library_preview(available, liked_total):
             "total": i.get("total"),
         }
         for i in ordered[:3]
-    ] + [
-        {
-            "id": "liked",
-            "name": "Músicas curtidas",
-            "image": "/static/brand/liked-songs.svg",
-            "total": liked_total,
-        }
     ]
-    return sorted(
-        cards,
-        key=lambda item: (
-            -(item["total"] if isinstance(item.get("total"), int) else -1),
-            item["name"].casefold(),
-        ),
-    )
