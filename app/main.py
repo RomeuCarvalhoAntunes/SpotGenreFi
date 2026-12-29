@@ -423,11 +423,7 @@ def create_app(settings=None):
     def library_page(request: Request):
         with database.session() as session:
             cached = get_setting(session, "available_playlists")
-            catalog_total = session.scalar(
-                select(func.count())
-                .select_from(Track)
-                .where(Track.local.is_(False), Track.uri.startswith("spotify:track:"))
-            )
+
         if (
             spotify.connected
             and not has_owner_metadata(cached)
@@ -445,65 +441,12 @@ def create_app(settings=None):
             request,
             "library.html",
             sources=sources,
-            catalog_total=catalog_total,
             external_playlist_total=sum(
                 item["source_group"] == "external" for item in current_playlists
             ),
             unknown_playlist_total=sum(
                 item["source_group"] == "unknown" for item in current_playlists
             ),
-        )
-
-    @app.get("/analysis/select/tracks")
-    def select_tracks_popup(request: Request, q: str = "", page: int = 1):
-        q = q.strip()[:200]
-        with database.session() as session:
-            query = (
-                catalog_query(session, q=q)
-                .where(Track.local.is_(False), Track.uri.startswith("spotify:track:"))
-                .order_by(None)
-                .order_by(func.lower(Track.title), Track.uri)
-            )
-            total = session.scalar(select(func.count()).select_from(query.subquery()))
-            pages = max(1, (total + 49) // 50)
-            page = max(1, min(page, pages))
-            tracks = list(session.scalars(query.offset((page - 1) * 50).limit(50)))
-            covers = album_images(session, [t.uri for t in tracks])
-        return render(
-            request,
-            "_selection_tracks.html",
-            tracks=tracks,
-            covers=covers,
-            q=q,
-            page=page,
-            pages=pages,
-            total=total,
-        )
-
-    @app.post("/analysis/select/tracks")
-    async def select_individual_tracks(request: Request):
-        form = await request.form()
-        chosen = sorted(set(form.getlist("uris")))
-        if not chosen or len(chosen) > 10000:
-            raise ValueError("Selecione de uma a 10.000 músicas já importadas.")
-        with service.editing(), database.session() as session:
-            available = set(
-                session.scalars(
-                    select(Track.uri).where(
-                        Track.uri.in_(chosen),
-                        Track.local.is_(False),
-                        Track.uri.startswith("spotify:track:"),
-                    )
-                )
-            )
-            if set(chosen) != available:
-                raise ValueError(
-                    "Algumas músicas não estão mais disponíveis no catálogo. Confira a seleção novamente."
-                )
-            set_setting(session, "analysis_wizard_selection", {"uris": chosen})
-        return redirect(
-            "/analysis",
-            f"{len(chosen)} músicas selecionadas. A busca de dados ainda não foi iniciada.",
         )
 
     @app.post("/analysis/use-catalog")
