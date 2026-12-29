@@ -151,10 +151,10 @@ if (root) {
   [sourceForm, trackForm].filter(Boolean).forEach(form => form.addEventListener('submit', event => {
     if (!submitting || !confirming) event.preventDefault();
   }));
-  root.querySelectorAll('[data-bulk-followed-choice]').forEach(button => button.addEventListener('click', () => {
-    includeFollowed = button.dataset.bulkFollowedChoice === 'include';
-    root.querySelectorAll('[data-bulk-followed-choice]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-  }));
+  root.querySelector('[data-followed-switch]')?.addEventListener('click', event => {
+    includeFollowed = !includeFollowed;
+    event.currentTarget.setAttribute('aria-checked', String(includeFollowed));
+  });
   root.querySelectorAll('[data-selection-bulk]').forEach(button => button.addEventListener('click', () => {
     const group = sourceGroup;
     sourceForm.querySelectorAll('input[name="sources"]:not(:disabled)').forEach(input => {

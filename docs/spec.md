@@ -168,3 +168,5 @@ O aviso contextual lista pelo nome as playlists seguidas efetivamente incluídas
 O botão Próximo fica compacto (altura mínima de 42 px), mantém o verde e usa uma seta vetorial. As orientações de bloqueio ficam acessíveis a leitores de tela sem texto visível acima do botão. Em Biblioteca toda, quantidade de seguidas, impacto no tempo, nomes/capas e explicação da importação ficam reunidos em um único aviso, nessa ordem. Não há contador ou bloco de instrução duplicado fora dele. As capas são as mesmas já retornadas pelo Spotify, sem imagens fictícias.
 
 A inclusão de playlists seguidas na seleção em lote usa dois botões mutuamente exclusivos: Só suas e curtidas (padrão) e Incluir seguidas. Não há checkbox visível para essa opção. A escolha continua sendo aplicada somente ao clicar em Selecionar todas.
+
+O controle Incluir playlists seguidas usa um interruptor visual no estilo iOS, com trilho arredondado, botão deslizante branco e estado ativo verde. É um botão com semântica switch e aria-checked, acessível por teclado, sem checkbox visível. Continua desativado por padrão e só afeta a ação Selecionar todas.

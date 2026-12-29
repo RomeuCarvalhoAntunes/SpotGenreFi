@@ -210,9 +210,12 @@ button.selection-mode[aria-pressed='true'] { border-color: var(--green); box-sha
 .selection-advisory-cover svg { width: 18px; height: 18px; }
 .selection-advisory .selection-advisory-footnote { margin-top: .8rem; color: var(--muted); font-size: .75rem; font-weight: 400; }
 
-.playlist-bulk-choice { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem; margin: .5rem 0 .75rem; font-size: .8125rem; }
-.playlist-bulk-choice > span { color: var(--muted); }
-.playlist-bulk-choice > div { display: flex; flex-wrap: wrap; gap: .4rem; }
-.playlist-bulk-choice button { min-height: 36px; padding: .45rem .75rem; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--muted); font-size: .8125rem; font-weight: 500; }
-.playlist-bulk-choice button:hover:not(:disabled) { background: var(--soft); color: var(--ink); }
-.playlist-bulk-choice button[aria-pressed='true'] { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); background: color-mix(in srgb,var(--green) 8%,var(--surface)); color: var(--ink); }
+
+.playlist-followed-setting { display: flex; align-items: center; gap: 1rem; width: fit-content; margin: .5rem 0 .6rem; font-size: .875rem; }
+button.ios-switch { position: relative; display: block; flex: 0 0 51px; width: 51px; min-width: 51px; height: 31px; min-height: 31px; padding: 0; border: 0; border-radius: 999px; background: color-mix(in srgb,var(--muted) 28%,var(--surface)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .04); transition: background .2s ease; -webkit-tap-highlight-color: transparent; }
+button.ios-switch > span { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .22), 0 2px 2px rgb(0 0 0 / .08); transition: transform .2s ease; }
+button.ios-switch[aria-checked='true'], button.ios-switch[aria-checked='true']:hover:not(:disabled) { background: #34c759; }
+button.ios-switch[aria-checked='true'] > span { transform: translateX(20px); }
+button.ios-switch[aria-checked='false']:hover:not(:disabled) { background: color-mix(in srgb,var(--muted) 36%,var(--surface)); }
+button.ios-switch:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) { button.ios-switch, button.ios-switch > span { transition: none; } }
