@@ -130,6 +130,14 @@ def dashboard_view(stats):
             ],
             "analysis": [
                 ring(
+                    "classified",
+                    "Músicas catalogadas",
+                    accepted,
+                    spotify,
+                    "Classificação de gênero concluída.",
+                    "/dashboard/details/classified",
+                ),
+                ring(
                     "languages",
                     "Idiomas definidos",
                     identified,
@@ -138,50 +146,34 @@ def dashboard_view(stats):
                     "/dashboard/details/languages",
                 ),
                 ring(
-                    "classified",
-                    "Músicas catalogadas",
-                    accepted,
-                    spotify,
-                    f"{max(0, spotify - accepted):,} aguardando classificação".replace(
-                        ",", "."
-                    ),
-                    "/dashboard/details/classified",
-                ),
-                ring(
-                    "personal-languages",
-                    "Idiomas por regra pessoal",
-                    extra.get("personal_languages", 0),
-                    spotify,
-                    "Inferências identificadas, separadas das confirmações.",
-                    "/dashboard/details/personal-languages",
-                    tone="blue",
-                ),
-                ring(
-                    "instrumental",
-                    "Instrumentais",
-                    extra.get("instrumental", 0),
-                    spotify,
-                    "Faixas registradas sem canto.",
-                    "/dashboard/details/instrumental",
-                    tone="blue",
-                ),
-                ring(
-                    "lastfm-direct",
-                    "Tags diretas do Last.fm",
-                    extra.get("direct_lastfm", 0),
-                    spotify,
-                    "Tags encontradas na faixa, sem herdar artista ou álbum.",
-                    "/dashboard/details/lastfm-direct",
-                ),
-                ring(
                     "dated",
-                    "Datas disponíveis",
+                    "Músicas com datas",
                     extra.get("dated", 0),
                     spotify,
-                    "Faixas com data de gravação ou lançamento.",
+                    "Data de gravação ou lançamento disponível.",
                     "/dashboard/details/dated",
                     tone="blue",
                 ),
+                ring(
+                    "enriched",
+                    "Músicas enriquecidas",
+                    extra.get("enriched", 0),
+                    spotify,
+                    "Tags obtidas nos serviços externos.",
+                    "/dashboard/details/enriched",
+                ),
+            ],
+            "services": [
+                ring(
+                    "service-" + item["id"],
+                    item["name"],
+                    item["count"],
+                    spotify,
+                    "Músicas com correspondência salva, sem erro.",
+                    "/dashboard/details/service?provider=" + quote(item["id"], safe=""),
+                    tone="blue",
+                )
+                for item in extra.get("services", [])
             ],
         },
         "spotify_share": round(spotify / total * 100, 1) if total else 0,

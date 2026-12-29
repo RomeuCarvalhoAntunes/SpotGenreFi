@@ -95,3 +95,61 @@ def library_preview(available, liked_total):
         }
         for i in ordered[:3]
     ]
+
+
+DASHBOARD_SERVICES = {
+    "lastfm": ("Last.fm · scraping", ("lastfm",)),
+    "musicbrainz": ("MusicBrainz", ("musicbrainz",)),
+    "listenbrainz": ("ListenBrainz", ("listenbrainz",)),
+    "discogs": ("Discogs", ("discogs",)),
+    "lrclib": ("LRCLIB", ("lrclib",)),
+    "genius": ("Genius · API e scraping", ("genius_language", "genius_web")),
+    "wikidata": ("Wikidata", ("wikidata", "wikidata_direct")),
+    "vagalume": ("Vagalume", ("vagalume_language",)),
+    "chatgpt": (
+        "ChatGPT",
+        ("codex_language", "lyrics_semantic_review", "title_semantics"),
+    ),
+}
+
+
+def service_coverage(session, tracks):
+    """Faixas distintas com correspondência válida; lê só campos pequenos do cache."""
+    spotify = {t.uri: t for t in tracks if is_spotify_track(t)}
+    providers = {
+        p: key for key, (_, names) in DASHBOARD_SERVICES.items() for p in names
+    }
+    found = {key: set() for key in DASHBOARD_SERVICES}
+    enriched = set()
+    query = select(
+        Evidence.track_uri,
+        Evidence.provider,
+        Evidence.payload["_identity"].as_string(),
+        Evidence.payload["_album"].as_string(),
+        Evidence.payload["scope"].as_string(),
+        *[
+            func.json_array_length(Evidence.payload[key])
+            for key in ("tags", "album_tags", "artist_tags")
+        ],
+    ).where(
+        Evidence.provider.in_(list(providers)),
+        Evidence.error == "",
+        Evidence.payload["matched"].as_boolean().is_(True),
+        func.coalesce(Evidence.payload["dependency_missing"].as_boolean(), False).is_(
+            False
+        ),
+    )
+    for uri, provider, identity, album, scope, *counts in session.execute(query):
+        track = spotify.get(uri)
+        if track is None or (identity and identity != recording_key(track)):
+            continue
+        if (
+            (provider == "discogs" or scope == "release")
+            and album is not None
+            and album != track.album
+        ):
+            continue
+        found[providers[provider]].add(uri)
+        if any(count and count > 0 for count in counts):
+            enriched.add(uri)
+    return found, enriched

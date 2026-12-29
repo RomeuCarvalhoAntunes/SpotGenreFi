@@ -10,6 +10,8 @@ from sqlalchemy import select
 
 from app.dashboard_data import (
     direct_lastfm_ids,
+    service_coverage,
+    DASHBOARD_SERVICES,
     has_date,
     is_spotify_track,
     origins_by_track,
@@ -22,6 +24,8 @@ from app.models import Evidence, Genre, LanguageDecision, Origin, Track
 from app.track_data import album_images
 
 TITLES = {
+    "enriched": "Músicas enriquecidas com tags",
+    "service": "Dados por serviço",
     "catalog": "Músicas únicas do catálogo",
     "liked": "Músicas curtidas importadas",
     "playlists": "Playlists da conta",
@@ -76,7 +80,9 @@ def dashboard_routes(service, render):
         return items
 
     @router.get("/dashboard/details/{kind}")
-    def details(request: Request, kind: str, page: int = 1, genre: str = ""):
+    def details(
+        request: Request, kind: str, page: int = 1, genre: str = "", provider: str = ""
+    ):
         if kind not in TITLES:
             raise ValueError("Indicador não encontrado.")
         with db.session() as session:
@@ -119,7 +125,19 @@ def dashboard_routes(service, render):
                 extras = sum(len(g) - 1 for g in groups)
                 note = f"{extras} possíveis repetições em {len(groups)} grupos. Cada grupo inclui uma referência para comparação; nenhum arquivo é unido ou removido."
             else:
-                if kind == "catalog":
+                if kind in {"enriched", "service"}:
+                    coverage, enriched = service_coverage(session, tracks)
+                    if kind == "service":
+                        if provider not in DASHBOARD_SERVICES:
+                            raise ValueError("Serviço não encontrado.")
+                        title = "Músicas com dados · " + DASHBOARD_SERVICES[provider][0]
+                        uris = coverage[provider]
+                        note = "Correspondências salvas, sem erro e vinculadas à identidade atual da faixa. Inclui dados de contexto; não equivale à confirmação de idioma ou gênero."
+                    else:
+                        uris = enriched
+                        note = "Músicas com tags de faixa, álbum ou artista obtidas em serviços externos. Tags de álbum e artista são contexto; não classificam a faixa automaticamente."
+                    rows = [t for t in tracks if t.uri in uris]
+                elif kind == "catalog":
                     rows = tracks
                 elif kind == "liked":
                     uris = {o.track_uri for o in origins if o.source_id == "liked"}
@@ -207,7 +225,13 @@ def dashboard_routes(service, render):
             return (
                 base
                 + "?"
-                + urlencode({"page": target, **({"genre": genre} if genre else {})})
+                + urlencode(
+                    {
+                        "page": target,
+                        **({"genre": genre} if genre else {}),
+                        **({"provider": provider} if provider else {}),
+                    }
+                )
             )
 
         return render(

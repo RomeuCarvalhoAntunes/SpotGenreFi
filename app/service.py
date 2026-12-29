@@ -59,6 +59,8 @@ from app.spotify import SpotifyHTTPError, spotify_image
 from app.library_stats import library_totals
 from app.dashboard_data import (
     library_preview,
+    service_coverage,
+    DASHBOARD_SERVICES,
     personal_language_ids,
     direct_lastfm_ids,
     has_date,
@@ -1384,6 +1386,7 @@ class Service:
         busy_at_start = self.work_lock.locked()
         with self.db.session() as session:
             tracks = list(session.scalars(select(Track)))
+            coverage, enriched = service_coverage(session, tracks)
             genres = {item.id: item for item in session.scalars(select(Genre))}
             version = revision(session)["taxonomy"]
             counts = {key: {"accepted": 0, "suggested": 0, "new": 0} for key in genres}
@@ -1482,6 +1485,11 @@ class Service:
                 "execution": execution,
                 "playlists": playlists,
                 "dashboard_analysis": {
+                    "enriched": len(enriched),
+                    "services": [
+                        {"id": key, "name": name, "count": len(coverage[key])}
+                        for key, (name, _) in DASHBOARD_SERVICES.items()
+                    ],
                     "personal_languages": len(personal_language_ids(session, tracks)),
                     "direct_lastfm": len(direct_lastfm_ids(session, tracks)),
                     "instrumental": sum(
