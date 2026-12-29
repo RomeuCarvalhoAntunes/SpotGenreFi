@@ -1,6 +1,6 @@
 {% macro status_message(message, title='Não foi possível concluir', tone='error', live=true) -%}
 <div class="site-status site-status-{{ tone }}" {% if live %}role="{{ 'alert' if tone == 'error' else 'status' }}"{% endif %}>
   <span class="site-status-symbol" aria-hidden="true"></span>
-  <div><h2>{{ title }}</h2><p class="lead">{{ message }}</p></div>
+  <div class="site-status-content"><h2>{{ title }}</h2><p class="lead">{{ message }}</p></div>
 </div>
 {%- endmacro %}

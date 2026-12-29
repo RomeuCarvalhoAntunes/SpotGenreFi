@@ -66,7 +66,8 @@
           {% if not connected %}
             <a class="button secondary connection-shortcut" href="/auth/start">Conectar Spotify</a>
           {% endif %}
-          <span id="global-job">{{ 'Processando' if busy else 'Pronto para uma nova sessão' }}</span>
+          <button type="button" id="global-error-details" class="connection-error-button" hidden>Ver erro de conexão</button>
+          <span id="global-job" role="status">{{ 'Processando' if busy else 'Pronto para uma nova sessão' }}</span>
         </div>
       </header>
       <main id="main">

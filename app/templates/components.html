@@ -7,7 +7,7 @@
 {% block content %}
 <div class="dashboard-home">
   <header class="page-heading"><div><p class="eyebrow">Página temporária</p><h1>Componentes do GenreFi</h1><p class="lead">Prévia dos elementos usados no site. Os estados abaixo são demonstrações visuais; não indicam falhas reais nem iniciam análises.</p></div></header>
-  <section class="component-section"><h2>Estados de carregamento e resposta</h2>
+  <section class="component-section"><h2>Estados de carregamento e resposta</h2><p>Falhas usam este template no próprio componente, com dimensões consistentes e separação entre símbolo, mensagem e ações. Os detalhes podem abrir em popup.</p>
     <div class="component-grid">
       <div class="component-card"><h3>Carregando</h3>{{ loading() }}<a href="/components/preview/loading" data-modal-url="/components/preview/loading">Ver no popup</a></div>
       <div class="component-card"><h3>Erro de conexão</h3>{{ status_message('Não foi possível conectar ao GenreFi. Verifique se o sistema está rodando e tente novamente.', live=false) }}<p><a href="/components/preview/error" data-modal-url="/components/preview/error">Ver no popup</a></p></div>

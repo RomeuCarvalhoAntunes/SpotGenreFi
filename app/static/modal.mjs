@@ -46,12 +46,11 @@ async function open(value, replace = false, options = {}, preserveForm = false) 
     if (!activeRequest.signal.aborted) install(html);
   } catch (error) {
     if (error.name !== 'AbortError' && !activeRequest.signal.aborted) {
-      const message = createError(errorMessage(error, { submitting: options.method === 'POST' }));
+      const canRetry = !options.method || options.method === 'GET';
+      const message = createError(errorMessage(error, { submitting: options.method === 'POST' }), 'Não foi possível carregar estes detalhes', {
+        retry: canRetry ? () => open(url, true) : null,
+      });
       body.replaceChildren(message);
-      if (!options.method || options.method === 'GET') {
-        const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'secondary'; retry.textContent = 'Tentar novamente';
-        retry.addEventListener('click', () => open(url, true)); body.append(retry);
-      }
       back.hidden = history.length === 0;
     }
   } finally { if (request === activeRequest) body.removeAttribute('aria-busy'); }
@@ -118,4 +117,19 @@ body?.addEventListener('submit', async (event) => {
   } catch (error) {
     const message = createError(errorMessage(error, { submitting: true })); body.querySelector('[data-request-error]')?.remove(); message.dataset.requestError = '1'; body.prepend(message);
   } finally { delete form.dataset.submitting; if (submitter) submitter.disabled = false; }
+});
+
+
+// Detalhes de uma falha já conhecida: abre sem fazer outra consulta ao servidor.
+document.addEventListener('genrefi:show-error', (event) => {
+  if (!dialog || !body) return;
+  const detail = event.detail;
+  if (dialog.open) history.push({ url: current, nodes: [...body.childNodes], title: title.textContent, scroll: body.scrollTop });
+  else { history = []; origin = document.activeElement; }
+  request?.abort(); current = null;
+  body.removeAttribute('aria-busy');
+  body.replaceChildren(createError(detail.message, detail.title, { live: false }));
+  title.textContent = 'Detalhes do erro'; title.title = title.textContent;
+  back.hidden = history.length === 0;
+  if (!dialog.open) dialog.showModal();
 });

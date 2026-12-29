@@ -47,14 +47,28 @@ export async function checkResponse(response, expected) {
 }
 
 
-export function createError(message, title = 'Não foi possível concluir') {
+export function createError(message, title = 'Não foi possível concluir', { details = '', retry = null, live = true } = {}) {
   const container = document.createElement('div');
-  container.className = 'site-status site-status-error'; container.setAttribute('role', 'alert');
+  container.className = 'site-status site-status-error';
+  if (live) container.setAttribute('role', 'alert');
   const symbol = document.createElement('span'); symbol.className = 'site-status-symbol'; symbol.setAttribute('aria-hidden', 'true');
   const content = document.createElement('div');
   const heading = document.createElement('h2'); heading.textContent = title;
   const detail = document.createElement('p'); detail.textContent = message;
+  content.className = 'site-status-content';
   content.append(heading, detail); container.append(symbol, content);
+  if (details || retry) {
+    const actions = document.createElement('div'); actions.className = 'site-status-actions';
+    if (retry) {
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'secondary'; button.textContent = 'Tentar novamente';
+      button.addEventListener('click', retry); actions.append(button);
+    }
+    if (details) {
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'secondary'; button.textContent = 'Ver detalhes do erro';
+      button.addEventListener('click', () => showErrorDetails(details, title)); actions.append(button);
+    }
+    content.append(actions);
+  }
   return container;
 }
 
@@ -86,4 +100,9 @@ export async function fetchSite(url, options = {}) {
   } finally {
     clearTimeout(timer); parent?.removeEventListener('abort', cancel);
   }
+}
+
+
+export function showErrorDetails(message, title = 'Detalhes do erro') {
+  document.dispatchEvent(new CustomEvent('genrefi:show-error', { detail: { message, title } }));
 }

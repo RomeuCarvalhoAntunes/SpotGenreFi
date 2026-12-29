@@ -1,7 +1,7 @@
 :root { --error: #c95757; }
-.site-status { display: flex; align-items: flex-start; gap: 1rem; padding: 1.3rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.site-status { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; min-height: 260px; padding: 2rem; text-align: center; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .site-status-error { border-color: var(--error); background: color-mix(in srgb,var(--error) 7%,var(--surface)); }
-.site-status-symbol { display: block; flex: 0 0 32px; width: 32px; height: 32px; background: currentColor; mask: url('/static/icons/music-off.svg') center/contain no-repeat; }
+.site-status-symbol { display: block; flex: 0 0 44px; width: 44px; height: 44px; background: currentColor; -webkit-mask: url('/static/icons/music-off.svg') center/contain no-repeat; mask: url('/static/icons/music-off.svg') center/contain no-repeat; }
 .site-status-error .site-status-symbol, .site-status-error h2 { color: var(--error); }
 .site-status h2 { margin: 0 0 .5rem; font-size: 1rem; line-height: 1.5; }
 .site-status p { margin: 0; font-size: .9rem; line-height: 1.7; }
@@ -19,3 +19,15 @@
 .component-preview .site-loading { min-height: 240px; }
 @media (max-width: 1000px) { .component-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 700px) { .component-grid { grid-template-columns: 1fr; } }
+
+.site-status-content { width: 100%; min-width: 0; max-width: 62ch; }
+.site-status-content > p { overflow-wrap: anywhere; }
+.site-status-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; margin-top: 1.5rem; }
+.live-region > [data-live-error] { margin: 0 0 1.5rem; }
+.live-region > [data-live-error] > .site-status { min-height: 300px; }
+.connection-error-button { padding: .35rem .65rem; min-height: 32px; color: var(--error); background: transparent; border: 1px solid var(--error); border-radius: 6px; font-size: .75rem; }
+.component-icon-grid .site-status-symbol { width: 24px; height: 24px; flex-basis: 24px; }
+@media (max-width: 700px) {
+  .site-status { padding: 1.5rem; min-height: 260px; }
+  .site-status-actions { gap: .65rem; }
+}
