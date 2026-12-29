@@ -147,15 +147,6 @@ def dashboard_view(stats):
             ],
             "analysis": [
                 ring(
-                    "analysis-local",
-                    "Arquivos locais",
-                    local,
-                    total,
-                    "Separados das consultas automáticas aos serviços.",
-                    "/dashboard/details/local",
-                    tone="blue",
-                ),
-                ring(
                     "languages",
                     "Idiomas definidos",
                     identified,
@@ -170,6 +161,15 @@ def dashboard_view(stats):
                     spotify,
                     "Data de gravação ou lançamento disponível.",
                     "/dashboard/details/dated",
+                    tone="blue",
+                ),
+                ring(
+                    "analysis-local",
+                    "Arquivos locais",
+                    local,
+                    total,
+                    "Separados das consultas automáticas aos serviços.",
+                    "/dashboard/details/local",
                     tone="blue",
                 ),
             ],
