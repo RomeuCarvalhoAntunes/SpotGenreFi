@@ -1,3 +1,5 @@
+import { checkResponse, errorMessage } from './errors.mjs';
+
 const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
 const themeButton = document.querySelector('#theme-toggle');
 themeButton?.addEventListener('click', () => {
@@ -19,8 +21,10 @@ async function refreshProgress() {
   polling = true;
   try {
     const response = await fetch(document.querySelector('[data-analysis-home]') ? '/api/progress?analysis=1' : '/api/progress', { headers: { Accept: 'application/json' } });
-    if (!response.ok) return;
+    await checkResponse(response, 'application/json');
     const data = await response.json();
+    document.querySelector('#connection-notice')?.remove();
+    document.querySelector('#global-job')?.removeAttribute('title');
     if (data.connected === false && document.body.dataset.connected === '1') {
       location.replace('/');
       return;
@@ -65,9 +69,12 @@ async function refreshProgress() {
     document.querySelectorAll('[data-review]').forEach((button) => {
       button.disabled = !data.review_available || button.dataset.blocked === '1';
     });
-  } catch {
+  } catch (error) {
     const global = document.getElementById('global-job');
-    if (global) global.textContent = 'Reconectando ao painel';
+    if (global) { global.textContent = 'Sem atualização do painel'; global.title = errorMessage(error); }
+    let notice = document.querySelector('#connection-notice');
+    if (!notice) { notice = document.createElement('p'); notice.id = 'connection-notice'; notice.className = 'notice-text'; notice.setAttribute('role', 'status'); document.querySelector('#main')?.prepend(notice); }
+    notice.textContent = errorMessage(error) + ' Os números exibidos são da última atualização. A conexão será tentada novamente automaticamente.';
   } finally {
     polling = false;
   }

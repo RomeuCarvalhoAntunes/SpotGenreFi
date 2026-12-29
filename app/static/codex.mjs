@@ -1,3 +1,5 @@
+import { checkResponse, errorMessage } from './errors.mjs';
+
 const panel = document.querySelector('#codex-connection');
 if (panel) {
   const find = name => panel.querySelector(`[data-codex-${name}]`);
@@ -28,22 +30,21 @@ if (panel) {
     if (waiting) timer = setTimeout(() => refresh(true), 3000);
   }
   async function call(path, method = 'GET') {
-    const response = await fetch(`/languages/codex/${path}`, {method, credentials: 'same-origin', cache: 'no-store', headers: method === 'POST' ? {'X-CSRF-Token': csrf} : {}});
-    if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('Não foi possível concluir a conexão. Atualize a página e tente novamente.');
+    const response = await fetch(`/languages/codex/${path}`, {method, credentials: 'same-origin', cache: 'no-store', headers: {Accept: 'application/json', ...(method === 'POST' ? {'X-CSRF-Token': csrf} : {})}});
+    await checkResponse(response, 'application/json');
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Não foi possível concluir a conexão.');
     return data;
   }
   async function refresh(loadModels = false) {
     try { show(await call(`status${loadModels ? '?models=true' : ''}`)); }
-    catch (error) { find('error').textContent = error.message; }
+    catch (error) { find('error').textContent = errorMessage(error); }
   }
   for (const action of ['connect', 'disconnect']) find(action).addEventListener('click', async event => {
     const button = event.currentTarget;
     button.disabled = true;
     button.dataset.blocked = '1';
     try { show(await call(action, 'POST')); if (action === 'disconnect') models = []; else await refresh(true); }
-    catch (error) { find('error').textContent = error.message; }
+    catch (error) { find('error').textContent = errorMessage(error, { submitting: true }); }
     finally { delete button.dataset.blocked; button.disabled = false; }
   });
   find('model').addEventListener('change', efforts);

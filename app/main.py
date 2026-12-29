@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import inspect
+import logging
 from pathlib import Path
 import secrets
 import re
@@ -23,6 +24,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.catalog import CLASSIFICATION_LABELS, catalog_csv, catalog_query
 from app.calibration import Calibration
@@ -241,6 +243,47 @@ def create_app(settings=None):
                 else ""
             ),
             status_code=303,
+        )
+
+    def public_error(request, message, status):
+        if request.url.path.startswith(
+            "/api/"
+        ) or "application/json" in request.headers.get("accept", ""):
+            return JSONResponse({"error": message}, status_code=status)
+        response = render(request, "error.html", message=message)
+        response.status_code = status
+        return response
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request, error):
+        messages = {
+            401: "É necessário conectar sua conta novamente em Configurações.",
+            403: "A solicitação não foi autorizada. Atualize a página e tente novamente.",
+            404: "Esta página ou conteúdo não está disponível. Confira o endereço ou volte à visão geral.",
+            405: "Esta ação não está disponível neste endereço. Atualize a página e tente novamente.",
+            429: "O limite de consultas foi atingido. Aguarde um pouco antes de tentar novamente.",
+        }
+        response = public_error(
+            request,
+            messages.get(
+                error.status_code,
+                "Não foi possível concluir a solicitação. Atualize a página e tente novamente.",
+            ),
+            error.status_code,
+        )
+        if error.headers:
+            response.headers.update(error.headers)
+        return response
+
+    @app.exception_handler(Exception)
+    async def unexpected_error(request, error):
+        logging.getLogger(__name__).error(
+            "Falha ao processar %s", request.url.path, exc_info=error
+        )
+        return public_error(
+            request,
+            "O sistema encontrou um erro ao processar a solicitação. Tente novamente em alguns instantes. Se continuar, consulte o log do sistema.",
+            500,
         )
 
     @app.exception_handler(ValueError)

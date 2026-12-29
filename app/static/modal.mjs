@@ -1,4 +1,5 @@
 import { createLoading } from './loading.mjs';
+import { checkResponse, errorMessage, SiteError } from './errors.mjs';
 
 const dialog = document.querySelector('#detail-dialog');
 const body = document.querySelector('#dialog-content');
@@ -11,13 +12,13 @@ let origin = null;
 
 function sameOrigin(value) {
   const url = new URL(value, location.href);
-  if (url.origin !== location.origin) throw new Error('Endereço inválido.');
+  if (url.origin !== location.origin) throw new SiteError('Este endereço não pertence ao GenreFi.');
   return url;
 }
 function install(html) {
   const parsed = new DOMParser().parseFromString(html, 'text/html');
   const content = parsed.querySelector('[data-modal-content]') || parsed.querySelector('#main');
-  if (!content) throw new Error('Não foi possível abrir os detalhes.');
+  if (!content) throw new SiteError('Os detalhes não estão disponíveis nesta resposta. Atualize a página e tente novamente.');
   content.querySelectorAll('script, iframe, object, [data-workspace-navigation]').forEach((node) => node.remove());
   body.replaceChildren(...content.childNodes);
   title.textContent = content.dataset.popupTitle || body.querySelector('h1,h2')?.textContent || 'Detalhes';
@@ -37,11 +38,20 @@ async function open(value, replace = false, options = {}, preserveForm = false) 
   if (opening) dialog.showModal();
   try {
     const response = await fetch(url, { ...options, signal: request.signal, headers: { Accept: 'text/html' } });
-    if (!response.headers.get('content-type')?.includes('text/html')) throw new Error('Não foi possível consultar os detalhes. Confira a conexão e tente novamente.');
+    await checkResponse(response, 'text/html');
     if (response.ok) current = response.url;
     install(await response.text());
   } catch (error) {
-    if (error.name !== 'AbortError') { const message = document.createElement('p'); message.setAttribute('role', 'alert'); message.textContent = error.message; body.replaceChildren(message); back.hidden = history.length === 0; }
+    if (error.name !== 'AbortError') {
+      const message = document.createElement('p'); message.setAttribute('role', 'alert');
+      message.textContent = errorMessage(error, { submitting: options.method === 'POST' });
+      body.replaceChildren(message);
+      if (!options.method || options.method === 'GET') {
+        const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'secondary'; retry.textContent = 'Tentar novamente';
+        retry.addEventListener('click', () => open(url, true)); body.append(retry);
+      }
+      back.hidden = history.length === 0;
+    }
   } finally { body.removeAttribute('aria-busy'); }
 }
 document.addEventListener('click', (event) => {
@@ -96,9 +106,9 @@ body?.addEventListener('submit', async (event) => {
   }
   try {
     const response = await fetch(action, { method: 'POST', body: new FormData(form, event.submitter), headers: { Accept: 'text/html' } });
-    if (!response.headers.get('content-type')?.includes('text/html')) throw new Error('Não foi possível enviar o formulário. Tente novamente.');
+    await checkResponse(response, 'text/html');
     current = response.url; install(await response.text());
   } catch (error) {
-    const message = document.createElement('p'); message.setAttribute('role', 'alert'); message.textContent = error.message; body.prepend(message);
+    const message = document.createElement('p'); message.setAttribute('role', 'alert'); message.textContent = errorMessage(error, { submitting: true }); body.querySelector('[data-request-error]')?.remove(); message.dataset.requestError = '1'; body.prepend(message);
   }
 });
