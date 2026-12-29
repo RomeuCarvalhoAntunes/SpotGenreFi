@@ -17,6 +17,7 @@ ANALYSIS_STEPS = (
     ("calibration", "/calibration", "Calibrar"),
     ("classification", "/analysis/classification", "Classificação"),
     ("review", "/analysis/review", "Revisão"),
+    ("prepare-playlists", "/analysis/playlists", "Preparar playlists"),
 )
 ANALYSIS_TOOLS = (
     ("data", "/enrichment", "Dados das músicas"),
@@ -66,6 +67,7 @@ def navigation(path, *, preview_kind=None):
             ("/calibration", "calibration"),
             ("/tag-mappings", "tags"),
             ("/review/portuguese", "confirmations"),
+            ("/analysis/playlists", "prepare-playlists"),
             ("/analysis/classification", "classification"),
             ("/analysis/confirmations", "confirmations"),
             ("/analysis/review", "review"),

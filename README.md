@@ -330,3 +330,6 @@ O índice público experimental por Spotify ID permanece nas ferramentas avança
 
 
 O menu **Análise** abre um fluxo guiado: **Músicas → Enriquecer → Idiomas → Gêneros → Calibrar → Classificar → Revisar**, terminando em **Gerar playlists**. Use Voltar e Próximo; navegar não inicia consultas. Na Biblioteca, confira a seleção antes de importar. Só depois inicie a busca de dados na etapa Enriquecer. É possível continuar explicitamente com todo o catálogo já importado. A seleção acompanha a busca principal de idiomas, a amostra de calibração e a classificação/revisão; dados concluídos permanecem salvos. Nas opções de enriquecimento, a tabela de serviços mostra tempos observados no histórico local, sem novas chamadas externas.
+
+
+Na etapa final **Preparar playlists**, selecione os gêneros com músicas classificadas para criar rascunhos locais. A ação não publica no Spotify nem sobrescreve edições dos rascunhos existentes. Abra cada rascunho para ajustar a ordenação e conferir a montagem; publique só depois da prévia. O repertório fica limitado à seleção da análise, visível no editor. **Usar todo o catálogo** remove explicitamente esse limite. O menu **Análise** retoma a última etapa visitada, e cada etapa mostra a seleção em uso.

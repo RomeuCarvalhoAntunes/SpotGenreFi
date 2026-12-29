@@ -187,3 +187,24 @@ sourceNext?.addEventListener('click', () => {
 });
 document.querySelector('[data-source-back]')?.addEventListener('click', () => { sourceConfirm.hidden = true; sourcePicker.hidden = false; sourcePicker.scrollIntoView({ block: 'start' }); });
 selectionForm?.addEventListener('submit', event => { if (sourceConfirm?.hidden) { event.preventDefault(); sourceNext?.click(); } });
+
+
+const draftForm = document.querySelector('[data-genre-draft-form]');
+function countDraftGenres() {
+  if (!draftForm) return;
+  const count = draftForm.querySelectorAll('input[name="genre_ids"]:checked:not(:disabled)').length;
+  draftForm.querySelector('[data-draft-genres-count]').textContent = `${count} gêneros selecionados.`;
+  const submit = draftForm.querySelector('[data-draft-submit]');
+  submit.dataset.blocked = count ? '0' : '1';
+  submit.disabled = !count || submit.dataset.busy === '1';
+}
+draftForm?.addEventListener('change', countDraftGenres);
+document.querySelectorAll('[data-draft-genres]').forEach(button => button.addEventListener('click', () => {
+  draftForm.querySelectorAll('input[name="genre_ids"]:not(:disabled)').forEach(input => { input.checked = button.dataset.draftGenres === 'all'; });
+  countDraftGenres();
+}));
+document.addEventListener('genrefi:progress', event => {
+  const submit = draftForm?.querySelector('[data-draft-submit]');
+  if (submit) { submit.dataset.busy = event.detail.review_available ? '0' : '1'; countDraftGenres(); }
+});
+countDraftGenres();

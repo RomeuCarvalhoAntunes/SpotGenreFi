@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Preparar playlists{% endblock %}
+{% block content %}
+<header class="page-heading"><div><h1>Preparar playlists</h1><p class="lead">Escolha os gêneros que virarão playlists. Depois, confira as músicas e a ordem antes de publicar.</p></div></header>
+{% if not has_selection %}
+  <section class="panel"><h2>Escolha as músicas primeiro</h2><p>Selecione playlists e curtidas na Biblioteca ou continue com o catálogo já importado.</p><a href="/library" class="button">Escolher músicas</a></section>
+{% elif not ready_count %}
+  <section class="panel"><h2>Ainda faltam classificações</h2><p>Esta seleção ainda não tem músicas classificadas e disponíveis para montar playlists. Arquivos locais serão adicionados manualmente.</p><a href="/analysis/classification" class="button">Classificar músicas</a><a href="/analysis/review" class="button secondary">Revisar pendências</a></section>
+{% else %}
+  <form method="post" action="/analysis/playlist-drafts" data-genre-draft-form>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p class="form-help">Os números mostram as músicas classificadas de cada gênero nesta análise. Uma música pode aparecer no gênero principal e no subgênero.</p>
+    <div class="actions"><button type="button" class="secondary" data-draft-genres="all">Selecionar gêneros com músicas</button><button type="button" class="secondary" data-draft-genres="none">Limpar seleção</button><span class="form-help" data-draft-genres-count role="status">Nenhum gênero selecionado.</span></div>
+    <div class="wizard-genre-choices section">
+      {% for genre in genre_choices %}<label class="wizard-genre-choice {% if not genre.count %}is-unavailable{% endif %}"><input type="checkbox" name="genre_ids" value="{{ genre.id }}" {% if not genre.count %}disabled{% endif %}><span><strong>{{ genre.name }}</strong><small>{{ genre.count }} músicas · {{ 'Subgênero' if genre.subgenre else 'Gênero principal' }}</small></span></label>{% endfor %}
+    </div>
+    <div class="panel section"><h2>O que será criado?</h2><p>Um rascunho por gênero escolhido, limitado ao repertório desta análise. Repetir a ação preserva os rascunhos existentes e suas edições.</p><p class="form-help">Nada é publicado nesta etapa. Os arquivos locais continuam fora da montagem automática.</p><button data-review data-draft-submit data-busy="{{ '0' if review_available else '1' }}" data-blocked="1" disabled>Preparar rascunhos</button></div>
+  </form>
+{% endif %}
+{% if existing_drafts %}
+<section class="component-section"><h2>Rascunhos desta análise</h2><p>Abra para conferir a seleção e definir a ordenação. A publicação continua na aba Playlists.</p><div class="component-grid">{% for playlist in existing_drafts %}<article class="component-card"><h3>{{ playlist.name }}</h3><span class="badge {{ 'success' if playlist.synced_at else 'muted' }}">{{ 'Já publicada' if playlist.synced_at else 'Rascunho local' }}</span><p>{{ 'Regras alteradas aguardam conferência.' if playlist.state != 'synced' and playlist.synced_at else 'Confira as regras e a ordem das músicas.' }}</p><a class="button secondary" href="/playlists/{{ playlist.id }}">Conferir e ordenar</a></article>{% endfor %}</div></section>
+{% endif %}
+{% endblock %}

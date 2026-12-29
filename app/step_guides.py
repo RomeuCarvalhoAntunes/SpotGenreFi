@@ -1,6 +1,24 @@
 """Textos de orientação da interface, sem regras de classificação."""
 
 STAGE_GUIDES = {
+    "prepare-playlists": {
+        "description": "Escolha os gêneros e prepare os rascunhos locais das playlists. Confira a montagem e a ordem antes de publicar.",
+        "parts": (
+            (
+                "Preparar",
+                "Cria regras por gênero usando o repertório desta análise. Não altera o Spotify.",
+            ),
+            (
+                "Conferir e ordenar",
+                "Abra cada rascunho para ajustar filtros e ordenação e ver a montagem.",
+            ),
+            (
+                "Publicar",
+                "Na página de playlists, prepare a prévia do Spotify e confirme as mudanças.",
+            ),
+        ),
+        "next": ("/playlists", "Conferir e publicar playlists"),
+    },
     "library": {
         "description": "Escolha quais músicas entram no catálogo: algumas playlists, suas curtidas ou toda a biblioteca.",
         "parts": (

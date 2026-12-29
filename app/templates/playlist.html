@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% block title %}{{ playlist.name if playlist else 'Nova playlist' }}<script type="module" src="/static/playlist-editor.mjs"></script>
+{% extends "base.html" %}{% block title %}{{ playlist.name if playlist else 'Nova playlist' }}
 {% endblock %}{% block content %}
 <a class="back-link" href="/playlists">Voltar às playlists</a>
 <div class="page-heading">
@@ -25,6 +25,9 @@
          name="enabled"
          value="1"
          {% if not playlist or playlist.enabled %}checked{% endif %}>Habilitar esta playlist</label>
+  {% if initial_rules.get('catalog_scope') %}
+  <section class="notice-text" id="playlist-analysis-scope"><h2>Repertório desta análise</h2><p>Esta playlist considera apenas as músicas da seleção usada na análise. As condições abaixo se aplicam dentro desse repertório.</p>{% if initial_rules.catalog_scope.get('sources') %}<p>O vínculo com as playlists/curtidas é mantido: novas músicas dessas origens podem entrar após importar e classificar.</p>{% else %}<p>A seleção contém {{ initial_rules.catalog_scope.uris|length }} músicas. Novas faixas não entram nesta seleção fixa automaticamente.</p>{% endif %}<button type="button" class="secondary" id="playlist-remove-analysis-scope">Usar todo o catálogo</button></section>
+  {% endif %}
   <h2 class="section">Condições de inclusão</h2>
   <p>Combine todas ou qualquer condição. Sem condições, entram todas as faixas aprovadas do catálogo.</p>
   <div id="rule-editor"

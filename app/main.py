@@ -203,9 +203,34 @@ def create_app(settings=None):
         return response
 
     def render(request, template, **values):
+        current_navigation = navigation(
+            request.url.path, preview_kind=getattr(values.get("preview"), "kind", None)
+        )
+        wizard_context = None
         with database.session() as session:
             genres = list(session.scalars(select(Genre).order_by(Genre.name)))
             taxonomy_version = revision(session)["taxonomy"]
+            current_wizard = current_navigation.get("wizard")
+            if current_wizard:
+                from app.wizard import context as selection_context, remember
+
+                wizard_context = selection_context(session)
+                primary_templates = {
+                    "library.html",
+                    "analysis.html",
+                    "languages.html",
+                    "genres.html",
+                    "genre.html",
+                    "calibration.html",
+                    "tracks.html",
+                    "wizard_playlists.html",
+                }
+                if (
+                    template in primary_templates
+                    and request.method == "GET"
+                    and not service.work_lock.locked()
+                ):
+                    remember(session, current_wizard["current"][0], request.url.path)
         context = {
             "request": request,
             "csrf": request.state.csrf,
@@ -224,10 +249,8 @@ def create_app(settings=None):
             "review_reasons": REVIEW_REASONS,
             "review_category": review_category,
             "review_token": review_token,
-            **navigation(
-                request.url.path,
-                preview_kind=getattr(values.get("preview"), "kind", None),
-            ),
+            **current_navigation,
+            "wizard_context": wizard_context,
             "flash": request.query_params.get("message", ""),
             **values,
         }
@@ -545,13 +568,11 @@ def create_app(settings=None):
 
     @app.get("/analysis/start")
     def analysis_start(request: Request):
+        from app.wizard import resume_path
+
         with database.session() as session:
-            selected = get_setting(session, "analysis_wizard_selection")
-        return redirect(
-            "/analysis"
-            if service.work_lock.locked() or selected is not None
-            else "/library"
-        )
+            target = resume_path(session)
+        return redirect("/analysis" if service.work_lock.locked() else target)
 
     @app.get("/analysis")
     def analysis_page(request: Request):
@@ -1394,6 +1415,9 @@ def create_app(settings=None):
             "Spotify desconectado. Todos os dados locais da conta e os backups foram removidos.",
         )
 
+    from app.routes_wizard import wizard_routes
+
+    app.include_router(wizard_routes(service, render, redirect))
     app.include_router(review_routes(service, render, redirect))
     app.include_router(tag_mapping_routes(service, render, redirect))
     app.include_router(enrichment_routes(service, render))

@@ -18,6 +18,7 @@ SORT_FIELDS = {
     "imported_at": "Data de importação",
 }
 EXCLUSION_LABELS = {
+    "scope": "Fora das músicas desta análise",
     "unavailable": "Indisponíveis ou arquivos locais",
     "review": "Classificação pendente, inválida ou desatualizada",
     "rules": "Não atendem às condições de inclusão",
@@ -43,6 +44,22 @@ def source_options(origins):
 
 def validate_definition(rules, genres):
     validate_rules(rules, genres)
+    if "catalog_scope" in rules:
+        scope = rules["catalog_scope"]
+        if not isinstance(scope, dict) or set(scope) not in ({"uris"}, {"sources"}):
+            raise ValueError("A seleção de músicas desta playlist é inválida.")
+        items = next(iter(scope.values()))
+        if (
+            not isinstance(items, list)
+            or not 1 <= len(items) <= 10000
+            or any(
+                not isinstance(value, str) or not value.strip() or len(value) > 500
+                for value in items
+            )
+        ):
+            raise ValueError(
+                "A seleção da playlist aceita de uma a 10.000 músicas ou origens válidas."
+            )
     if "exclude" in rules:
         # Uma exclusão vazia jamais deve excluir todo o catálogo.
         validate_rules(rules["exclude"], genres, depth=1)
@@ -116,9 +133,19 @@ def assemble(tracks, rules, genres, taxonomy_revision=None, sources=None):
     counts = Counter({reason: 0 for reason in EXCLUSION_LABELS})
     selected = []
     total = 0
+    scope = rules.get("catalog_scope")
+    scope_values = set(next(iter(scope.values()))) if scope else None
     for track in tracks:
         total += 1
-        if not track.playable or track.local:
+        if scope and (
+            ("uris" in scope and track.uri not in scope_values)
+            or (
+                "sources" in scope
+                and not scope_values.intersection((sources or {}).get(track.uri, set()))
+            )
+        ):
+            counts["scope"] += 1
+        elif not track.playable or track.local:
             counts["unavailable"] += 1
         elif not catalogued(track, genres, taxonomy_revision):
             counts["review"] += 1

@@ -12,6 +12,9 @@
   {% endif %}
 </header>
 {% if wizard %}
+{% if wizard_context and wizard_context.selected and not wizard.is_library %}
+<div class="wizard-selection"><strong>{{ wizard_context.total }} músicas selecionadas</strong><span>{{ wizard_context.spotify }} do Spotify{% if wizard_context.local %} · {{ wizard_context.local }} arquivos locais{% endif %}</span><details><summary>Ver playlists da seleção</summary><ul>{% for name in wizard_context.names %}<li>{{ name }}</li>{% endfor %}</ul><a href="/library">Alterar seleção</a></details></div>
+{% endif %}
 <div class="wizard-heading"><p class="eyebrow">Etapa {{ wizard.number }} de {{ wizard.total }} · {{ wizard.current[2] }}</p><progress max="{{ wizard.total }}" value="{{ wizard.number }}" aria-label="Etapa atual da organização"></progress></div>
 <details class="wizard-map"><summary>Ver todas as etapas</summary><nav class="wizard-map-links" aria-label="Etapas da análise">{% for key,href,label in workspace.tabs %}<a href="{{ href }}" {% if key == wizard.current[0] %}aria-current="step"{% endif %}>{{ loop.index }}. {{ label }}</a>{% endfor %}</nav></details>
 {% else %}

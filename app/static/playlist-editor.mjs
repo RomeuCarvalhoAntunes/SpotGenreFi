@@ -122,6 +122,11 @@ if (editor) {
     save();
   }
   limit.addEventListener('input', save); deduplicate.addEventListener('change', save);
+  document.querySelector('#playlist-remove-analysis-scope')?.addEventListener('click', () => {
+    delete root.catalog_scope;
+    document.querySelector('#playlist-analysis-scope').hidden = true;
+    save();
+  });
   form.addEventListener('submit', save);
   renderSort(); render();
 }
