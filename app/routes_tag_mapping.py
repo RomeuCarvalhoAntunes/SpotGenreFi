@@ -25,6 +25,7 @@ from app.taxonomy import normalize
 from app.domain import eligible
 from app.track_data import album_images
 from app.tag_families import family_for
+from app.tag_policy import TAG_USES
 
 
 def tag_mapping_routes(service, render, redirect):
@@ -45,8 +46,13 @@ def tag_mapping_routes(service, render, redirect):
         state: str = "all",
         scope: str = "recording",
         page: int = 1,
+        use: str = "all",
     ):
-        if state not in STATES or scope not in {"recording", "context"}:
+        if (
+            state not in STATES
+            or scope not in {"recording", "context"}
+            or use not in TAG_USES
+        ):
             raise ValueError("Filtro de tags inválido.")
         with db.session() as session:
             genres, tracks, evidence, drafts, rows = data(session)
@@ -75,6 +81,7 @@ def tag_mapping_routes(service, render, redirect):
                 else row["release"] or row["artist"]
             )
             and (state == "all" or row["state"] == state)
+            and (use == "all" or row["use"] == use)
             and query in search_text(row)
         ]
         items.sort(
@@ -99,11 +106,15 @@ def tag_mapping_routes(service, render, redirect):
             selected_state=state,
             selected_scope=scope,
             states=STATES,
-            query_string=urlencode({"q": q, "state": state, "scope": scope}),
+            uses=TAG_USES,
+            selected_use=use,
+            query_string=urlencode(
+                {"q": q, "state": state, "scope": scope, "use": use}
+            ),
             direct_tags=len(direct),
-            direct_tracks=len(set().union(*(row["recording"] for row in direct)))
-            if direct
-            else 0,
+            direct_tracks=(
+                len(set().union(*(row["recording"] for row in direct))) if direct else 0
+            ),
             drafts_count=sum(row["draft"] is not None for row in rows.values()),
         )
 
@@ -317,9 +328,7 @@ def tag_mapping_routes(service, render, redirect):
                     outcome = (
                         "ignored"
                         if rule["mode"] == "ignore"
-                        else "automatic"
-                        if decision.status == "automatic"
-                        else "review"
+                        else "automatic" if decision.status == "automatic" else "review"
                     )
                 counts[outcome] += 1
                 results.append(

@@ -10,6 +10,7 @@ from app.providers import recording_tags, context_tags
 from app.taxonomy import REFERENCES, normalize
 from app.review_reasons import CONTEXT_REASON
 from app.tag_families import family_candidates
+from app.tag_policy import genre_terms
 from app.language_resolution import resolve_language
 
 
@@ -109,7 +110,8 @@ def classify(
             and normalize(tag) in suppressed
         )
     }
-    album_tags = {normalize(tag) for item in payloads for tag in context_tags(item)}
+    tags = genre_terms(tags)
+    album_tags = genre_terms(tag for item in payloads for tag in context_tags(item))
     if "pagode baiano" in tags:
         return Decision(
             "suggested",

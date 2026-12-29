@@ -10,6 +10,7 @@ from app.evidence import fresh
 from app.providers import context_tags, recording_tags
 from app.taxonomy import normalize
 from app.tag_families import family_for, family_targets
+from app.tag_policy import tag_use, metadata_use, TAG_USES
 
 DRAFT_KEY = "lastfm_tag_drafts"
 MODES = {
@@ -87,16 +88,26 @@ def inventory(tracks, evidence, genres, drafts, *, as_of=None):
         row["existing"] = aliases[tag]
         row["family"] = family_for(tag)
         row["family_targets"] = family_targets(tag, genres)
+        row["use"] = tag_use(
+            tag,
+            existing=row["existing"],
+            family=row["family_targets"],
+            proposal=row["research"],
+            draft=row["draft"],
+        )
+        row["use_label"] = TAG_USES[row["use"]]
         row["state"] = (
             "draft"
             if row["draft"]
-            else "existing"
-            if row["existing"]
-            else "family"
-            if row["family_targets"]
-            else "researched"
-            if row["research"]
-            else "unmapped"
+            else (
+                "existing"
+                if row["existing"]
+                else (
+                    "family"
+                    if row["family_targets"]
+                    else "researched" if row["research"] else "unmapped"
+                )
+            )
         )
     return rows
 
@@ -108,19 +119,27 @@ def default_rule(tag, row, genres):
     targets = (
         row["existing"]
         if row and row["existing"]
-        else row["family_targets"]
-        if row and row["family_targets"]
-        else proposal.get("genre_targets", [])
-        if proposal
-        else []
+        else (
+            row["family_targets"]
+            if row and row["family_targets"]
+            else proposal.get("genre_targets", []) if proposal else []
+        )
     )
     targets = [key for key in targets if key in genres and not genres[key].archived]
+    if metadata_use(tag):
+        targets = []
     approved = proposal.get("language_rules", []) if proposal else []
     return {
         "tag": tag,
-        "mode": "automatic"
-        if approved or (row and row["family_targets"])
-        else "suggest",
+        "mode": (
+            "ignore"
+            if metadata_use(tag)
+            else (
+                "automatic"
+                if approved or (row and row["family_targets"])
+                else "suggest"
+            )
+        ),
         "genre_ids": targets,
         "languages": sorted({item["language"] for item in approved}),
         "note": proposal["note"] if proposal else "",
@@ -153,6 +172,10 @@ def validate_rule(rule, genres):
         for code in languages
     ):
         raise ValueError("Use idiomas definidos nas condições.")
+    if rule["mode"] != "ignore" and metadata_use(tag):
+        raise ValueError(
+            "Esta tag descreve idioma, origem, época ou contexto. Não pode definir um gênero; o dado original permanece salvo."
+        )
     if rule["mode"] == "automatic":
         if not ids:
             raise ValueError("A classificação automática exige um gênero de destino.")
@@ -195,7 +218,7 @@ def mapping_candidates(track, evidence, genres, rules, as_of, *, language=None):
         if rule["tag"] not in direct:
             continue
         suppressed.add(rule["tag"])
-        if rule["mode"] == "ignore":
+        if rule["mode"] == "ignore" or metadata_use(rule["tag"]):
             continue
         for key in rule["genre_ids"]:
             genre = genres.get(key)
