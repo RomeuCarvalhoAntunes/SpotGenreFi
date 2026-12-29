@@ -32,8 +32,16 @@ if (root) {
       const link = document.createElement('a');
       link.href = `/library/source/${encodeURIComponent(input.value)}?selection_only=true`;
       link.dataset.modalUrl = link.href;
-      link.textContent = input.closest('[data-source-card]').querySelector('h2').textContent;
-      link.setAttribute('aria-label', `Ver músicas de ${link.textContent}`);
+      const row = input.closest('[data-source-card]');
+      const name = row.querySelector('h2').textContent;
+      const cover = row.querySelector('img.playlist-choice-cover');
+      const thumbnail = cover ? cover.cloneNode(false) : document.createElement('span');
+      thumbnail.className = 'selection-advisory-cover';
+      if (cover) { thumbnail.width = 32; thumbnail.height = 32; thumbnail.alt = ''; thumbnail.loading = 'lazy'; }
+      else { const icon = row.querySelector('.playlist-choice-placeholder svg'); if (icon) thumbnail.append(icon.cloneNode(true)); thumbnail.setAttribute('aria-hidden', 'true'); }
+      const label = document.createElement('span'); label.textContent = name;
+      link.append(thumbnail, label);
+      link.setAttribute('aria-label', `Ver músicas de ${name}`);
       li.append(link); return li;
     });
     warning.querySelector('[data-warning-playlists]').replaceChildren(...rows.slice(0, 5));
@@ -61,18 +69,23 @@ if (root) {
     root.querySelectorAll('[data-playlist-selection-context]').forEach(element => {
       element.hidden = !playlistMode || confirming;
     });
-    const total = root.querySelector('[data-library-total]');
-    if (total) total.hidden = mode !== 'whole' || confirming;
     const followedLabel = `${externalCount} ${externalCount === 1 ? 'playlist seguida' : 'playlists seguidas'}`;
-    const message = mode === 'whole' ? `Esta opção também inclui ${followedLabel}. Muitas músicas novas podem aumentar bastante o tempo; os dados salvos serão reutilizados.` : `${followedLabel} na seleção. O tempo depende das músicas novas; dados já encontrados serão reutilizados.`;
+    const message = mode === 'whole'
+      ? (externalCount ? 'Muitas faixas novas podem aumentar bastante o tempo de enriquecimento. Os dados já encontrados serão reutilizados.' : 'Serão consideradas suas músicas curtidas e as playlists disponíveis na sua conta.')
+      : `${followedLabel} na seleção. O tempo depende das músicas novas; dados já encontrados serão reutilizados.`;
     for (const warning of root.querySelectorAll('[data-selection-warning]')) {
       const place = warning.dataset.selectionWarning;
       const active = place === 'confirm' ? playlistMode && confirming : mode === place && !confirming;
-      warning.hidden = !active || !externalCount;
+      const visible = active && (externalCount > 0 || place === 'whole');
+      warning.hidden = !visible;
+      warning.dataset.tone = externalCount ? 'warning' : 'info';
+      const heading = warning.querySelector('[data-warning-title]');
+      const headingText = place === 'whole' ? (externalCount ? `${followedLabel} também ${externalCount === 1 ? 'será incluída' : 'serão incluídas'}` : 'Biblioteca toda selecionada') : 'Playlists seguidas podem aumentar bastante o tempo de enriquecimento.';
+      if (heading.textContent !== headingText) heading.textContent = headingText;
       const detail = warning.querySelector('[data-warning-message]');
-      const text = active && externalCount ? message : '';
+      const text = visible ? message : '';
       if (detail.textContent !== text) detail.textContent = text;
-      if (active && externalCount) renderFollowedNames(warning, externalSources);
+      if (visible) renderFollowedNames(warning, externalSources);
     }
   }
 
@@ -99,7 +112,8 @@ if (root) {
     const hint = root.ownerDocument.querySelector('[data-selection-action-hint]');
     const hintText = actionHint(valid);
     if (hint && hint.textContent !== hintText) hint.textContent = hintText;
-    next.textContent = submitting ? 'Continuando…' : confirming ? (mode === 'tracks' ? 'Confirmar e continuar' : 'Importar e continuar') : 'Próximo';
+    const nextLabel = next.querySelector('[data-selection-next-label]');
+    nextLabel.textContent = submitting ? 'Continuando…' : confirming ? (mode === 'tracks' ? 'Confirmar e continuar' : 'Importar e continuar') : 'Próximo';
     back.hidden = !confirming;
     back.disabled = submitting;
     root.querySelector('[data-selection-track-count]').textContent = `${selected.size} músicas selecionadas.`;
@@ -115,7 +129,6 @@ if (root) {
     mode = button.dataset.selectionMode;
     root.querySelectorAll('[data-selection-mode]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
     root.querySelectorAll('[data-selection-pane]').forEach(pane => { pane.hidden = pane.dataset.selectionPane !== mode; });
-    root.querySelector('[data-selection-empty]').hidden = true;
     if (sourceForm && mode !== 'tracks') {
       sourceForm.querySelector('[data-source-mode]').value = mode === 'whole' ? 'all' : 'selected';
       sourceForm.querySelectorAll('input[name="sources"]:not(:disabled)').forEach(input => { input.checked = mode === 'whole' || playlistChoice.includes(input.value); });

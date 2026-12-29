@@ -4,7 +4,7 @@
 {% block title %}Análise · Selecionar músicas{% endblock %}
 {% block content %}
 <section class="analysis-selection" data-analysis-selection data-connected="{{ '1' if connected else '0' }}" data-busy="{{ '1' if busy else '0' }}">
-  <header class="page-heading"><div><p class="eyebrow">Análise · primeiro passo</p><h1>O que você quer enriquecer?</h1><p class="lead">Escolha a biblioteca toda, algumas playlists ou músicas específicas.</p></div>{% if wizard_context and wizard_context.selected %}<a href="/analysis/resume" class="button secondary">Retomar análise anterior</a>{% endif %}</header>
+  <header class="page-heading"><div><p class="eyebrow">Análise · primeiro passo</p><h1>O que você quer enriquecer?</h1></div>{% if wizard_context and wizard_context.selected %}<a href="/analysis/resume" class="button secondary">Retomar análise anterior</a>{% endif %}</header>
   {% if not connected %}<div class="notice"><p>Conecte sua conta Spotify para selecionar as músicas.</p><a href="/auth/start" class="button">Conectar Spotify</a></div>{% endif %}
   <div data-selection-choose>
     <div class="selection-modes" aria-label="Como selecionar as músicas">
@@ -12,9 +12,7 @@
       <button type="button" class="selection-mode" data-selection-mode="playlists" aria-pressed="false" {% if not connected %}disabled{% endif %}>{{ nav_icon('playlist') }}<strong>Playlists e curtidas</strong><span>Escolha quais playlists entram nesta análise.</span></button>
       <button type="button" class="selection-mode" data-selection-mode="tracks" aria-pressed="false" {% if not connected %}disabled{% endif %}>{{ nav_icon('music') }}<strong>Músicas específicas</strong><span>Selecione faixas do catálogo já importado.</span></button>
     </div>
-    {% if connected %}<div class="selection-library-total" data-library-total hidden><strong>{{ external_playlist_total }}</strong><span>{{ 'playlist externa identificada' if external_playlist_total == 1 else 'playlists externas identificadas' }} na sua biblioteca</span>{% if unknown_playlist_total %}<small>{{ unknown_playlist_total }} playlists ainda sem proprietário confirmado. Atualize as playlists para conferir.</small>{% else %}<small>Conforme a última atualização do Spotify.</small>{% endif %}</div>{% endif %}
-    <p class="selection-instruction" data-selection-empty>Escolha uma opção acima para continuar.</p>
-    <section class="panel selection-pane" data-selection-pane="whole" hidden><h2>Enriquecer toda a biblioteca</h2><p>Vamos importar suas músicas curtidas e todas as playlists disponíveis à sua conta, incluindo as externas. Faixas repetidas entram uma vez no catálogo.</p>{{ selection_notice("whole") }}<p class="form-help">A busca de tags, idiomas e datas só será iniciada na próxima etapa.</p></section>
+    <section class="selection-pane selection-whole-pane" data-selection-pane="whole" hidden>{{ selection_notice("whole", unknown_playlist_total) }}</section>
     {% if connected %}
     <form method="post" action="/jobs/import" id="source-selection-form">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="import_only" value="1"><input type="hidden" name="scope" value="sources"><input type="hidden" name="source_mode" value="selected" data-source-mode>
