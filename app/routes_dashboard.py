@@ -35,8 +35,8 @@ TITLES = {
     "catalog": "Músicas únicas do catálogo",
     "liked": "Músicas curtidas importadas",
     "playlists": "Playlists da conta",
-    "imported-playlists": "Listas importadas",
-    "shared": "Músicas em mais de uma lista",
+    "imported-playlists": "Playlists importadas",
+    "shared": "Músicas em mais de uma playlist",
     "duplicates": "Possíveis duplicatas",
     "local": "Arquivos locais",
     "languages": "Músicas com idioma definido",
@@ -98,7 +98,7 @@ def dashboard_routes(service, render):
             rows, groups, playlists = [], [], []
             title, note = (
                 TITLES[kind],
-                "Dados do catálogo importado. Nenhuma análise é iniciada ao abrir esta lista.",
+                "Dados do catálogo importado. Nenhuma análise é iniciada ao abrir estes dados.",
             )
             if kind in {"playlists", "imported-playlists"}:
                 playlists = [
@@ -285,7 +285,7 @@ def dashboard_routes(service, render):
             tracks, origins, origin_map = load(session)
             item = sources(session, origins).get(identity)
             if item is None:
-                raise ValueError("Lista não encontrada nos dados disponíveis.")
+                raise ValueError("Playlist não encontrada nos dados disponíveis.")
             uris = {o.track_uri for o in origins if o.source_id == identity}
             rows = sorted(
                 (t for t in tracks if t.uri in uris),
@@ -302,7 +302,7 @@ def dashboard_routes(service, render):
             "_dashboard_details.html",
             kind="source",
             title=item["name"],
-            note="Somente músicas importadas desta lista. A consulta não sincroniza nem altera dados.",
+            note="Somente músicas importadas desta playlist. A consulta não sincroniza nem altera dados.",
             items=items,
             total=total,
             page=page,

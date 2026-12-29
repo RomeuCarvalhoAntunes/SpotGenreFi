@@ -92,7 +92,7 @@ def dashboard_view(stats):
             "library": [
                 ring(
                     "imported-lists",
-                    "Listas importadas",
+                    "Playlists importadas",
                     stats.get("imported_playlists", 0),
                     stats.get("spotify_playlists"),
                     "Playlists com músicas no catálogo.",
@@ -102,7 +102,7 @@ def dashboard_view(stats):
                 ),
                 ring(
                     "shared",
-                    "Em mais de uma lista",
+                    "Em mais de uma playlist",
                     stats.get("shared_tracks", 0),
                     total,
                     "Músicas presentes em mais de uma playlist ou nas curtidas.",
