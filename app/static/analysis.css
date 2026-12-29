@@ -236,6 +236,15 @@ button.selection-mode[aria-pressed='true'] { border-color: var(--green); box-sha
 }
 .analysis-selection [data-selection-bulk] { min-width: 160px; }
 .analysis-selection :is(.playlist-followed-select select, .playlist-picker-search input) {
-  box-sizing: border-box; min-height: 42px; font-size: .875rem; line-height: 1.25;
+  box-sizing: border-box; height: 42px; min-height: 42px; margin: 0; border-radius: 9px; font-size: .875rem; line-height: 1.25;
 }
 .analysis-selection[data-selection-active='true'] button.selection-mode { min-height: 42px; }
+
+/* Os controles sem rótulo visível não recebem a margem dos campos de formulário. */
+.analysis-selection .playlist-picker-header :is(.playlist-followed-select, .playlist-picker-search) {
+  display: flex; align-items: center; margin: 0;
+}
+.analysis-selection .playlist-inline-actions > button { height: 42px; }
+@media (max-width: 700px) {
+  .analysis-selection .playlist-followed-select select { width: 100%; }
+}
