@@ -1,10 +1,11 @@
 // Mensagens públicas compartilhadas; detalhes técnicos ficam fora da interface.
 export class SiteError extends Error {}
+class ConnectionError extends Error {}
 
 export function errorMessage(error, { submitting = false } = {}) {
   if (error instanceof SiteError) return error.message;
   if (navigator.onLine === false) return 'Você está sem conexão. Reconecte-se e tente novamente.';
-  if (error instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(error?.message || '')) {
+  if (error instanceof ConnectionError || /failed to fetch|networkerror|load failed/i.test(error?.message || '')) {
     return submitting
       ? 'A conexão com o GenreFi foi interrompida. Não foi possível confirmar se a ação foi concluída. Confira o resultado antes de enviá-la novamente.'
       : 'Não foi possível conectar ao GenreFi. Verifique se o sistema está rodando e tente novamente em alguns instantes.';
@@ -43,4 +44,46 @@ export async function checkResponse(response, expected) {
   }
   if (!type.includes(expected)) throw new SiteError('O sistema retornou uma resposta inesperada. Atualize a página e tente novamente.');
   return response;
+}
+
+
+export function createError(message, title = 'Não foi possível concluir') {
+  const container = document.createElement('div');
+  container.className = 'site-status site-status-error'; container.setAttribute('role', 'alert');
+  const symbol = document.createElement('span'); symbol.className = 'site-status-symbol'; symbol.setAttribute('aria-hidden', 'true');
+  const content = document.createElement('div');
+  const heading = document.createElement('h2'); heading.textContent = title;
+  const detail = document.createElement('p'); detail.textContent = message;
+  content.append(heading, detail); container.append(symbol, content);
+  return container;
+}
+
+
+export async function readJson(response) {
+  try {
+    const data = await response.json();
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error();
+    return data;
+  }
+  catch { throw new SiteError('Os dados chegaram incompletos ou em um formato inesperado. Atualize a página e tente novamente.'); }
+}
+
+export async function fetchSite(url, options = {}) {
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  const parent = options.signal;
+  if (parent?.aborted) controller.abort();
+  else parent?.addEventListener('abort', cancel, { once: true });
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 45000);
+  try { return await fetch(url, { ...options, signal: controller.signal }); }
+  catch (error) {
+    if (timedOut) throw new SiteError(options.method === 'POST'
+      ? 'O sistema demorou a responder. Não foi possível confirmar se a ação foi concluída. Confira o resultado antes de enviá-la novamente.'
+      : 'O sistema demorou a responder. Aguarde um pouco e tente novamente.');
+    if (error instanceof TypeError) throw new ConnectionError();
+    throw error;
+  } finally {
+    clearTimeout(timer); parent?.removeEventListener('abort', cancel);
+  }
 }

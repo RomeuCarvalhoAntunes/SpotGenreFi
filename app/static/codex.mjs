@@ -1,4 +1,4 @@
-import { checkResponse, errorMessage } from './errors.mjs';
+import { fetchSite, readJson, checkResponse, errorMessage } from './errors.mjs';
 
 const panel = document.querySelector('#codex-connection');
 if (panel) {
@@ -30,9 +30,9 @@ if (panel) {
     if (waiting) timer = setTimeout(() => refresh(true), 3000);
   }
   async function call(path, method = 'GET') {
-    const response = await fetch(`/languages/codex/${path}`, {method, credentials: 'same-origin', cache: 'no-store', headers: {Accept: 'application/json', ...(method === 'POST' ? {'X-CSRF-Token': csrf} : {})}});
+    const response = await fetchSite(`/languages/codex/${path}`, {method, credentials: 'same-origin', cache: 'no-store', headers: {Accept: 'application/json', ...(method === 'POST' ? {'X-CSRF-Token': csrf} : {})}});
     await checkResponse(response, 'application/json');
-    const data = await response.json();
+    const data = await readJson(response);
     return data;
   }
   async function refresh(loadModels = false) {

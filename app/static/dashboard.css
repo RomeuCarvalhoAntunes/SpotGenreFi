@@ -398,9 +398,11 @@ html[data-motion='paused'] [data-reveal], html[data-motion='reduced'] [data-reve
   .dashboard-home .dashboard-ring-grid { gap: 1rem; }
 }
 
-.ring-tone-red { --ring-color: #c95757; }
+.ring-tone-red { --ring-color: var(--error, #c95757); }
 
 .dashboard-tab-panel > .dashboard-genres { margin-top: 0; }
 @media (max-width: 700px) {
   .dashboard-home-tabs { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+.dashboard-ring-card > [data-ring-label] { margin-bottom: .85rem; font-size: .7rem; white-space: normal; }

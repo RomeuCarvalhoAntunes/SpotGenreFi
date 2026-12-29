@@ -12,6 +12,7 @@ import time
 from urllib.parse import quote, urlencode, urlparse
 
 from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import (
     FileResponse,
     HTMLResponse,
@@ -254,6 +255,14 @@ def create_app(settings=None):
         response.status_code = status
         return response
 
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request, error):
+        return public_error(
+            request,
+            "Há dados inválidos ou incompletos nesta solicitação. Confira os campos e tente novamente.",
+            422,
+        )
+
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request, error):
         messages = {
@@ -303,6 +312,18 @@ def create_app(settings=None):
         )
         response.status_code = 409
         return response
+
+    @app.get("/components", response_class=HTMLResponse)
+    def components(request: Request):
+        return render(
+            request, "components.html", dashboard=dashboard_view(service.dashboard())
+        )
+
+    @app.get("/components/preview/{state}", response_class=HTMLResponse)
+    def component_preview(request: Request, state: str):
+        if state not in {"loading", "error", "empty"}:
+            raise ValueError("Componente não encontrado.")
+        return render(request, "_component_preview.html", state=state)
 
     @app.get("/health")
     def health():

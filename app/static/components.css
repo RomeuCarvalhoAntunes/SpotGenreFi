@@ -1,0 +1,21 @@
+:root { --error: #c95757; }
+.site-status { display: flex; align-items: flex-start; gap: 1rem; padding: 1.3rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.site-status-error { border-color: var(--error); background: color-mix(in srgb,var(--error) 7%,var(--surface)); }
+.site-status-symbol { display: block; flex: 0 0 32px; width: 32px; height: 32px; background: currentColor; mask: url('/static/icons/music-off.svg') center/contain no-repeat; }
+.site-status-error .site-status-symbol, .site-status-error h2 { color: var(--error); }
+.site-status h2 { margin: 0 0 .5rem; font-size: 1rem; line-height: 1.5; }
+.site-status p { margin: 0; font-size: .9rem; line-height: 1.7; }
+.site-status + button { margin-top: 1.25rem; }
+#dialog-content > .site-status { margin-bottom: 1rem; }
+.component-section { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.component-section > h2 { margin-bottom: 1rem; }
+.component-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1.35rem; }
+.component-card { padding: 1.5rem; border: 1px solid var(--line); border-radius: 12px; min-width: 0; background: var(--surface); }
+.component-card > h3 { margin: 0 0 1rem; }
+.component-card .site-loading { min-height: 180px; padding: 1rem; }
+.component-icon-grid { display: flex; flex-wrap: wrap; gap: 1rem; }
+.component-icon-grid > span { display: inline-flex; align-items: center; gap: .6rem; padding: .7rem 1rem; border: 1px solid var(--line); border-radius: 8px; }
+.component-preview { min-height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 1rem; }
+.component-preview .site-loading { min-height: 240px; }
+@media (max-width: 1000px) { .component-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 700px) { .component-grid { grid-template-columns: 1fr; } }

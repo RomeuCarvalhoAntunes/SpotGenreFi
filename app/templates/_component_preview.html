@@ -1,0 +1,10 @@
+{% from "_loading.html" import loading %}
+{% from "_status.html" import status_message %}
+<div data-modal-content data-popup-title="Prévia de componente">
+  <div class="component-preview">
+    <p class="eyebrow">Demonstração visual · sem consulta externa</p>
+    {% if state == 'loading' %}{{ loading() }}<p class="form-help">A animação permanece ativa nesta prévia para conferir o tamanho estável do popup.</p>
+    {% elif state == 'error' %}{{ status_message('Não foi possível conectar ao GenreFi. Verifique se o sistema está rodando e tente novamente.', live=false) }}
+    {% else %}{{ status_message('Nenhuma música encontrada com os filtros selecionados.', title='Nenhum resultado', tone='empty', live=false) }}{% endif %}
+  </div>
+</div>

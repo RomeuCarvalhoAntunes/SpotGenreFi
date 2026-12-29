@@ -1,5 +1,5 @@
 import { createLoading } from './loading.mjs';
-import { checkResponse, errorMessage, SiteError } from './errors.mjs';
+import { fetchSite, readJson, checkResponse, errorMessage, SiteError, createError } from './errors.mjs';
 
 const dialog = document.querySelector('#detail-dialog');
 const body = document.querySelector('#dialog-content');
@@ -33,18 +33,20 @@ async function open(value, replace = false, options = {}, preserveForm = false) 
   if (!replace && current) history.push(preserveForm ? { url: current, nodes: [...body.childNodes], title: title.textContent, scroll: body.scrollTop } : current);
   current = url.href;
   request?.abort(); request = new AbortController();
+  const activeRequest = request;
   body.setAttribute('aria-busy', 'true');
   body.replaceChildren(createLoading('Carregando detalhes…')); title.textContent = 'Detalhes'; back.hidden = history.length === 0;
   if (opening) dialog.showModal();
   try {
-    const response = await fetch(url, { ...options, signal: request.signal, headers: { Accept: 'text/html' } });
+    const response = await fetchSite(url, { ...options, signal: activeRequest.signal, headers: { Accept: 'text/html' } });
+    if (activeRequest.signal.aborted || request !== activeRequest) return;
     await checkResponse(response, 'text/html');
     if (response.ok) current = response.url;
-    install(await response.text());
+    const html = await response.text();
+    if (!activeRequest.signal.aborted) install(html);
   } catch (error) {
-    if (error.name !== 'AbortError') {
-      const message = document.createElement('p'); message.setAttribute('role', 'alert');
-      message.textContent = errorMessage(error, { submitting: options.method === 'POST' });
+    if (error.name !== 'AbortError' && !activeRequest.signal.aborted) {
+      const message = createError(errorMessage(error, { submitting: options.method === 'POST' }));
       body.replaceChildren(message);
       if (!options.method || options.method === 'GET') {
         const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'secondary'; retry.textContent = 'Tentar novamente';
@@ -52,7 +54,7 @@ async function open(value, replace = false, options = {}, preserveForm = false) 
       }
       back.hidden = history.length === 0;
     }
-  } finally { body.removeAttribute('aria-busy'); }
+  } finally { if (request === activeRequest) body.removeAttribute('aria-busy'); }
 }
 document.addEventListener('click', (event) => {
   const link = event.target.closest('[data-modal-url]');
@@ -100,15 +102,20 @@ body?.addEventListener('submit', async (event) => {
   const action = sameOrigin(event.submitter?.hasAttribute('formaction') ? event.submitter.formAction : form.action);
   if (action.pathname.startsWith('/jobs/')) return;
   event.preventDefault();
+  if (form.dataset.submitting === '1') return;
   if (event.submitter?.hasAttribute('data-modal-push')) {
     open(action, false, { method: 'POST', body: new FormData(form, event.submitter) }, true);
     return;
   }
+  form.dataset.submitting = '1';
+  const submitter = event.submitter;
+  const payload = new FormData(form, submitter);
+  if (submitter) submitter.disabled = true;
   try {
-    const response = await fetch(action, { method: 'POST', body: new FormData(form, event.submitter), headers: { Accept: 'text/html' } });
+    const response = await fetchSite(action, { method: 'POST', body: payload, headers: { Accept: 'text/html' } });
     await checkResponse(response, 'text/html');
     current = response.url; install(await response.text());
   } catch (error) {
-    const message = document.createElement('p'); message.setAttribute('role', 'alert'); message.textContent = errorMessage(error, { submitting: true }); body.querySelector('[data-request-error]')?.remove(); message.dataset.requestError = '1'; body.prepend(message);
-  }
+    const message = createError(errorMessage(error, { submitting: true })); body.querySelector('[data-request-error]')?.remove(); message.dataset.requestError = '1'; body.prepend(message);
+  } finally { delete form.dataset.submitting; if (submitter) submitter.disabled = false; }
 });

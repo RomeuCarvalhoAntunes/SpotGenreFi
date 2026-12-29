@@ -1,4 +1,4 @@
-import { checkResponse, errorMessage } from './errors.mjs';
+import { fetchSite, readJson, checkResponse, errorMessage, createError } from './errors.mjs';
 
 const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
 const themeButton = document.querySelector('#theme-toggle');
@@ -20,9 +20,9 @@ async function refreshProgress() {
   if (polling || document.hidden) return;
   polling = true;
   try {
-    const response = await fetch(document.querySelector('[data-analysis-home]') ? '/api/progress?analysis=1' : '/api/progress', { headers: { Accept: 'application/json' } });
+    const response = await fetchSite(document.querySelector('[data-analysis-home]') ? '/api/progress?analysis=1' : '/api/progress', { headers: { Accept: 'application/json' } });
     await checkResponse(response, 'application/json');
-    const data = await response.json();
+    const data = await readJson(response);
     document.querySelector('#connection-notice')?.remove();
     document.querySelector('#global-job')?.removeAttribute('title');
     if (data.connected === false && document.body.dataset.connected === '1') {
@@ -73,8 +73,8 @@ async function refreshProgress() {
     const global = document.getElementById('global-job');
     if (global) { global.textContent = 'Sem atualização do painel'; global.title = errorMessage(error); }
     let notice = document.querySelector('#connection-notice');
-    if (!notice) { notice = document.createElement('p'); notice.id = 'connection-notice'; notice.className = 'notice-text'; notice.setAttribute('role', 'status'); document.querySelector('#main')?.prepend(notice); }
-    notice.textContent = errorMessage(error) + ' Os números exibidos são da última atualização. A conexão será tentada novamente automaticamente.';
+    if (!notice) { notice = createError('', 'Painel sem atualização'); notice.id = 'connection-notice'; notice.setAttribute('role', 'status'); document.querySelector('#main')?.prepend(notice); }
+    notice.querySelector('p').textContent = errorMessage(error) + ' Os números exibidos são da última atualização. A conexão será tentada novamente automaticamente.';
   } finally {
     polling = false;
   }

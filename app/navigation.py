@@ -7,6 +7,7 @@ MAIN_LINKS = (
     ("analysis", "/analysis", "Análise", "waveform"),
     ("playlists", "/playlists", "Playlists", "playlist"),
     ("settings", "/settings", "Configurações", "settings"),
+    ("components", "/components", "Componentes · temporário", "components"),
 )
 ANALYSIS_STEPS = (
     ("library", "/library", "Biblioteca"),
@@ -33,7 +34,9 @@ def within(path, prefix):
 
 
 def navigation(path, *, preview_kind=None):
-    if within(path, "/settings") or within(path, "/auth"):
+    if within(path, "/components"):
+        section, active = "components", ""
+    elif within(path, "/settings") or within(path, "/auth"):
         section, active = "settings", ""
     elif any(
         within(path, prefix)

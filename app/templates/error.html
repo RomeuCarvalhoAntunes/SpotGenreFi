@@ -1,8 +1,8 @@
 {% extends "base.html" %}{% block title %}Confira a operação{% endblock %}{% block content %}
+{% from "_status.html" import status_message %}
 <section class="panel narrow">
-  <h1>Confira a operação</h1>
-  <p class="lead">{{ message }}</p>
-  <div class="actions">
+  {{ status_message(message) }}
+  <div class="actions section">
     <a href="/" class="button secondary">Voltar à visão geral</a>
     <a href="/settings">Configurações</a>
   </div>

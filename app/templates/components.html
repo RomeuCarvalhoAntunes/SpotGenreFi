@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_loading.html" import loading %}
+{% from "_status.html" import status_message %}
+{% from "_dashboard_rings.html" import rings %}
+{% from "_icons.html" import nav_icon %}
+{% block title %}Componentes{% endblock %}
+{% block content %}
+<div class="dashboard-home">
+  <header class="page-heading"><div><p class="eyebrow">Página temporária</p><h1>Componentes do GenreFi</h1><p class="lead">Prévia dos elementos usados no site. Os estados abaixo são demonstrações visuais; não indicam falhas reais nem iniciam análises.</p></div></header>
+  <section class="component-section"><h2>Estados de carregamento e resposta</h2>
+    <div class="component-grid">
+      <div class="component-card"><h3>Carregando</h3>{{ loading() }}<a href="/components/preview/loading" data-modal-url="/components/preview/loading">Ver no popup</a></div>
+      <div class="component-card"><h3>Erro de conexão</h3>{{ status_message('Não foi possível conectar ao GenreFi. Verifique se o sistema está rodando e tente novamente.', live=false) }}<p><a href="/components/preview/error" data-modal-url="/components/preview/error">Ver no popup</a></p></div>
+      <div class="component-card"><h3>Sem resultados</h3>{{ status_message('Nenhuma música encontrada com os filtros selecionados.', title='Nenhum resultado', tone='empty', live=false) }}<p><a href="/components/preview/empty" data-modal-url="/components/preview/empty">Ver no popup</a></p></div>
+    </div>
+  </section>
+  <section class="component-section"><h2>Indicadores em anel</h2><p>Os valores desta seção são os dados reais do catálogo, apenas apresentados como referência visual.</p>{{ rings(dashboard.rings.overview, dashboard.spotify_share) }}<div class="section">{{ rings(dashboard.rings.missing[:3], dashboard.spotify_share) }}</div></section>
+  <section class="component-section"><h2>Botões e labels</h2><div class="component-card"><div class="actions"><button type="button" data-modal-url="/components/preview/error">Abrir prévia de erro</button><button type="button" class="secondary" data-modal-url="/components/preview/loading">Abrir prévia de loading</button><button type="button" disabled>Indisponível</button></div><div class="actions section"><span class="badge success">Concluído</span><span class="badge muted">Do Spotify para o app</span><span class="badge muted">Do app para o Spotify</span><span class="badge muted">Temporário</span></div></div></section>
+  <section class="component-section"><h2>Ícones</h2><div class="component-icon-grid"><span><i class="site-status-symbol" aria-hidden="true"></i>Mudo · nota musical riscada</span>{% for name,label in [('overview','Visão geral'),('library','Biblioteca'),('waveform','Análise'),('tags','Tags'),('playlist','Playlists'),('settings','Configurações'),('components','Componentes')] %}<span>{{ nav_icon(name) }}{{ label }}</span>{% endfor %}</div></section>
+</div>
+{% endblock %}
