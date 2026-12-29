@@ -338,8 +338,8 @@ html[data-motion='paused'] [data-reveal], html[data-motion='reduced'] [data-reve
 @media (max-width: 360px) { .dashboard-ring-card { grid-template-columns: 112px minmax(0,1fr); column-gap: .65rem; } .dashboard-ring-visual { width: 112px; } }
 
 /* Abas com rótulos mais legíveis e área selecionada confortável. */
-.dashboard-home-tabs { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .6rem; padding: .4rem; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
-.dashboard-home-tabs a { justify-content: center; min-height: 52px; padding: .85rem 1.25rem; border: 1px solid transparent; border-radius: 8px; font-size: .95rem; line-height: 1.5; text-align: center; }
+.dashboard-home-tabs { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .6rem; padding: .4rem; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
+.dashboard-home-tabs a { justify-content: center; min-height: 52px; padding: .85rem .75rem; border: 1px solid transparent; border-radius: 8px; font-size: .95rem; line-height: 1.5; text-align: center; }
 .dashboard-home-tabs a[aria-current='page'] { background: var(--surface); border-color: var(--line); box-shadow: inset 0 -2px var(--green); font-weight: 650; }
 .dashboard-profile-updated { max-width: 23ch; text-align: right; line-height: 1.65; }
 .dashboard-ring-card h2 { font-size: 1rem; line-height: 1.55; font-weight: 600; }

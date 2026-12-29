@@ -336,8 +336,8 @@ def create_app(settings=None):
     @app.get("/", response_class=HTMLResponse)
     def dashboard(request: Request, tab: str = "overview"):
         tab = "analysis" if tab == "statistics" else tab
-        if tab not in {"overview", "library", "genres", "analysis"}:
-            raise ValueError("Selecione Visão geral, Biblioteca, Gêneros ou Análise.")
+        if tab not in {"overview", "library", "genres", "analysis", "enrichment"}:
+            raise ValueError("Selecione Visão geral, Biblioteca, Gêneros, Progresso ou Fontes e tags.")
         stats = service.dashboard()
         return render(
             request,

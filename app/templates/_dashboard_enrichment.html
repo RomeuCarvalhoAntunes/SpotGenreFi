@@ -1,0 +1,8 @@
+<section class="dashboard-analysis-section" aria-labelledby="dashboard-tags-title">
+<header class="section-heading"><div><h2 id="dashboard-tags-title">Tags disponíveis</h2><p>Cada indicador mostra onde encontramos tags, incluindo descrições que não são gêneros. Uma música pode aparecer em vários indicadores; isso não significa que todos os seus dados foram completados.</p></div></header>
+{{ rings(dashboard.rings.tags, dashboard.spotify_share) }}
+</section>
+<section class="dashboard-analysis-section" aria-labelledby="dashboard-services-title">
+<header class="section-heading"><div><h2 id="dashboard-services-title">Dados por serviço</h2><p>Uma música conta uma vez por serviço quando há correspondência salva e válida. Isso não significa que o serviço confirmou seu idioma ou gênero.</p></div></header>
+{{ rings(dashboard.rings.services, dashboard.spotify_share) }}
+</section>

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ {'overview':'Visão geral','library':'Biblioteca','genres':'Gêneros','analysis':'Análise'}.get(selected_tab,'Visão geral') }}{% endblock %}
+{% block title %}{{ {'overview':'Visão geral','library':'Biblioteca','genres':'Gêneros','analysis':'Progresso','enrichment':'Fontes e tags'}.get(selected_tab,'Visão geral') }}{% endblock %}
 {% block content %}
 {% from "_dashboard_rings.html" import rings %}
 <div class="dashboard-home" data-dashboard data-dashboard-tab="{{ selected_tab }}">
@@ -13,14 +13,14 @@
     {% if stats.account.get('updated_at') %}<small class="dashboard-profile-updated">Dados atualizados em {{ stats.account.updated_at }}</small>{% endif %}
     {% else %}<div><p class="eyebrow">Sua biblioteca pessoal</p><h1>Seu Spotify, organizado.</h1><p>Conta desconectada. Os dados aparecerão após conectar pelo menu de configurações.</p></div>{% endif %}
   </header>
-  <nav class="dashboard-tabs dashboard-home-tabs" aria-label="Abas da visão geral">{% for key,label in [('overview','Visão geral'),('library','Biblioteca'),('genres','Gêneros'),('analysis','Análise')] %}<a href="{{ '/' if key == 'overview' else '/?tab=' + key }}" {% if selected_tab == key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+  <nav class="dashboard-tabs dashboard-home-tabs" aria-label="Abas da visão geral">{% for key,label in [('overview','Visão geral'),('library','Biblioteca'),('genres','Gêneros'),('analysis','Progresso'),('enrichment','Fontes e tags')] %}<a href="{{ '/' if key == 'overview' else '/?tab=' + key }}" {% if selected_tab == key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
   <div class="dashboard-session-strip" data-dashboard-session {% if not busy %}hidden{% endif %}><span class="dashboard-connected"><i aria-hidden="true"></i>Em andamento</span><span data-dashboard-session-stage>{{ stats.job.stage if stats.job else 'Preparando' }}</span></div>
   <section class="dashboard-tab-panel" aria-labelledby="dashboard-tab-title">
-    <header class="dashboard-tab-heading"><h2 id="dashboard-tab-title">{{ {'overview':'Visão geral da conta','library':'Sua biblioteca em números','genres':'Gêneros da biblioteca','analysis':'Progresso da organização'}.get(selected_tab) }}</h2><p>{{ {'overview':'Totais da conta e playlists da sua biblioteca.','library':'Playlists, músicas compartilhadas, possíveis repetições e arquivos locais.','genres':'Distribuição das músicas catalogadas entre seus gêneros e subgêneros.','analysis':'Idiomas, classificação, tags e datas registrados no catálogo.'}.get(selected_tab) }}</p></header>
+    <header class="dashboard-tab-heading"><h2 id="dashboard-tab-title">{{ {'overview':'Visão geral da conta','library':'Sua biblioteca em números','genres':'Gêneros da biblioteca','analysis':'Progresso da organização','enrichment':'Fontes e tags disponíveis'}.get(selected_tab) }}</h2><p>{{ {'overview':'Totais da conta e playlists da sua biblioteca.','library':'Playlists, músicas compartilhadas, possíveis repetições e arquivos locais.','genres':'Distribuição das músicas catalogadas entre seus gêneros e subgêneros.','analysis':'Idiomas, datas, arquivos locais e pendências do catálogo.','enrichment':'Tags disponíveis e cobertura dos serviços consultados.'}.get(selected_tab) }}</p></header>
     <div class="live-region" data-live-region>
       <div data-live-error hidden></div>
       <div data-live-data>
-    {% if selected_tab == 'library' %}{% include "_dashboard_library.html" %}{% elif selected_tab == 'genres' %}{% include "_dashboard_genres.html" %}{% elif selected_tab == 'analysis' %}{% include "_dashboard_analysis.html" %}{% else %}{% include "_dashboard_summary.html" %}{% endif %}
+    {% if selected_tab == 'library' %}{% include "_dashboard_library.html" %}{% elif selected_tab == 'genres' %}{% include "_dashboard_genres.html" %}{% elif selected_tab == 'analysis' %}{% include "_dashboard_analysis.html" %}{% elif selected_tab == 'enrichment' %}{% include "_dashboard_enrichment.html" %}{% else %}{% include "_dashboard_summary.html" %}{% endif %}
       </div>
     </div>
   </section>

@@ -146,7 +146,12 @@ genreToggle?.addEventListener('click', () => {
 function updateDashboard(data) {
   const home = document.querySelector('[data-dashboard]');
   if (!home || !data.dashboard) return;
-  const items = [...(data.dashboard.rings[home.dataset.dashboardTab] || []), ...(home.dataset.dashboardTab === 'analysis' ? [...(data.dashboard.rings.services || []), ...(data.dashboard.rings.tags || []), ...(data.dashboard.rings.missing || [])] : []), ...(data.dashboard.genre_rings || [])];
+  const groups = {
+    overview: ['overview'], library: ['library'], analysis: ['analysis', 'missing'],
+    enrichment: ['tags', 'services'], genres: [],
+  };
+  const items = (groups[home.dataset.dashboardTab] || []).flatMap(key => data.dashboard.rings[key] || []);
+  if (home.dataset.dashboardTab === 'genres') items.push(...(data.dashboard.genre_rings || []));
   for (const item of items) {
     const card = home.querySelector(`[data-dashboard-ring="${CSS.escape(item.id)}"]`);
     if (!card) continue;
