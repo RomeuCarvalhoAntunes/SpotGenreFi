@@ -14,6 +14,18 @@ if (root) {
   const clean = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const inputGroup = input => input.closest('[data-source-card]').dataset.sourceGroup;
   let includeFollowed = false;
+  let sourceSelectionStarted = false;
+  function setFollowedPreference(include) {
+    includeFollowed = include;
+    root.querySelector('[data-followed-switch]')?.setAttribute('aria-checked', String(include));
+  }
+  function setFollowedSelection(include) {
+    sourceForm.querySelectorAll('input[name="sources"]:not(:disabled)').forEach(input => {
+      if (inputGroup(input) === 'external') input.checked = include;
+    });
+    // Sempre enviar as marcações reais, sem expandir para todas no servidor.
+    sourceForm.querySelector('[data-source-mode]').value = 'selected';
+  }
   function updateBulkControls() {
     const explicitFollowed = sourceGroup === 'external';
     const option = root.querySelector('[data-include-followed-option]');
@@ -140,7 +152,13 @@ if (root) {
     sync();
   }));
   sourceForm?.addEventListener('change', event => {
-    if (event.target.matches('input[name="sources"]')) sourceForm.querySelector('[data-source-mode]').value = 'selected';
+    if (event.target.matches('input[name="sources"]')) {
+      sourceSelectionStarted = true;
+      sourceForm.querySelector('[data-source-mode]').value = 'selected';
+      if (inputGroup(event.target) === 'external') {
+        setFollowedPreference(checkedSources().some(input => inputGroup(input) === 'external'));
+      }
+    }
     sync();
   });
   root.querySelectorAll('[data-source-group-choice]').forEach(button => button.addEventListener('click', () => {
@@ -154,9 +172,12 @@ if (root) {
   [sourceForm, trackForm].filter(Boolean).forEach(form => form.addEventListener('submit', event => {
     if (!submitting || !confirming) event.preventDefault();
   }));
-  root.querySelector('[data-followed-switch]')?.addEventListener('click', event => {
-    includeFollowed = !includeFollowed;
-    event.currentTarget.setAttribute('aria-checked', String(includeFollowed));
+  root.querySelector('[data-followed-switch]')?.addEventListener('click', () => {
+    setFollowedPreference(!includeFollowed);
+    // Antes da primeira seleção, configura o próximo "Selecionar todas".
+    // Depois, inclui/remove as seguidas imediatamente, sem tocar nas próprias.
+    if (sourceSelectionStarted || !includeFollowed) setFollowedSelection(includeFollowed);
+    sync();
   });
   root.querySelectorAll('[data-selection-bulk]').forEach(button => button.addEventListener('click', () => {
     const group = sourceGroup;
@@ -168,6 +189,13 @@ if (root) {
         input.checked = inputGroup(input) === 'personal' || (includeFollowed && inputGroup(input) === 'external');
       }
     });
+    if (button.dataset.selectionBulk === 'none') {
+      sourceSelectionStarted = false;
+      setFollowedPreference(false);
+    } else {
+      sourceSelectionStarted = true;
+      if (group === 'external') setFollowedPreference(true);
+    }
     sourceForm.querySelector('[data-source-mode]').value = 'selected';
     const menu = root.querySelector('[data-playlist-bulk-menu]');
     if (menu) { menu.open = false; menu.querySelector('summary').focus(); }
