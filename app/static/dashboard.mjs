@@ -135,27 +135,31 @@ function updatePlaylists(items) {
   filterPlaylists();
 }
 
+const genreToggle = document.querySelector('[data-genres-toggle]');
+genreToggle?.addEventListener('click', () => {
+  const expanded = genreToggle.getAttribute('aria-expanded') !== 'true';
+  genreToggle.setAttribute('aria-expanded', String(expanded));
+  genreToggle.textContent = expanded ? 'Recolher gêneros' : 'Ver todos os gêneros';
+  document.getElementById(genreToggle.getAttribute('aria-controls')).hidden = !expanded;
+});
+
 function updateDashboard(data) {
   const home = document.querySelector('[data-dashboard]');
   if (!home || !data.dashboard) return;
-  const items = data.dashboard.rings[home.dataset.dashboardTab] || [];
+  const items = [...(data.dashboard.rings[home.dataset.dashboardTab] || []), ...(data.dashboard.genre_rings || [])];
   for (const item of items) {
-    const card = home.querySelector(`[data-dashboard-ring="${item.id}"]`);
+    const card = home.querySelector(`[data-dashboard-ring="${CSS.escape(item.id)}"]`);
     if (!card) continue;
+    text(card.querySelector('[data-ring-title]'), item.title);
+    card.href = item.href;
+    if (item.modal) card.dataset.modalUrl = item.href;
     text(card.querySelector('[data-ring-value]'), item.value === null ? '—' : formatter.format(item.value));
     const label = item.kind === 'progress' ? item.percentage === null ? '—' : `${formatter.format(item.percentage)}%` : item.kind === 'count' ? 'na sua conta' : 'no catálogo';
     text(card.querySelector('[data-ring-percentage]'), label);
     text(card.querySelector('[data-ring-detail]'), item.detail);
-    text(card.querySelector('[data-ring-total]'), item.total ? `de ${formatter.format(item.total)} músicas` : 'Ainda sem músicas');
+    text(card.querySelector('[data-ring-total]'), item.total === null ? 'Total não disponível' : item.total ? `de ${formatter.format(item.total)} ${item.unit || 'músicas'}` : 'Nenhum item registrado');
     const value = item.kind === 'composition' ? data.dashboard.spotify_share : item.kind === 'count' ? item.value ? 100 : 0 : item.percentage || 0;
     card.querySelector('.dashboard-ring-fill')?.setAttribute('stroke-dasharray', `${value} 100`);
-  }
-  const next = data.analysis_flow?.next;
-  if (next) {
-    text(home.querySelector('[data-dashboard-next-title]'), next.title);
-    text(home.querySelector('[data-dashboard-next-description]'), next.description);
-    const link = home.querySelector('[data-dashboard-next-link]');
-    if (link) { link.href = next.href.startsWith('#') ? `/analysis${next.href}` : next.href; text(link, next.label); }
   }
   const session = home.querySelector('[data-dashboard-session]');
   if (session) { session.hidden = !data.busy; text(session.querySelector('[data-dashboard-session-stage]'), data.job?.stage || 'Preparando'); }

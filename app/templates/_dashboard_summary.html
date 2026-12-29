@@ -1,10 +1,15 @@
 {{ rings(dashboard.rings.overview, dashboard.spotify_share) }}
+<section class="dashboard-genres" aria-labelledby="dashboard-genres-title">
+  <div class="section-heading"><h2 id="dashboard-genres-title">Gêneros cadastrados</h2><div class="dashboard-genres-heading-actions"><span class="dashboard-data-hint">{{ dashboard.genre_rings|length }} gêneros e subgêneros</span>{% if dashboard.genre_rings|length > 3 %}<button type="button" class="secondary" data-genres-toggle aria-expanded="false" aria-controls="dashboard-expanded-genres">Ver todos os gêneros</button>{% endif %}</div></div>
+  {{ rings(dashboard.genre_rings[:3]) }}
+  {% if dashboard.genre_rings|length > 3 %}<div class="dashboard-genres-more" id="dashboard-expanded-genres" hidden>{{ rings(dashboard.genre_rings[3:]) }}</div>{% endif %}
+  <p class="dashboard-note">Contagem das músicas catalogadas. Uma faixa pode aparecer no gênero principal e no subgênero.</p>
+</section>
 {% if connected and stats.library_preview %}
 <section class="dashboard-library-preview" aria-labelledby="dashboard-library-title">
-  <div class="section-heading"><h2 id="dashboard-library-title">Na sua biblioteca</h2><a href="/library">Ver biblioteca →</a></div>
-  <div class="dashboard-cover-grid">{% for item in stats.library_preview %}<a class="dashboard-cover-card" href="/library/source/{{ item.id|urlquote }}" data-modal-url="/library/source/{{ item.id|urlquote }}">
-    {% if item.image %}<img src="{{ item.image }}" alt="Capa de {{ item.name }}" width="80" height="80" loading="lazy">{% else %}<span class="dashboard-cover-placeholder" aria-hidden="true">♫</span>{% endif %}<span>{{ item.name }}</span>
+  <div class="section-heading"><h2 id="dashboard-library-title">Na sua biblioteca</h2><a href="/dashboard/details/playlists" data-modal-url="/dashboard/details/playlists">Ver listas →</a></div>
+  <div class="dashboard-cover-grid">{% for item in stats.library_preview %}<a class="dashboard-cover-card" href="/dashboard/source/{{ item.id|urlquote }}" data-modal-url="/dashboard/source/{{ item.id|urlquote }}">
+    {% if item.image %}<img src="{{ item.image }}" alt="Capa de {{ item.name }}" width="80" height="80" loading="lazy">{% else %}<span class="dashboard-cover-placeholder" aria-hidden="true">♫</span>{% endif %}<span>{{ item.name }}{% if item.total is defined and item.total is not none %}<small class="table-secondary">{{ '{:,}'.format(item.total).replace(',','.') }} músicas</small>{% endif %}</span>
   </a>{% endfor %}</div>
 </section>
 {% endif %}
-<section class="dashboard-next-action" aria-labelledby="dashboard-next-title"><div><p class="eyebrow">Próximo passo</p><h2 id="dashboard-next-title" data-dashboard-next-title>{{ flow.next.title }}</h2><p data-dashboard-next-description>{{ flow.next.description }}</p></div><a class="button" href="{{ flow.next.href }}" data-dashboard-next-link>{{ flow.next.label }}</a></section>

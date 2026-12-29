@@ -10,11 +10,14 @@
       {% else %}<span class="dashboard-profile-photo account-initial" aria-label="Perfil sem foto disponível">{{ stats.account.get('name','S')[:1]|upper }}</span>{% endif %}
       <div><p class="eyebrow">Sua conta Spotify</p><h1>{{ stats.account.get('name') or 'Sua biblioteca' }}</h1><div class="dashboard-profile-meta"><span class="dashboard-connected"><i aria-hidden="true"></i>Conectado</span>{% if dashboard.profile_url %}<a href="{{ dashboard.profile_url }}" target="_blank" rel="noopener noreferrer">Abrir perfil no Spotify ↗</a>{% endif %}</div></div>
     </div>
-    <form method="post" action="/account/refresh"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary" data-idle {% if busy %}disabled{% endif %}>Atualizar dados</button></form>
-    {% else %}<div><p class="eyebrow">Sua biblioteca pessoal</p><h1>Seu Spotify, organizado.</h1><p>Conecte sua conta para começar.</p></div><a class="button" href="/auth/start">Conectar Spotify</a>{% endif %}
+    {% if stats.account.get('updated_at') %}<small class="dashboard-profile-updated">Dados atualizados em {{ stats.account.updated_at }}</small>{% endif %}
+    {% else %}<div><p class="eyebrow">Sua biblioteca pessoal</p><h1>Seu Spotify, organizado.</h1><p>Conta desconectada. Os dados aparecerão após conectar pelo menu de configurações.</p></div>{% endif %}
   </header>
   <nav class="dashboard-tabs dashboard-home-tabs" aria-label="Abas da visão geral">{% for key,label in [('overview','Visão geral'),('library','Biblioteca'),('analysis','Análise')] %}<a href="{{ '/' if key == 'overview' else '/?tab=' + key }}" {% if selected_tab == key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
-  <div class="dashboard-session-strip" data-dashboard-session {% if not busy %}hidden{% endif %}><span class="dashboard-connected"><i aria-hidden="true"></i>Em andamento</span><span data-dashboard-session-stage>{{ stats.job.stage if stats.job else 'Preparando' }}</span><a href="/analysis#session-panel">Acompanhar</a></div>
-  {% if selected_tab == 'library' %}{% include "_dashboard_library.html" %}{% elif selected_tab == 'analysis' %}{% include "_dashboard_analysis.html" %}{% else %}{% include "_dashboard_summary.html" %}{% endif %}
+  <div class="dashboard-session-strip" data-dashboard-session {% if not busy %}hidden{% endif %}><span class="dashboard-connected"><i aria-hidden="true"></i>Em andamento</span><span data-dashboard-session-stage>{{ stats.job.stage if stats.job else 'Preparando' }}</span></div>
+  <section class="dashboard-tab-panel" aria-labelledby="dashboard-tab-title">
+    <header class="dashboard-tab-heading"><h2 id="dashboard-tab-title">{{ {'overview':'Visão geral da conta','library':'Sua biblioteca em números','analysis':'Progresso da organização'}.get(selected_tab) }}</h2><p>{{ {'overview':'Totais da conta, gêneros e listas da sua biblioteca.','library':'Listas, músicas compartilhadas, possíveis repetições e arquivos locais.','analysis':'Idiomas, classificação, tags e datas registrados no catálogo.'}.get(selected_tab) }}</p></header>
+    {% if selected_tab == 'library' %}{% include "_dashboard_library.html" %}{% elif selected_tab == 'analysis' %}{% include "_dashboard_analysis.html" %}{% else %}{% include "_dashboard_summary.html" %}{% endif %}
+  </section>
 </div>
 {% endblock %}

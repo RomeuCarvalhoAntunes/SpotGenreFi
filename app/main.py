@@ -31,6 +31,7 @@ from app.routes_review import review_routes
 from app.routes_playlists import playlist_routes
 from app.routes_tag_mapping import tag_mapping_routes
 from app.routes_enrichment import enrichment_routes
+from app.routes_dashboard import dashboard_routes
 from app.routes_languages import language_routes, language_queue
 from app.language_tasks import TASK_PROVIDERS, language_task as execution_language_task
 from app.cataloguing import review_category, review_token
@@ -274,17 +275,12 @@ def create_app(settings=None):
         if tab not in {"overview", "library", "analysis"}:
             raise ValueError("Selecione Visão geral, Biblioteca ou Análise.")
         stats = service.dashboard()
-        with database.session() as session:
-            flow = analysis_flow(session, stats)
-        if flow["next"]["href"].startswith("#"):
-            flow["next"]["href"] = "/analysis" + flow["next"]["href"]
         return render(
             request,
             "dashboard.html",
             stats=stats,
             selected_tab=tab,
             dashboard=dashboard_view(stats),
-            flow=flow,
         )
 
     @app.get("/api/progress")
@@ -1269,6 +1265,7 @@ def create_app(settings=None):
     app.include_router(review_routes(service, render, redirect))
     app.include_router(tag_mapping_routes(service, render, redirect))
     app.include_router(enrichment_routes(service, render))
+    app.include_router(dashboard_routes(service, render))
     app.include_router(language_routes(service, render, redirect))
     from app.routes_codex import codex_routes
 

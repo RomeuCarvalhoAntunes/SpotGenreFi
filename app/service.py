@@ -57,6 +57,13 @@ from app.importing import commit_snapshot
 from app.track_data import album_images
 from app.spotify import SpotifyHTTPError, spotify_image
 from app.library_stats import library_totals
+from app.dashboard_data import (
+    library_preview,
+    personal_language_ids,
+    direct_lastfm_ids,
+    has_date,
+    is_spotify_track,
+)
 from app.playlist_builder import source_context
 
 
@@ -1450,22 +1457,9 @@ class Service:
                     else 0
                 ),
                 "library_preview": (
-                    (
-                        [
-                            {
-                                "id": "liked",
-                                "name": "Músicas curtidas",
-                                "image": "/static/brand/liked-songs.svg",
-                            }
-                        ]
-                        + [
-                            {
-                                "id": item["id"],
-                                "name": item["name"],
-                                "image": item.get("image", ""),
-                            }
-                            for item in (available or {}).get("items", [])[:3]
-                        ]
+                    library_preview(
+                        (available or {}).get("items", []),
+                        get_setting(session, "liked_total", {}).get("total"),
                     )
                     if connected
                     else []
@@ -1487,6 +1481,27 @@ class Service:
                 "job": last_job,
                 "execution": execution,
                 "playlists": playlists,
+                "dashboard_analysis": {
+                    "personal_languages": len(personal_language_ids(session, tracks)),
+                    "direct_lastfm": len(direct_lastfm_ids(session, tracks)),
+                    "instrumental": sum(
+                        is_spotify_track(t) and t.language == "zxx" for t in tracks
+                    ),
+                    "dated": sum(is_spotify_track(t) and has_date(t) for t in tracks),
+                },
+                "genre_indicators": [
+                    {
+                        "id": g.id,
+                        "name": g.name,
+                        "subgenre": bool(g.parents),
+                        "count": counts[g.id]["accepted"],
+                    }
+                    for g in sorted(
+                        genres.values(),
+                        key=lambda g: (bool(g.parents), g.name.casefold()),
+                    )
+                    if not g.archived
+                ],
                 "insights": dashboard_insights(
                     tracks, genres, counts, playlists, version, analysis_job
                 ),

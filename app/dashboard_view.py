@@ -3,7 +3,18 @@
 from urllib.parse import quote
 
 
-def ring(key, title, value, total, detail, href, *, kind="progress", tone="green"):
+def ring(
+    key,
+    title,
+    value,
+    total,
+    detail,
+    href,
+    *,
+    kind="progress",
+    tone="green",
+    unit="músicas",
+):
     known = isinstance(value, int) and isinstance(total, int) and total > 0
     percentage = round(max(0, min(100, value / total * 100)), 1) if known else None
     return {
@@ -16,6 +27,8 @@ def ring(key, title, value, total, detail, href, *, kind="progress", tone="green
         "href": href,
         "kind": kind,
         "tone": tone,
+        "modal": True,
+        "unit": unit,
     }
 
 
@@ -32,8 +45,20 @@ def dashboard_view(stats):
         if profile.get("id")
         else ""
     )
+    extra = stats.get("dashboard_analysis", {})
     return {
         "profile_url": profile_url,
+        "genre_rings": [
+            ring(
+                "genre-" + g["id"],
+                g["name"],
+                g["count"],
+                stats.get("accepted", 0),
+                "Subgênero" if g["subgenre"] else "Gênero principal",
+                "/dashboard/details/genre?genre=" + quote(g["id"], safe=""),
+            )
+            for g in stats.get("genre_indicators", [])
+        ],
         "rings": {
             "overview": [
                 ring(
@@ -42,7 +67,7 @@ def dashboard_view(stats):
                     total,
                     total,
                     f"{spotify:,} do Spotify · {local:,} locais".replace(",", "."),
-                    "/tracks",
+                    "/dashboard/details/catalog",
                     kind="composition",
                 ),
                 ring(
@@ -51,7 +76,7 @@ def dashboard_view(stats):
                     stats.get("spotify_liked"),
                     stats.get("spotify_liked"),
                     f"{stats.get('liked_imported', 0):,} no catálogo".replace(",", "."),
-                    "/library/source/liked",
+                    "/dashboard/details/liked",
                     kind="count",
                 ),
                 ring(
@@ -60,18 +85,28 @@ def dashboard_view(stats):
                     stats.get("spotify_playlists"),
                     stats.get("spotify_playlists"),
                     f"{stats.get('imported_playlists', 0)} importadas",
-                    "/library",
+                    "/dashboard/details/playlists",
                     kind="count",
                 ),
             ],
             "library": [
+                ring(
+                    "imported-lists",
+                    "Listas importadas",
+                    stats.get("imported_playlists", 0),
+                    stats.get("spotify_playlists"),
+                    "Playlists com músicas no catálogo.",
+                    "/dashboard/details/imported-playlists",
+                    tone="blue",
+                    unit="playlists",
+                ),
                 ring(
                     "shared",
                     "Em mais de uma lista",
                     stats.get("shared_tracks", 0),
                     total,
                     "Músicas presentes em mais de uma playlist ou nas curtidas.",
-                    "/library",
+                    "/dashboard/details/shared",
                     tone="blue",
                 ),
                 ring(
@@ -80,7 +115,7 @@ def dashboard_view(stats):
                     stats.get("possible_duplicates", 0),
                     total,
                     "Possíveis versões repetidas da mesma gravação.",
-                    "/enrichment",
+                    "/dashboard/details/duplicates",
                     tone="amber",
                 ),
                 ring(
@@ -89,7 +124,7 @@ def dashboard_view(stats):
                     local,
                     total,
                     "Ficam separados das buscas automáticas de idioma.",
-                    "/tracks",
+                    "/dashboard/details/local",
                     tone="blue",
                 ),
             ],
@@ -100,7 +135,7 @@ def dashboard_view(stats):
                     identified,
                     spotify,
                     f"{max(0, spotify - identified)} pendentes",
-                    "/languages",
+                    "/dashboard/details/languages",
                 ),
                 ring(
                     "classified",
@@ -110,7 +145,42 @@ def dashboard_view(stats):
                     f"{max(0, spotify - accepted):,} aguardando classificação".replace(
                         ",", "."
                     ),
-                    "/analysis/classification",
+                    "/dashboard/details/classified",
+                ),
+                ring(
+                    "personal-languages",
+                    "Idiomas por regra pessoal",
+                    extra.get("personal_languages", 0),
+                    spotify,
+                    "Inferências identificadas, separadas das confirmações.",
+                    "/dashboard/details/personal-languages",
+                    tone="blue",
+                ),
+                ring(
+                    "instrumental",
+                    "Instrumentais",
+                    extra.get("instrumental", 0),
+                    spotify,
+                    "Faixas registradas sem canto.",
+                    "/dashboard/details/instrumental",
+                    tone="blue",
+                ),
+                ring(
+                    "lastfm-direct",
+                    "Tags diretas do Last.fm",
+                    extra.get("direct_lastfm", 0),
+                    spotify,
+                    "Tags encontradas na faixa, sem herdar artista ou álbum.",
+                    "/dashboard/details/lastfm-direct",
+                ),
+                ring(
+                    "dated",
+                    "Datas disponíveis",
+                    extra.get("dated", 0),
+                    spotify,
+                    "Faixas com data de gravação ou lançamento.",
+                    "/dashboard/details/dated",
+                    tone="blue",
                 ),
             ],
         },

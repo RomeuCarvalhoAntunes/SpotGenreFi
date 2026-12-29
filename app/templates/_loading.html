@@ -1,0 +1,3 @@
+{% macro loading(message='Carregando dados…') -%}
+<div class="site-loading" role="status" aria-live="polite"><span class="site-loading-wave" aria-hidden="true">{% for i in range(7) %}<i></i>{% endfor %}</span><p>{{ message }}</p></div>
+{%- endmacro %}

@@ -1,3 +1,5 @@
+import { createLoading } from './loading.mjs';
+
 const dialog = document.querySelector('#detail-dialog');
 const body = document.querySelector('#dialog-content');
 const back = document.querySelector('#dialog-back');
@@ -19,17 +21,20 @@ function install(html) {
   content.querySelectorAll('script, iframe, object, [data-workspace-navigation]').forEach((node) => node.remove());
   body.replaceChildren(...content.childNodes);
   title.textContent = content.dataset.popupTitle || body.querySelector('h1,h2')?.textContent || 'Detalhes';
+  title.title = title.textContent;
   back.hidden = history.length === 0;
   body.scrollTop = 0;
 }
 async function open(value, replace = false, options = {}, preserveForm = false) {
   const url = sameOrigin(value);
-  if (!dialog.open) { origin = document.activeElement; dialog.showModal(); }
+  const opening = !dialog.open;
+  if (opening) origin = document.activeElement;
   if (!replace && current) history.push(preserveForm ? { url: current, nodes: [...body.childNodes], title: title.textContent, scroll: body.scrollTop } : current);
   current = url.href;
   request?.abort(); request = new AbortController();
   body.setAttribute('aria-busy', 'true');
-  const loading = document.createElement('p'); loading.textContent = 'Carregando detalhes…'; body.replaceChildren(loading);
+  body.replaceChildren(createLoading('Carregando detalhes…')); title.textContent = 'Detalhes'; back.hidden = history.length === 0;
+  if (opening) dialog.showModal();
   try {
     const response = await fetch(url, { ...options, signal: request.signal, headers: { Accept: 'text/html' } });
     if (!response.headers.get('content-type')?.includes('text/html')) throw new Error('Não foi possível consultar os detalhes. Confira a conexão e tente novamente.');

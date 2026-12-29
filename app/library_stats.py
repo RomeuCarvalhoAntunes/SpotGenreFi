@@ -5,15 +5,26 @@ from collections import Counter, defaultdict
 from app.enrichment import version_terms
 
 
-def library_totals(tracks, origins, source_stats=None):
-    occurrences = Counter(origin.track_uri for origin in origins)
-    recordings = defaultdict(set)
+def duplicate_groups(tracks):
+    """Uma referência e suas possíveis repetições, com o mesmo critério do total."""
+    recordings = defaultdict(list)
     for track in tracks:
         if track.isrc:
-            recordings[
-                (track.isrc.strip().upper(), tuple(sorted(version_terms(track.title))))
-            ].add(track.uri)
-    groups = [uris for uris in recordings.values() if len(uris) > 1]
+            key = (
+                track.isrc.strip().upper(),
+                tuple(sorted(version_terms(track.title))),
+            )
+            recordings[key].append(track)
+    return [
+        sorted(group, key=lambda t: (getattr(t, "imported_at", "") or "", t.uri))
+        for _, group in sorted(recordings.items())
+        if len(group) > 1
+    ]
+
+
+def library_totals(tracks, origins, source_stats=None):
+    occurrences = Counter(origin.track_uri for origin in origins)
+    groups = duplicate_groups(tracks)
     source_stats = source_stats or {}
     origin_counts = Counter(origin.source_id for origin in origins)
     all_sources = set(origin_counts) | set(source_stats)
