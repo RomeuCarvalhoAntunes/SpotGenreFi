@@ -4,16 +4,17 @@ from app.step_guides import STAGE_GUIDES
 
 MAIN_LINKS = (
     ("overview", "/", "Visão geral", "overview"),
-    ("analysis", "/analysis", "Análise", "waveform"),
+    ("analysis", "/analysis/start", "Análise", "waveform"),
     ("playlists", "/playlists", "Playlists", "playlist"),
     ("settings", "/settings", "Configurações", "settings"),
     ("components", "/components", "Componentes · temporário", "components"),
 )
 ANALYSIS_STEPS = (
-    ("library", "/library", "Biblioteca"),
-    ("automatic", "/analysis", "Coleta"),
+    ("library", "/library", "Músicas"),
+    ("automatic", "/analysis", "Enriquecer"),
     ("languages", "/languages", "Idiomas"),
-    ("calibration", "/calibration", "Calibração"),
+    ("genres", "/analysis/genres", "Gêneros"),
+    ("calibration", "/calibration", "Calibrar"),
     ("classification", "/analysis/classification", "Classificação"),
     ("review", "/analysis/review", "Revisão"),
 )
@@ -36,6 +37,8 @@ def within(path, prefix):
 def navigation(path, *, preview_kind=None):
     if within(path, "/components"):
         section, active = "components", ""
+    elif any(within(path, p) for p in ("/genres", "/analysis/genres", "/proposals")):
+        section, active = "analysis", "genres"
     elif within(path, "/settings") or within(path, "/auth"):
         section, active = "settings", ""
     elif any(
@@ -72,7 +75,28 @@ def navigation(path, *, preview_kind=None):
             if within(path, prefix):
                 active = key
                 break
+    wizard_step = {
+        "data": "automatic",
+        "tags": "genres",
+        "confirmations": "review",
+    }.get(active, active)
+    wizard = None
+    if section == "analysis" and wizard_step in {s[0] for s in ANALYSIS_STEPS}:
+        index = next(i for i, s in enumerate(ANALYSIS_STEPS) if s[0] == wizard_step)
+        wizard = {
+            "number": index + 1,
+            "total": len(ANALYSIS_STEPS),
+            "current": ANALYSIS_STEPS[index],
+            "previous": ANALYSIS_STEPS[index - 1] if index else None,
+            "next": (
+                ANALYSIS_STEPS[index + 1]
+                if index + 1 < len(ANALYSIS_STEPS)
+                else ("playlists", "/playlists", "Gerar playlists")
+            ),
+            "is_library": wizard_step == "library",
+        }
     return {
+        "wizard": wizard,
         "main_navigation": MAIN_LINKS,
         "navigation_section": section,
         "workspace": (
@@ -82,7 +106,7 @@ def navigation(path, *, preview_kind=None):
                 "guide": STAGE_GUIDES.get(active),
                 "step": {
                     "data": "automatic",
-                    "tags": "automatic",
+                    "tags": "genres",
                     "confirmations": "review",
                 }.get(active, active),
                 "tool_label": next(

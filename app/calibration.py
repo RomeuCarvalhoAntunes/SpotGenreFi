@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from sqlalchemy import select
 
 from app.classifier import classify
-from app.db import bump, revision
+from app.db import bump, revision, get_setting
 from app.domain import LANGUAGES, eligible
 from app.evidence import fresh
 from app.models import (
@@ -165,14 +165,19 @@ class Calibration:
         self.service, self.db = service, service.db
 
     def create(self):
+        from app.analysis import selected_tracks
+
         self.service.require_idle()
         with self.db.session() as session:
             tracks = diverse_tracks(
                 [
                     track
                     for track in session.scalars(
-                        select(Track).where(
-                            Track.local.is_(False), Track.playable.is_(True)
+                        selected_tracks(
+                            select(Track).where(
+                                Track.local.is_(False), Track.playable.is_(True)
+                            ),
+                            get_setting(session, "analysis_wizard_selection"),
                         )
                     )
                     if not is_reference(track)
@@ -180,7 +185,7 @@ class Calibration:
             )
             if len(tracks) < 50:
                 raise ValueError(
-                    "Importe ao menos 50 gravações elegíveis, além das referências fixas, para criar a amostra."
+                    "Selecione ao menos 50 gravações elegíveis, além das referências fixas, para criar uma amostra. Você pode continuar com os critérios existentes ou ampliar a seleção na Biblioteca."
                 )
             sample = CalibrationSample()
             session.add(sample)

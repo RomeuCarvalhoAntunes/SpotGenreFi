@@ -11,6 +11,10 @@
   </details>
   {% endif %}
 </header>
+{% if wizard %}
+<div class="wizard-heading"><p class="eyebrow">Etapa {{ wizard.number }} de {{ wizard.total }} · {{ wizard.current[2] }}</p><progress max="{{ wizard.total }}" value="{{ wizard.number }}" aria-label="Etapa atual da organização"></progress></div>
+<details class="wizard-map"><summary>Ver todas as etapas</summary><nav class="wizard-map-links" aria-label="Etapas da análise">{% for key,href,label in workspace.tabs %}<a href="{{ href }}" {% if key == wizard.current[0] %}aria-current="step"{% endif %}>{{ loop.index }}. {{ label }}</a>{% endfor %}</nav></details>
+{% else %}
 <nav class="workspace-tabs {{ 'analysis-steps' if navigation_section == 'analysis' else 'playlist-tabs' }}" aria-label="{{ 'Etapas da análise' if navigation_section == 'analysis' else 'Organização das playlists' }}" data-workspace-tabs>
   {% for key, href, label in workspace.tabs %}
     <a href="{{ href }}" {% if workspace.active == key %}aria-current="page"{% elif workspace.step == key %}aria-current="step"{% endif %}>
@@ -18,10 +22,10 @@
     </a>
   {% endfor %}
 </nav>
+{% endif %}
 {% if workspace.guide %}
 <aside class="stage-help" role="note" aria-label="Orientações desta etapa">
-  <p>{{ workspace.guide.description }}</p>
-  <details><summary>Entenda as opções desta etapa</summary>
+  <details><summary>Ajuda desta etapa</summary><p>{{ workspace.guide.description }}</p>
     <dl>{% for title, description in workspace.guide.parts %}<div><dt>{{ title }}</dt><dd>{{ description }}</dd></div>{% endfor %}</dl>
     <a href="{{ workspace.guide.next[0] }}">{{ workspace.guide.next[1] }}</a>
   </details>

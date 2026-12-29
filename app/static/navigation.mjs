@@ -11,3 +11,14 @@ document.querySelectorAll('[data-workspace-menu]').forEach(menu => {
     if (event.key === 'Escape') { menu.open = false; menu.querySelector('summary').focus(); }
   });
 });
+
+// O passo seguinte aguarda o encerramento da operação atual.
+document.addEventListener('click', event => {
+  if (event.target.closest('[data-wizard-next][aria-disabled="true"]')) event.preventDefault();
+});
+document.addEventListener('genrefi:progress', event => {
+  document.querySelectorAll('[data-wizard-next]').forEach(link => {
+    if (event.detail.busy) link.setAttribute('aria-disabled', 'true');
+    else link.removeAttribute('aria-disabled');
+  });
+});

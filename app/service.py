@@ -219,11 +219,16 @@ class Service:
         *,
         language_task="",
         collect_only=False,
+        import_only=False,
         title_fallback=False,
         title_fallback_limit=None,
     ):
         if kind not in {"import", "classify", "diagnose", "sync", "cleanup"}:
             raise ValueError("Operação desconhecida.")
+        if import_only and kind != "import":
+            raise ValueError("Importação isolada só pode ser usada na Biblioteca.")
+        if import_only and title_fallback:
+            raise ValueError("A importação não identifica idiomas.")
         if title_fallback and kind not in {"import", "classify"}:
             raise ValueError(
                 "A regra do título só pode ser usada na análise de músicas."
@@ -256,6 +261,8 @@ class Service:
                 else resolve_providers(providers)
             )
         )
+        if import_only:
+            providers = ()
         from app.language_tasks import TASK_PROVIDERS
 
         if language_task and (
@@ -280,11 +287,12 @@ class Service:
             "selection": selection,
             "language_task": language_task,
             "collect_only": bool(collect_only),
+            "import_only": bool(import_only),
             "title_fallback": bool(title_fallback),
             "title_fallback_limit": title_fallback_limit,
             "providers": {
                 name: {"state": "ready", "done": 0, "errors": 0}
-                for name in (providers or PROVIDERS)
+                for name in (() if import_only else (providers or PROVIDERS))
             },
             "active": {},
             "stop_requested": False,
@@ -319,13 +327,16 @@ class Service:
                     self.execution["phase"] = "import"
                     self._publish_execution()
                 self.import_library(job_id, selection)
-                with self.progress_lock:
-                    self.execution["phase"] = (
-                        "collect" if self.execution.get("collect_only") else "classify"
-                    )
-                    self._publish_execution()
-                scope = self.execution.get("selection")
-                self.enrich_and_classify(job_id, force, scope, providers)
+                if not self.execution.get("import_only"):
+                    with self.progress_lock:
+                        self.execution["phase"] = (
+                            "collect"
+                            if self.execution.get("collect_only")
+                            else "classify"
+                        )
+                        self._publish_execution()
+                    scope = self.execution.get("selection")
+                    self.enrich_and_classify(job_id, force, scope, providers)
             elif kind == "classify":
                 if self.execution.get("language_task") == "search":
                     from app.language_pipeline import LanguagePipeline
@@ -390,9 +401,13 @@ class Service:
                 state="done",
                 stage="Concluído",
                 message=(
-                    "Dados atualizados. Revise os idiomas e calibre os critérios antes de classificar as músicas."
-                    if self.execution.get("collect_only")
-                    else "Sessão concluída. Confira o resumo e as pendências."
+                    "Músicas importadas. Avance para buscar tags, idiomas e datas."
+                    if self.execution.get("import_only")
+                    else (
+                        "Dados atualizados. Revise os idiomas e calibre os critérios antes de classificar as músicas."
+                        if self.execution.get("collect_only")
+                        else "Sessão concluída. Confira o resumo e as pendências."
+                    )
                 ),
             )
             if kind in {"import", "classify"}:
@@ -707,6 +722,9 @@ class Service:
             }
             self._publish_execution()
         with self.db.session() as session:
+            set_setting(
+                session, "analysis_wizard_selection", dict(self.execution["selection"])
+            )
             set_setting(session, "sources", selection)
             if available:
                 set_setting(

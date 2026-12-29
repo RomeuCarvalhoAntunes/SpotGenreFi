@@ -21,7 +21,14 @@ from app.language_web import web_pending
 
 
 def language_queue(session, settings=None):
-    tracks = list(session.scalars(select(Track).order_by(Track.title, Track.uri)))
+    from app.analysis import selected_tracks
+
+    selection = get_setting(session, "analysis_wizard_selection")
+    tracks = list(
+        session.scalars(
+            selected_tracks(select(Track), selection).order_by(Track.title, Track.uri)
+        )
+    )
     sources = {
         e.track_uri: e
         for e in session.scalars(select(Evidence).where(Evidence.provider == "lrclib"))
@@ -101,7 +108,7 @@ def language_queue(session, settings=None):
             and payload["record_id"] > 0
         ):
             reprocess.append(track)
-    return {
+    queues = {
         "direct": direct_pending(session),
         "llm": llm_pending(session),
         "web": web_pending(session),
@@ -115,6 +122,11 @@ def language_queue(session, settings=None):
         "search_missing": search_missing,
         "unresolved": unresolved,
         "metadata": metadata,
+    }
+
+    allowed = {t.uri for t in tracks}
+    return {
+        key: [t for t in items if t.uri in allowed] for key, items in queues.items()
     }
 
 
@@ -131,21 +143,28 @@ def language_routes(service, render, redirect):
         with db.session() as session:
             queue = language_queue(session, service.enricher.settings)
             counts = {key: len(value) for key, value in queue.items()}
-            total = session.scalar(select(func.count()).select_from(Track))
+            from app.analysis import selected_tracks
+
+            selection = get_setting(session, "analysis_wizard_selection")
+            total = len(
+                list(session.scalars(selected_tracks(select(Track.uri), selection)))
+            )
             page = max(1, min(page, max(1, (counts["unresolved"] + 49) // 50)))
             tracks = queue["unresolved"][(page - 1) * 50 : page * 50]
             covers = album_images(session, [track.uri for track in tracks])
             pending_reasons, reason_counts = pending_language_reasons(
                 session, queue["unresolved"]
             )
-            summary = language_summary(session, include_local=False)
+            summary = language_summary(
+                session, include_local=False, selection=selection
+            )
             report = get_setting(session, "language_workflow_report", {})
             decisions = {
                 x.track_uri: x for x in session.scalars(select(LanguageDecision))
             }
             from app.title_language import title_candidates
 
-            _, title_preview = title_candidates(session)
+            _, title_preview = title_candidates(session, selection=selection)
             from app.language_source_audit import source_coverage
 
             coverage = source_coverage(session)
@@ -192,7 +211,7 @@ def language_routes(service, render, redirect):
         def start():
             service.require_idle()
             with db.session() as session:
-                uris = [track.uri for track in web_pending(session)]
+                uris = [track.uri for track in language_queue(session)["web"]]
             if uris:
                 service.start("classify", selection={"uris": uris}, language_task="web")
             return len(uris)
@@ -214,7 +233,7 @@ def language_routes(service, render, redirect):
         def start():
             service.require_idle()
             with db.session() as session:
-                uris = [track.uri for track in direct_pending(session)]
+                uris = [track.uri for track in language_queue(session)["direct"]]
             if not uris:
                 return 0
             service.start("classify", selection={"uris": uris}, language_task="direct")
@@ -245,7 +264,12 @@ def language_routes(service, render, redirect):
             with db.session() as session:
                 from app.language_decisions import unresolved_query
 
-                tracks = list(session.scalars(unresolved_query()))
+                from app.analysis import selected_tracks
+
+                selection = get_setting(session, "analysis_wizard_selection")
+                tracks = list(
+                    session.scalars(selected_tracks(unresolved_query(), selection))
+                )
                 uris = [track.uri for track in tracks]
             if not uris:
                 return 0

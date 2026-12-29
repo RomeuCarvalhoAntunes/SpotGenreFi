@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% from "_album_thumb.html" import album_thumb %}
-{% block title %}Idiomas das músicas</div>
+{% block title %}Idiomas das músicas
 {% endblock %}
 {% block content %}
 <div data-language-page>
 <div class="page-heading">
-  <div><p class="eyebrow">Após a coleta, antes da calibração</p><h1>Identificar idiomas</h1>
+  <div><p class="eyebrow">Complete o enriquecimento</p><h1>Identificar idiomas</h1>
     <p class="lead">Busque somente as pendências e acompanhe as fontes em uma única execução.</p>
-  </div><a class="button secondary" href="/calibration">Ir para calibração</a>
+  </div><a class="button secondary" href="/analysis">Voltar ao enriquecimento</a>
 </div>
-<p><strong>{{ identified }} de {{ library_total }}</strong> músicas do catálogo Spotify com idioma registrado{% if library_total %} · {{ (identified / library_total * 100)|round(1) }}%{% endif %}.</p>
+<p><strong>{{ identified }} de {{ library_total }}</strong> músicas selecionadas do Spotify com idioma registrado{% if library_total %} · {{ (identified / library_total * 100)|round(1) }}%{% endif %}.</p>
 <details class="section language-provenance"><summary>Origem dos idiomas já registrados</summary>
 {% if local_total %}<p class="form-help">{{ local_total }} arquivos locais ficam para a última etapa; {{ counts.manual_local }} ainda sem idioma. Eles estão separados dos totais e das buscas desta página.</p>{% endif %}
 <p class="form-help">As origens e regras usadas aparecem nas evidências de cada faixa. Idiomas automáticos e regras pessoais continuam separados das suas confirmações.</p>

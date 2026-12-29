@@ -1,0 +1,6 @@
+{% if wizard and not wizard.is_library %}
+<nav data-workspace-navigation class="wizard-footer" aria-label="Avançar na organização">
+  {% if wizard.previous %}<a class="button secondary" href="{{ wizard.previous[1] }}">Voltar · {{ wizard.previous[2] }}</a>{% endif %}
+  <div><p class="form-help">Avançar não inicia consultas nem altera seus dados.</p><a class="button" href="{{ wizard.next[1] }}" data-wizard-next {% if busy %}aria-disabled="true"{% endif %}>Próximo · {{ wizard.next[2] }}</a></div>
+</nav>
+{% endif %}

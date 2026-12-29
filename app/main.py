@@ -337,7 +337,9 @@ def create_app(settings=None):
     def dashboard(request: Request, tab: str = "overview"):
         tab = "analysis" if tab == "statistics" else tab
         if tab not in {"overview", "library", "genres", "analysis", "enrichment"}:
-            raise ValueError("Selecione Visão geral, Biblioteca, Gêneros, Progresso ou Fontes e tags.")
+            raise ValueError(
+                "Selecione Visão geral, Biblioteca, Gêneros, Progresso ou Fontes e tags."
+            )
         stats = service.dashboard()
         return render(
             request,
@@ -396,10 +398,26 @@ def create_app(settings=None):
     def library_page(request: Request):
         with database.session() as session:
             cached = get_setting(session, "available_playlists")
+            catalog_total = session.scalar(select(func.count()).select_from(Track))
         if spotify.connected and cached is None and not service.work_lock.locked():
             with service.editing():
                 refresh_library_data()
-        return render(request, "library.html", sources=service.library())
+        return render(
+            request,
+            "library.html",
+            sources=service.library(),
+            catalog_total=catalog_total,
+        )
+
+    @app.post("/analysis/use-catalog")
+    def use_existing_catalog(request: Request):
+        service.require_idle()
+        with database.session() as session:
+            uris = list(session.scalars(select(Track.uri)))
+            if not uris:
+                raise ValueError("Importe músicas para continuar.")
+            set_setting(session, "analysis_wizard_selection", {"uris": uris})
+        return redirect("/analysis")
 
     @app.get("/library/source/{source_id}")
     def source_popup(request: Request, source_id: str, offset: int = 0):
@@ -525,6 +543,16 @@ def create_app(settings=None):
             ),
         )
 
+    @app.get("/analysis/start")
+    def analysis_start(request: Request):
+        with database.session() as session:
+            selected = get_setting(session, "analysis_wizard_selection")
+        return redirect(
+            "/analysis"
+            if service.work_lock.locked() or selected is not None
+            else "/library"
+        )
+
     @app.get("/analysis")
     def analysis_page(request: Request):
         from app.language_flow import language_flow
@@ -544,10 +572,29 @@ def create_app(settings=None):
             ).get("providers", list(DEFAULT_ANALYSIS_PROVIDERS))
             from app.title_language import title_candidates
 
-            _, title_preview = title_candidates(session)
+            wizard_selection = get_setting(session, "analysis_wizard_selection")
+            _, title_preview = title_candidates(session, selection=wizard_selection)
+            from app.source_catalog import source_catalog
+            from app.analysis import selected_tracks
+
+            wizard_count = (
+                len(
+                    list(
+                        session.scalars(
+                            selected_tracks(select(Track.uri), wizard_selection)
+                        )
+                    )
+                )
+                if wizard_selection is not None
+                else 0
+            )
+            sources_info = source_catalog(session)
         return render(
             request,
             "analysis.html",
+            wizard_count=wizard_count,
+            wizard_selected=wizard_selection is not None,
+            sources_info=sources_info,
             stats=stats,
             flow=flow,
             selected_providers=selected_providers,
@@ -594,10 +641,14 @@ def create_app(settings=None):
         ):
             raise ValueError("Filtros inválidos.")
         with database.session() as session:
-            return [
-                track.uri
-                for track in session.scalars(catalog_query(session, **filters))
-            ]
+            query = catalog_query(session, **filters)
+            if form.get("return_to", "").startswith("/analysis/"):
+                from app.analysis import selected_tracks
+
+                query = selected_tracks(
+                    query, get_setting(session, "analysis_wizard_selection")
+                )
+            return [track.uri for track in session.scalars(query)]
 
     @app.post("/jobs/{kind}")
     async def start_job(request: Request, kind: str):
@@ -610,6 +661,7 @@ def create_app(settings=None):
         selection = None
         selected_language_task = ""
         collect_only = form.get("collect_only") == "1"
+        import_only = form.get("import_only") == "1"
         title_fallback = form.get("title_fallback") == "1"
         title_limit = (
             int(form["title_fallback_limit"])
@@ -641,6 +693,13 @@ def create_app(settings=None):
             )
             with database.session() as session:
                 set_setting(session, "sources", selection)
+        elif scope == "wizard":
+            with database.session() as session:
+                selection = get_setting(session, "analysis_wizard_selection")
+            if selection is None:
+                raise ValueError(
+                    "Escolha as músicas na Biblioteca antes de iniciar esta etapa."
+                )
         elif scope == "filtered":
             selection = {"uris": filtered_uris(form)}
         elif scope == "selected_tracks":
@@ -657,6 +716,7 @@ def create_app(settings=None):
                 execution = (
                     get_setting(session, "job:" + previous.id, {}) if previous else {}
                 )
+            import_only = import_only or execution.get("import_only", False)
             title_fallback = title_fallback or execution.get("title_fallback", False)
             if title_limit is None:
                 title_limit = execution.get("title_fallback_limit")
@@ -710,6 +770,7 @@ def create_app(settings=None):
             providers=providers,
             language_task=selected_language_task,
             collect_only=collect_only,
+            import_only=import_only,
             title_fallback=title_fallback,
             title_fallback_limit=title_limit,
         )
@@ -793,6 +854,12 @@ def create_app(settings=None):
                 source=source,
                 review_reason=review_reason,
             )
+            if catalog_mode in {"classification", "review", "confirmations"}:
+                from app.analysis import selected_tracks
+
+                query = selected_tracks(
+                    query, get_setting(session, "analysis_wizard_selection")
+                )
             total = session.scalar(select(func.count()).select_from(query.subquery()))
             items = list(session.scalars(query.offset((page - 1) * 100).limit(100)))
             covers = album_images(session, [item.uri for item in items])
@@ -972,6 +1039,7 @@ def create_app(settings=None):
             ),
         )
 
+    @app.get("/analysis/genres")
     @app.get("/genres")
     def genres_page(request: Request):
         with database.session() as session:

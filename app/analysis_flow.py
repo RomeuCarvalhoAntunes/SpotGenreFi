@@ -6,10 +6,17 @@ from app.catalog import catalog_query
 from app.db import get_setting
 from app.language_tasks import language_task
 from app.models import CalibrationItem, Track
+from app.analysis import selected_tracks
 
 
 def analysis_flow(session, stats):
-    catalog = (Track.local.is_(False), ~Track.uri.startswith("spotify:local:"))
+    selection = get_setting(session, "analysis_wizard_selection")
+    selected = selected_tracks(select(Track.uri), selection)
+    catalog = (
+        Track.local.is_(False),
+        ~Track.uri.startswith("spotify:local:"),
+        Track.uri.in_(selected),
+    )
     languages = dict(
         session.execute(
             select(Track.language, func.count())

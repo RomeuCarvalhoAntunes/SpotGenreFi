@@ -3,6 +3,7 @@ names.lastfm = document.documentElement.dataset.lastfmMode === 'web' ? 'Last.fm 
 Object.assign(names, { genius_language: 'Genius · API · candidato', genius_web: 'Genius · scraping · conferir texto', primary_artist_language: 'Cantor principal · regra pessoal' });
 const states = { cached: 'Dados salvos', start: 'Iniciando', request: 'Consultando', response: 'Resposta recebida', waiting: 'Aguardando limite', retry: 'Nova tentativa', fallback: 'Consultando contexto', done: 'Concluída', error: 'Falha', paused: 'Pausada', query: 'Pesquisando', primary_search: 'Fontes principais', expanded_search: 'Pesquisa web', verifying: 'Conferindo fonte', extracting: 'Analisando letra', source_error: 'Fonte indisponível', unverified: 'Evidência insuficiente' };
 let languageRunId = null;
+let importRunId = document.querySelector('[data-import-job]')?.dataset.importJob || null;
 const collectionForm = document.querySelector('[data-analysis-source-form]');
 function collectionChoices() {
   if (!collectionForm) return;
@@ -21,7 +22,7 @@ function sourceCount() {
   const count = selectionForm.querySelectorAll('input[name="sources"]:checked:not(:disabled)').length;
   const mode = selectionForm.querySelector('[data-source-mode]').value;
   const message = mode === 'all' || mode === 'playlists' ? 'Todas as playlists disponíveis serão incluídas na importação.' : 'A seleção inclui as origens ocultas pela busca.';
-  document.querySelector('[data-source-selection-count]').textContent = `${count} origens selecionadas. ${message}`;
+  document.querySelector('[data-source-selection-count]').textContent = `${count} playlists/curtidas selecionadas. ${message}`;
 }
 document.querySelectorAll('[data-select-sources]').forEach((button) => button.addEventListener('click', () => {
   if (selectionForm) selectionForm.querySelector('[data-source-mode]').value = button.dataset.selectSources === 'none' ? 'selected' : button.dataset.selectSources;
@@ -60,6 +61,10 @@ document.addEventListener('genrefi:progress', (event) => {
   const { job, execution = {}, busy } = event.detail;
   const flow = event.detail.analysis_flow;
   const language = event.detail.language_flow;
+  if (document.querySelector('[data-analysis-home]')) {
+    if (busy && job?.kind === 'import') importRunId = job.id;
+    if (!busy && importRunId && job?.id === importRunId) { location.reload(); return; }
+  }
   if (document.querySelector('[data-language-page]')) {
     if (busy && language?.visible) languageRunId = job?.id;
     if (!busy && languageRunId && job?.id === languageRunId) { location.reload(); return; }
@@ -105,7 +110,7 @@ document.addEventListener('genrefi:progress', (event) => {
     const results = document.querySelector('[data-analysis-results]'); if (results) results.href = flow.session.language_task ? '/languages' : '/enrichment';
     const resume = document.querySelector('[data-analysis-resume]'); if (resume) { resume.hidden = !flow.session.can_resume; resume.querySelector('button').dataset.blocked = flow.session.can_resume ? '0' : '1'; }
     const live = document.querySelector('[data-analysis-live]'); if (live) live.hidden = !busy;
-    if (collectionForm) { collectionForm.dataset.hasTracks = flow.summary.total ? '1' : '0'; collectionChoices(); }
+    if (collectionForm) { collectionForm.dataset.hasTracks = Number(collectionForm.dataset.wizardCount) > 0 ? '1' : '0'; collectionChoices(); }
   }
   const titleResult = document.querySelector('[data-title-fallback-result]');
   if (titleResult) {
@@ -167,3 +172,18 @@ document.addEventListener('genrefi:progress', (event) => {
     if (log.textContent !== lines) { log.textContent = lines; if (nearBottom) log.scrollTop = log.scrollHeight; }
   }
 });
+
+
+const sourceNext = document.querySelector('[data-source-next]');
+const sourcePicker = document.querySelector('[data-source-picker]');
+const sourceConfirm = document.querySelector('[data-source-confirm]');
+sourceNext?.addEventListener('click', () => {
+  const chosen = [...selectionForm.querySelectorAll('input[name="sources"]:checked:not(:disabled)')];
+  if (!chosen.length) { document.querySelector('[data-source-selection-count]').textContent = 'Selecione ao menos uma playlist ou as músicas curtidas.'; return; }
+  document.querySelector('[data-source-confirm-count]').textContent = `${chosen.length} origens serão importadas. Músicas repetidas entre playlists entram uma vez no catálogo.`;
+  const list = document.querySelector('[data-source-confirm-list]');
+  list.replaceChildren(...chosen.map(input => { const li = document.createElement('li'); li.textContent = input.closest('[data-source-card]').querySelector('h2').textContent; return li; }));
+  sourcePicker.hidden = true; sourceConfirm.hidden = false; sourceConfirm.scrollIntoView({ block: 'start' });
+});
+document.querySelector('[data-source-back]')?.addEventListener('click', () => { sourceConfirm.hidden = true; sourcePicker.hidden = false; sourcePicker.scrollIntoView({ block: 'start' }); });
+selectionForm?.addEventListener('submit', event => { if (sourceConfirm?.hidden) { event.preventDefault(); sourceNext?.click(); } });

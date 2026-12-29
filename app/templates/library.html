@@ -4,8 +4,8 @@
   <div class="page-heading">
     <div>
       <p class="eyebrow">Comece pelas origens do Spotify</p>
-      <h1>Sincronizar músicas</h1>
-      <p class="lead">Selecione algumas playlists, as curtidas ou toda a biblioteca. Depois, o sistema busca tags, idiomas e datas.</p>
+      <h1>Escolher músicas</h1>
+      <p class="lead">Selecione as curtidas e playlists que deseja organizar. Primeiro importamos as músicas; a busca de dados vem depois.</p>
     </div>
     <form method="post" action="/settings/refresh-playlists">
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -22,9 +22,10 @@
   {% endif %}
   {% if connected %}<form method="post" action="/jobs/import" id="source-selection-form">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="hidden" name="collect_only" value="1">
+    <input type="hidden" name="import_only" value="1">
     <input type="hidden" name="scope" value="sources">
     <input type="hidden" name="source_mode" value="selected" data-source-mode>
+    <div data-source-picker>
     <div class="dashboard-toolbar">
       <div class="actions">
         <button type="button" class="secondary" data-select-sources="all">Selecionar tudo</button>
@@ -96,14 +97,16 @@
         </article>
       {% endfor %}
     </div>
-    <div class="panel source-actions section">
-      <div>
-        <h2>Sincronizar e analisar</h2>
-        <p>As músicas das outras origens continuam no catálogo.</p>
-      </div>
-      <button data-idle {% if not connected or busy %}disabled{% endif %}>Sincronizar e buscar dados</button>
+    <div class="wizard-footer"><p class="form-help">Nenhuma consulta será iniciada ao avançar.</p><button type="button" data-source-next>Próximo · conferir seleção</button></div>
     </div>
+    <section class="panel section source-confirmation" data-source-confirm hidden aria-labelledby="source-confirm-title">
+      <p class="eyebrow">Confira antes de importar</p><h2 id="source-confirm-title">Sua seleção</h2>
+      <p data-source-confirm-count></p><ul data-source-confirm-list></ul>
+      <p>Importar traz as músicas do Spotify para o app. Nenhuma playlist será alterada e nenhum serviço de enriquecimento será consultado ainda.</p>
+      <div class="wizard-footer"><button type="button" class="secondary" data-source-back>Voltar · escolher músicas</button><button data-idle data-import-confirm {% if not connected or busy %}disabled{% endif %}>Importar e continuar</button></div>
+    </section>
   </form>
   {% endif %}
+  {% if catalog_total %}<details class="section"><summary>Continuar com as músicas já importadas</summary><p>{{ catalog_total }} músicas já estão no catálogo.</p><form method="post" action="/analysis/use-catalog"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary" data-idle {% if busy %}disabled{% endif %}>Usar todo o catálogo importado</button></form></details>{% endif %}
   <p class="fine-print">Uma música presente em mais de uma origem é analisada uma vez por URI. As decisões já confirmadas ficam preservadas.</p>
 {% endblock %}

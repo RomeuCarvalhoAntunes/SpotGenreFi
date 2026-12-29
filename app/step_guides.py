@@ -10,8 +10,8 @@ STAGE_GUIDES = {
                 "Os cards marcados definem quais origens serão sincronizadas.",
             ),
             (
-                "Sincronizar e buscar dados",
-                "Importa a seleção e inicia a busca de tags, idiomas e datas; os gêneros serão classificados depois.",
+                "Importar músicas",
+                "Importa as músicas. A busca de dados só começa na próxima etapa, quando você solicitar.",
             ),
         ),
         "next": ("/analysis", "Depois, acompanhe a coleta"),
@@ -62,7 +62,7 @@ STAGE_GUIDES = {
                 "Quando habilitada, só entra após todas as etapas da busca de idiomas, inclusive após falhas. Registra a regra pessoal, não confirmação pela letra.",
             ),
         ),
-        "next": ("/calibration", "Depois, calibre seus critérios"),
+        "next": ("/analysis/genres", "Depois, cadastre seus gêneros"),
     },
     "calibration": {
         "description": "Revise uma amostra de 50 músicas para mostrar como você percebe os gêneros e avaliar os critérios propostos.",
@@ -200,7 +200,7 @@ STAGE_GUIDES = {
                 "Revise e classifique com os dados salvos quando quiser aplicar novos critérios ao catálogo.",
             ),
         ),
-        "next": ("/analysis/classification", "Voltar à classificação"),
+        "next": ("/calibration", "Depois, calibre seus critérios"),
     },
     "cleanup": {
         "description": "Organize as curtidas depois de conferir que as músicas estão preservadas nas playlists gerenciadas.",

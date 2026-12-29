@@ -180,8 +180,10 @@ def pending_work(session, *, genius_enabled=False):
     ]
 
 
-def language_summary(session, *, include_local=True):
-    query = select(Track)
+def language_summary(session, *, include_local=True, selection=None):
+    from app.analysis import selected_tracks
+
+    query = selected_tracks(select(Track), selection)
     if not include_local:
         query = query.where(
             Track.local.is_(False), ~Track.uri.startswith("spotify:local:")

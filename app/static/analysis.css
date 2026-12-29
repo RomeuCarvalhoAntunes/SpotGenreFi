@@ -49,3 +49,26 @@
 .language-active { list-style: none; padding: 0; margin: .5rem 0 1rem; }
 .language-active:empty { display: none; }
 .language-active li { padding: .6rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+
+/* Navegação guiada: uma etapa por página, sem uma faixa longa de abas. */
+.wizard-heading { margin: .25rem 0 .75rem; }
+.wizard-heading .eyebrow { margin-bottom: .75rem; }
+.wizard-heading progress { width: 100%; height: 5px; }
+.wizard-map { margin: .75rem 0 1.5rem; font-size: .875rem; }
+.wizard-map-links { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .5rem; margin-top: .75rem; }
+.wizard-map-links a { min-width: 0; }
+.wizard-map-links [aria-current] { border: 1px solid var(--green); background: var(--soft); }
+.wizard-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; padding-top: 1.5rem; margin-top: 2rem; border-top: 1px solid var(--line); }
+.wizard-footer > div { text-align: right; }
+.wizard-footer .form-help { margin: 0 0 .5rem; }
+.wizard-footer [aria-disabled='true'] { opacity: .45; cursor: not-allowed; }
+.source-confirmation { padding: 2rem; }
+.source-confirmation ul { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem 1.5rem; padding-left: 1.25rem; margin: 1.5rem 0; }
+.source-confirmation li { overflow-wrap: anywhere; }
+.analysis-collection + .analysis-session { margin-top: 2rem; }
+@media (max-width: 700px) {
+  .wizard-map-links, .source-confirmation ul { grid-template-columns: 1fr; }
+  .wizard-footer { align-items: stretch; flex-direction: column; }
+  .wizard-footer > div { text-align: left; }
+  .wizard-footer .button, .wizard-footer button { width: 100%; }
+}
