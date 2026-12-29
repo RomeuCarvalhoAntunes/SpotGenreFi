@@ -69,7 +69,7 @@ def context(session):
 
 def remember(session, step, path):
     selection = get_setting(session, "analysis_wizard_selection")
-    if step not in STEPS or selection is None:
+    if step not in STEPS or step == "library" or selection is None:
         return
     target = (
         path

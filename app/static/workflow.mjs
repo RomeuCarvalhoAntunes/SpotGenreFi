@@ -174,21 +174,6 @@ document.addEventListener('genrefi:progress', (event) => {
 });
 
 
-const sourceNext = document.querySelector('[data-source-next]');
-const sourcePicker = document.querySelector('[data-source-picker]');
-const sourceConfirm = document.querySelector('[data-source-confirm]');
-sourceNext?.addEventListener('click', () => {
-  const chosen = [...selectionForm.querySelectorAll('input[name="sources"]:checked:not(:disabled)')];
-  if (!chosen.length) { document.querySelector('[data-source-selection-count]').textContent = 'Selecione ao menos uma playlist ou as músicas curtidas.'; return; }
-  document.querySelector('[data-source-confirm-count]').textContent = `${chosen.length} origens serão importadas. Músicas repetidas entre playlists entram uma vez no catálogo.`;
-  const list = document.querySelector('[data-source-confirm-list]');
-  list.replaceChildren(...chosen.map(input => { const li = document.createElement('li'); li.textContent = input.closest('[data-source-card]').querySelector('h2').textContent; return li; }));
-  sourcePicker.hidden = true; sourceConfirm.hidden = false; sourceConfirm.scrollIntoView({ block: 'start' });
-});
-document.querySelector('[data-source-back]')?.addEventListener('click', () => { sourceConfirm.hidden = true; sourcePicker.hidden = false; sourcePicker.scrollIntoView({ block: 'start' }); });
-selectionForm?.addEventListener('submit', event => { if (sourceConfirm?.hidden) { event.preventDefault(); sourceNext?.click(); } });
-
-
 const draftForm = document.querySelector('[data-genre-draft-form]');
 function countDraftGenres() {
   if (!draftForm) return;

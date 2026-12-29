@@ -39,7 +39,7 @@ O MVP utiliza MusicBrainz, ListenBrainz, Discogs, Last.fm e LRCLIB, conforme a d
 
 ## Como usar uma sessão
 
-1. Abra **Análise** e escolha as curtidas ou playlists na etapa **Músicas**. Use **Próximo · conferir seleção** e **Importar e continuar**. A importação não consulta fontes de enriquecimento.
+1. Abra **Análise** e escolha **Biblioteca toda**, **Playlists e curtidas** ou **Músicas específicas**. A seleção individual usa faixas já importadas. Na barra inferior, clique em **Próximo**, confira a escolha e confirme para continuar. A barra mostra a etapa atual e quantas ainda faltam. A importação não consulta fontes de enriquecimento.
 2. Em **Enriquecer**, confira a quantidade selecionada e inicie **Buscar dados pendentes**. Nas opções, escolha fontes e consulte os tempos registrados. Resultados concluídos são reutilizados.
 3. Acompanhe a sessão e, se necessário, use **Parar sessão** ou **Parar fonte**. Os detalhes mostram as consultas sem tokens ou letras. **Retomar sessão** preserva a seleção e o trabalho concluído.
 4. Avance para **Idiomas** e complete as pendências da mesma seleção. A busca automática percorre as fontes em ordem, mantendo a inferência pelo título como opção final.

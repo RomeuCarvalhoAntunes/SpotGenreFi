@@ -1,112 +1,44 @@
 {% extends "base.html" %}
-{% block title %}Biblioteca{% endblock %}
+{% from "_icons.html" import nav_icon %}
+{% block title %}Análise · Selecionar músicas{% endblock %}
 {% block content %}
-  <div class="page-heading">
-    <div>
-      <p class="eyebrow">Comece pelas origens do Spotify</p>
-      <h1>Escolher músicas</h1>
-      <p class="lead">Selecione as curtidas e playlists que deseja organizar. Primeiro importamos as músicas; a busca de dados vem depois.</p>
+<section class="analysis-selection" data-analysis-selection data-connected="{{ '1' if connected else '0' }}" data-busy="{{ '1' if busy else '0' }}">
+  <header class="page-heading"><div><p class="eyebrow">Análise · primeiro passo</p><h1>O que você quer enriquecer?</h1><p class="lead">Escolha a biblioteca toda, algumas playlists ou músicas específicas.</p></div>{% if wizard_context and wizard_context.selected %}<a href="/analysis/resume" class="button secondary">Retomar análise anterior</a>{% endif %}</header>
+  {% if not connected %}<div class="notice"><p>Conecte sua conta Spotify para selecionar as músicas.</p><a href="/auth/start" class="button">Conectar Spotify</a></div>{% endif %}
+  <div data-selection-choose>
+    <div class="selection-modes" aria-label="Como selecionar as músicas">
+      <button type="button" class="selection-mode" data-selection-mode="whole" aria-pressed="false" {% if not connected %}disabled{% endif %}>{{ nav_icon('library') }}<strong>Biblioteca toda</strong><span>Todas as playlists disponíveis e músicas curtidas.</span></button>
+      <button type="button" class="selection-mode" data-selection-mode="playlists" aria-pressed="false" {% if not connected %}disabled{% endif %}>{{ nav_icon('playlist') }}<strong>Playlists e curtidas</strong><span>Escolha quais playlists entram nesta análise.</span></button>
+      <button type="button" class="selection-mode" data-selection-mode="tracks" aria-pressed="false" {% if not connected or not catalog_total %}disabled{% endif %}>{{ nav_icon('music') }}<strong>Músicas específicas</strong><span>Selecione faixas do catálogo já importado.</span></button>
     </div>
-    <form method="post" action="/settings/refresh-playlists">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button class="secondary"
-              data-idle
-              {% if not connected or busy %}disabled{% endif %}>Atualizar playlists e curtidas</button>
+    {% if not catalog_total %}<p class="form-help">Para escolher músicas individualmente, importe primeiro uma playlist ou suas curtidas.</p>{% endif %}
+    <p class="selection-instruction" data-selection-empty>Escolha uma opção acima para continuar.</p>
+    <section class="panel selection-pane" data-selection-pane="whole" hidden><h2>Enriquecer toda a biblioteca</h2><p>Vamos importar suas músicas curtidas e todas as playlists disponíveis à sua conta. Faixas repetidas entram uma vez no catálogo.</p><p class="form-help">A busca de tags, idiomas e datas só será iniciada na próxima etapa.</p></section>
+    {% if connected %}
+    <form method="post" action="/jobs/import" id="source-selection-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="import_only" value="1"><input type="hidden" name="scope" value="sources"><input type="hidden" name="source_mode" value="selected" data-source-mode>
+      <section class="selection-pane" data-selection-pane="playlists" hidden aria-label="Escolher playlists">
+        <div class="dashboard-toolbar"><div class="actions"><button type="button" class="secondary" data-select-sources="all">Selecionar todas</button><button type="button" class="text-button" data-select-sources="none">Limpar seleção</button></div><label class="dashboard-search"><span class="sr-only">Buscar playlist</span><input type="search" placeholder="Buscar playlist" data-source-search></label></div>
+        <p class="filter-summary" data-source-selection-count role="status"></p>
+        <div class="source-grid library-sources selection-source-grid">
+        {% for item in sources %}<article class="panel source-card" data-source-card data-source-name="{{ item.name }}">
+          <input type="checkbox" class="sr-only source-card-input" id="source-{{ loop.index }}" name="sources" value="{{ item.id }}" aria-label="Selecionar {{ item.name }}" {% if item.selected %}checked{% endif %} {% if item.unavailable %}disabled{% endif %}>
+          <label class="source-card-select" for="source-{{ loop.index }}"><span class="sr-only">Selecionar {{ item.name }}</span></label>
+          <div class="source-cover" aria-hidden="true">{% if item.id == 'liked' %}<img src="/static/brand/liked-songs.svg" alt="" loading="lazy">{% elif item.image %}<img src="{{ item.image }}" alt="" loading="lazy">{% else %}<span class="source-cover-fallback">♫</span>{% endif %}</div>
+          <div class="source-card-tools"><span class="badge muted">{{ 'Curtidas' if item.id == 'liked' else 'Playlist' }}</span><span class="source-selected" aria-hidden="true">Selecionada</span></div>
+          <h2 title="{{ item.name }}">{{ item.name }}</h2><p class="selection-source-count">{{ (item.total|string + ' músicas') if item.total is defined and item.total is not none else 'Quantidade ainda não consultada' }}</p>
+          <div class="source-card-links"><a href="/library/source/{{ item.id|urlquote }}?selection_only=true" data-modal-url="/library/source/{{ item.id|urlquote }}?selection_only=true">Ver músicas</a></div>
+          {% if item.unavailable %}<p class="form-help">Atualize as playlists para conferir o acesso.</p>{% endif %}
+        </article>{% endfor %}
+        </div>
+      </section>
     </form>
+    {% endif %}
+    <section class="panel selection-pane" data-selection-pane="tracks" hidden><h2>Escolher músicas</h2><p>{{ catalog_total }} músicas do Spotify já importadas estão disponíveis para seleção.</p><a class="button secondary" href="/analysis/select/tracks" data-modal-url="/analysis/select/tracks">Buscar e selecionar músicas</a><p data-selection-track-count role="status">Nenhuma música selecionada.</p><ul class="selection-track-preview" data-selection-track-preview></ul><p class="form-help">Arquivos locais ficam fora do enriquecimento automático.</p></section>
+    {% if connected %}<details class="selection-refresh"><summary>Não encontrou uma playlist?</summary><p>Atualize as playlists e curtidas para buscar as informações mais recentes da conta.</p><form method="post" action="/settings/refresh-playlists"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="secondary" data-idle {% if busy %}disabled{% endif %}>Atualizar playlists</button></form></details>{% endif %}
   </div>
-  {% if not connected %}
-    <div class="notice">
-      <span>Conecte sua conta para consultar as playlists e a quantidade de músicas curtidas.</span>
-      <a class="button" href="/auth/start">Conectar Spotify</a>
-    </div>
-  {% endif %}
-  {% if connected %}<form method="post" action="/jobs/import" id="source-selection-form">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="hidden" name="import_only" value="1">
-    <input type="hidden" name="scope" value="sources">
-    <input type="hidden" name="source_mode" value="selected" data-source-mode>
-    <div data-source-picker>
-    <div class="dashboard-toolbar">
-      <div class="actions">
-        <button type="button" class="secondary" data-select-sources="all">Selecionar tudo</button>
-        <button type="button" class="secondary" data-select-sources="playlists">Selecionar todas as playlists</button>
-        <button type="button" class="text-button" data-select-sources="none">Limpar seleção</button>
-      </div>
-      <label class="dashboard-search">
-        <span class="sr-only">Buscar playlist</span>
-        <input type="search" placeholder="Buscar playlist" data-source-search>
-      </label>
-    </div>
-    <p class="filter-summary" data-source-selection-count role="status">Selecione as origens abaixo.</p>
-    <p class="form-help">Clique no card para selecionar. Use “Ver músicas” para abrir a playlist.</p>
-    <div class="source-grid library-sources">
-      {% for item in sources %}
-        <article class="panel source-card"
-                 data-source-card
-                 data-source-name="{{ item.name }}">
-          <input type="checkbox"
-                   class="sr-only source-card-input"
-                   id="source-{{ loop.index }}"
-                   name="sources"
-                   value="{{ item.id }}"
-                   aria-label="Selecionar {{ item.name }}"
-                   {% if item.selected %}checked{% endif %}
-                   {% if item.unavailable %}disabled{% endif %}>
-          <label class="source-card-select" for="source-{{ loop.index }}">
-            <span class="sr-only">Selecionar {{ item.name }}</span>
-          </label>
-          <div class="source-cover" aria-hidden="true">
-            {% if item.id == 'liked' %}<img src="/static/brand/liked-songs.svg" alt="" loading="lazy">
-            {% elif item.image %}<img src="{{ item.image }}" alt="" loading="lazy">
-            {% else %}<span class="source-cover-fallback">♫</span>{% endif %}
-          </div>
-          <div class="source-card-tools">
-            <span class="badge muted">{{ 'Curtidas' if item.id == 'liked' else 'Playlist' }}</span>
-            <span class="source-selected" aria-hidden="true">Selecionada</span>
-          </div>
-          <h2 title="{{ item.name }}">{{ item.name }}</h2>
-          <dl class="source-counts">
-            <div>
-              <dt>No Spotify</dt>
-              <dd>
-                {{ item.total if item.total is not none and item.total is defined else '—' }}
-              </dd>
-            </div>
-            <div>
-              <dt>No catálogo</dt>
-              <dd>
-                {{ item.count }}
-              </dd>
-            </div>
-            <div>
-              <dt>Classificadas</dt>
-              <dd>
-                {{ item.accepted }}
-              </dd>
-            </div>
-          </dl>
-          <div class="source-card-links">
-            <a href="/library/source/{{ item.id|urlquote }}"
-               data-modal-url="/library/source/{{ item.id|urlquote }}"
-               aria-label="Ver músicas de {{ item.name }}">Ver músicas</a>
-            <a href="/tracks?source={{ item.id|urlquote }}">Ver músicas importadas</a>
-          </div>
-          {% if item.unavailable %}
-            <p class="form-help">Origem anterior. Atualize a playlist para conferir o acesso.</p>
-          {% endif %}
-        </article>
-      {% endfor %}
-    </div>
-    <div class="wizard-footer"><p class="form-help">Nenhuma consulta será iniciada ao avançar.</p><button type="button" data-source-next>Próximo · conferir seleção</button></div>
-    </div>
-    <section class="panel section source-confirmation" data-source-confirm hidden aria-labelledby="source-confirm-title">
-      <p class="eyebrow">Confira antes de importar</p><h2 id="source-confirm-title">Sua seleção</h2>
-      <p data-source-confirm-count></p><ul data-source-confirm-list></ul>
-      <p>Importar traz as músicas do Spotify para o app. Nenhuma playlist será alterada e nenhum serviço de enriquecimento será consultado ainda.</p>
-      <div class="wizard-footer"><button type="button" class="secondary" data-source-back>Voltar · escolher músicas</button><button data-idle data-import-confirm {% if not connected or busy %}disabled{% endif %}>Importar e continuar</button></div>
-    </section>
-  </form>
-  {% endif %}
-  {% if catalog_total %}<details class="section"><summary>Continuar com as músicas já importadas</summary><p>{{ catalog_total }} músicas já estão no catálogo.</p><form method="post" action="/analysis/use-catalog"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary" data-idle {% if busy %}disabled{% endif %}>Usar todo o catálogo importado</button></form></details>{% endif %}
-  <p class="fine-print">Uma música presente em mais de uma origem é analisada uma vez por URI. As decisões já confirmadas ficam preservadas.</p>
+  <section class="panel selection-confirmation" data-selection-confirm hidden aria-labelledby="selection-confirm-title"><p class="eyebrow">Confira sua escolha</p><h2 id="selection-confirm-title">Sua seleção</h2><p data-selection-confirm-count></p><ul data-selection-confirm-list></ul><p class="form-help" data-selection-confirm-help></p></section>
+  <form method="post" action="/analysis/select/tracks" id="individual-track-selection"><input type="hidden" name="csrf" value="{{ csrf }}"><div data-selection-track-inputs></div></form>
+</section>
+<script type="module" src="/static/selection.mjs"></script>
 {% endblock %}

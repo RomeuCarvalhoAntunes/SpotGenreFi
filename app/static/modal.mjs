@@ -25,6 +25,7 @@ function install(html) {
   title.title = title.textContent;
   back.hidden = history.length === 0;
   body.scrollTop = 0;
+  document.dispatchEvent(new CustomEvent('genrefi:modal-installed'));
 }
 async function open(value, replace = false, options = {}, preserveForm = false) {
   const url = sameOrigin(value);
@@ -75,6 +76,7 @@ back?.addEventListener('click', () => {
   request?.abort(); current = previous.url;
   body.replaceChildren(...previous.nodes); title.textContent = previous.title;
   back.hidden = history.length === 0; body.scrollTop = previous.scroll;
+  document.dispatchEvent(new CustomEvent('genrefi:modal-installed'));
 });
 document.querySelector('#dialog-close')?.addEventListener('click', () => dialog.close());
 dialog?.addEventListener('close', () => { request?.abort(); history = []; current = null; origin?.focus(); });
@@ -132,4 +134,15 @@ document.addEventListener('genrefi:show-error', (event) => {
   title.textContent = 'Detalhes do erro'; title.title = title.textContent;
   back.hidden = history.length === 0;
   if (!dialog.open) dialog.showModal();
+});
+
+
+// Busca paginada em popup, sem sair da primeira etapa.
+document.addEventListener('submit', event => {
+  const form = event.target.closest('form[data-modal-get]');
+  if (!form || form.method.toLowerCase() !== 'get') return;
+  event.preventDefault();
+  const url = sameOrigin(form.action);
+  url.search = new URLSearchParams(new FormData(form)).toString();
+  open(url, true);
 });

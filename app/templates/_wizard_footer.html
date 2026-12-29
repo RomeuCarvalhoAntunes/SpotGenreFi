@@ -1,6 +1,10 @@
-{% if wizard and not wizard.is_library %}
-<nav data-workspace-navigation class="wizard-footer" aria-label="Avançar na organização">
-  {% if wizard.previous %}<a class="button secondary" href="{{ wizard.previous[1] }}">Voltar · {{ wizard.previous[2] }}</a>{% endif %}
-  <div><p class="form-help">Sua etapa fica salva. Avançar não inicia consultas.</p><a class="button" href="{{ wizard.next[1] }}" data-wizard-next {% if busy %}aria-disabled="true"{% endif %}>Próximo · {{ wizard.next[2] }}</a></div>
+{% if wizard %}
+<nav data-workspace-navigation class="analysis-bottom-bar" aria-label="Progresso das etapas da análise">
+  <div class="analysis-bottom-progress"><div><strong>Etapa {{ wizard.number }} de {{ wizard.total }} · {{ wizard.current[2] }}</strong><span>{{ 'Falta 1 etapa' if wizard.total - wizard.number == 1 else 'Faltam ' ~ (wizard.total - wizard.number) ~ ' etapas' if wizard.total > wizard.number else 'Última etapa' }}</span></div><progress value="{{ wizard.number }}" max="{{ wizard.total }}" aria-label="Posição atual no fluxo de análise"></progress></div>
+  {% if wizard.is_library %}
+  <div class="analysis-bottom-actions"><button type="button" class="secondary" data-selection-back hidden>Voltar</button><button type="button" data-selection-next data-idle data-blocked="1" disabled {% if busy %}data-selection-busy="1"{% endif %}>Próximo</button></div>
+  {% else %}
+  <div class="analysis-bottom-actions">{% if wizard.previous %}<a class="button secondary" href="{{ wizard.previous[1] }}">Voltar</a>{% endif %}<a class="button" href="{{ wizard.next[1] }}" data-wizard-next {% if busy %}aria-disabled="true"{% endif %}>Próximo · {{ wizard.next[2] }}</a></div>
+  {% endif %}
 </nav>
 {% endif %}

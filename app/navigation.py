@@ -10,7 +10,7 @@ MAIN_LINKS = (
     ("components", "/components", "Componentes · temporário", "components"),
 )
 ANALYSIS_STEPS = (
-    ("library", "/library", "Músicas"),
+    ("library", "/analysis/select", "Selecionar músicas"),
     ("automatic", "/analysis", "Enriquecer"),
     ("languages", "/languages", "Idiomas"),
     ("genres", "/analysis/genres", "Gêneros"),
@@ -61,6 +61,7 @@ def navigation(path, *, preview_kind=None):
     else:
         section, active = "analysis", "automatic"
         for prefix, key in (
+            ("/analysis/select", "library"),
             ("/library", "library"),
             ("/enrichment", "data"),
             ("/languages", "languages"),

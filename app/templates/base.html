@@ -21,7 +21,7 @@
     <script type="module" src="/static/navigation.mjs"></script>
     <script type="module" src="/static/app.js"></script>
   </head>
-  <body data-connected="{{ '1' if connected else '0' }}">
+  <body {% if wizard %}class="has-analysis-bottom-bar"{% endif %} data-connected="{{ '1' if connected else '0' }}">
     <a class="skip-link" href="#main">Ir ao conteúdo</a>
     <aside class="sidebar">
       <a class="brand" href="/" aria-label="Vértice · início">
