@@ -1,0 +1,6 @@
+<section class="dashboard-genres" aria-labelledby="dashboard-genres-title">
+  <div class="section-heading"><h2 id="dashboard-genres-title">Gêneros cadastrados</h2><div class="dashboard-genres-heading-actions"><span class="dashboard-data-hint">{{ dashboard.genre_rings|length }} gêneros e subgêneros</span>{% if dashboard.genre_rings|length > 3 %}<button type="button" class="secondary" data-genres-toggle aria-expanded="false" aria-controls="dashboard-expanded-genres">Ver todos os gêneros</button>{% endif %}</div></div>
+  {{ rings(dashboard.genre_rings[:3]) }}
+  {% if dashboard.genre_rings|length > 3 %}<div class="dashboard-genres-more" id="dashboard-expanded-genres" hidden>{{ rings(dashboard.genre_rings[3:]) }}</div>{% endif %}
+  <p class="dashboard-note">Contagem das músicas catalogadas. Uma faixa pode aparecer no gênero principal e no subgênero.</p>
+</section>
