@@ -102,8 +102,8 @@ if (root) {
   function sync() {
     root.dataset.selectionActive = mode ? 'true' : 'false';
     const sources = checkedSources();
-    const clear = root.querySelector('[data-selection-bulk="none"]');
-    if (clear) clear.hidden = sources.length === 0;
+    const bulk = root.querySelector('[data-selection-bulk]');
+    if (bulk) bulk.textContent = sources.length ? 'Limpar seleção' : 'Selecionar todas';
     const external = sources.filter(input => inputGroup(input) === 'external');
     const countLabel = root.querySelector('[data-source-selection-count]');
     const countText = !sources.length ? 'Clique em uma playlist para selecionar.' : `${sources.length} ${sources.length === 1 ? 'selecionada' : 'selecionadas'}`;
@@ -157,13 +157,14 @@ if (root) {
     sync();
   });
   root.querySelectorAll('[data-selection-bulk]').forEach(button => button.addEventListener('click', () => {
+    const clearing = checkedSources().length > 0;
     sourceForm.querySelectorAll('input[name="sources"]:not(:disabled)').forEach(input => {
-      if (button.dataset.selectionBulk === 'none') input.checked = false;
+      if (clearing) input.checked = false;
       else {
         input.checked = inputGroup(input) === 'personal' || (includeFollowed && inputGroup(input) === 'external');
       }
     });
-    if (button.dataset.selectionBulk === 'none') {
+    if (clearing) {
       sourceSelectionStarted = false;
       setFollowedPreference(false);
     } else {
@@ -171,7 +172,7 @@ if (root) {
     }
     sourceForm.querySelector('[data-source-mode]').value = 'selected';
     sync();
-    if (button.dataset.selectionBulk === 'none') root.querySelector('[data-selection-bulk="all"]').focus();
+    button.focus();
   }));
 
   next.addEventListener('click', () => {

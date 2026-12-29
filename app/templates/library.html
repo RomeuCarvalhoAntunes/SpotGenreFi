@@ -18,10 +18,9 @@
       <section class="selection-pane" data-selection-pane="playlists" hidden aria-label="Escolher playlists">
         <div class="playlist-picker-header">
           <div class="playlist-inline-actions">
-            <button type="button" class="secondary" data-selection-bulk="all">Selecionar todas</button>
+            <button type="button" class="secondary" data-selection-bulk>Selecionar todas</button>
             <label class="playlist-followed-select"><span class="sr-only">O que incluir ao selecionar todas</span><select data-followed-select aria-describedby="include-followed-help"><option value="exclude">Só minhas e curtidas</option><option value="include">Minhas + seguidas</option></select>{{ nav_icon('chevron-down') }}</label>
             <span id="include-followed-help" class="sr-only">Define o alcance de Selecionar todas. As playlists seguidas permanecem visíveis mesmo quando não incluídas na seleção em lote.</span>
-            <button type="button" class="text-button" data-selection-bulk="none" hidden>Limpar seleção</button>
           </div>
           <label class="playlist-picker-search"><span class="sr-only">Buscar playlist</span><input type="search" placeholder="Buscar playlist pelo nome" data-source-search></label>
         </div>
