@@ -1486,6 +1486,9 @@ class Service:
                 "playlists": playlists,
                 "dashboard_analysis": {
                     "enriched": len(enriched),
+                    "without_tags": sum(
+                        is_spotify_track(t) and t.uri not in enriched for t in tracks
+                    ),
                     "tags": {key: len(uris) for key, uris in tag_coverage.items()},
                     "services": [
                         {"id": key, "name": name, "count": len(coverage[key])}

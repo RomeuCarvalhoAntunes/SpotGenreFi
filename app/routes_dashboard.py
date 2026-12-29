@@ -24,6 +24,9 @@ from app.models import Evidence, Genre, LanguageDecision, Origin, Track
 from app.track_data import album_images
 
 TITLES = {
+    "not-classified": "Músicas não catalogadas",
+    "undated": "Músicas sem datas",
+    "without-tags": "Músicas sem tags nos serviços",
     "enriched": "Músicas com alguma tag disponível",
     "tags-track": "Músicas com tags da própria faixa",
     "tags-album": "Músicas com tags do álbum",
@@ -130,6 +133,7 @@ def dashboard_routes(service, render):
             else:
                 if kind in {
                     "enriched",
+                    "without-tags",
                     "service",
                     "tags-track",
                     "tags-album",
@@ -142,6 +146,9 @@ def dashboard_routes(service, render):
                         title = "Músicas com dados · " + DASHBOARD_SERVICES[provider][0]
                         uris = coverage[provider]
                         note = "Correspondências salvas, sem erro e vinculadas à identidade atual da faixa. Inclui dados de contexto; não equivale à confirmação de idioma ou gênero."
+                    elif kind == "without-tags":
+                        uris = {t.uri for t in tracks if is_spotify_track(t)} - enriched
+                        note = "Sem tags válidas de faixa, álbum ou artista nas evidências salvas. Isso não significa ausência de idioma, datas ou outros metadados."
                     elif kind.startswith("tags-"):
                         uris = tag_coverage[kind.removeprefix("tags-")]
                         note = "Conta músicas distintas com tags disponíveis neste nível. A mesma música pode aparecer em mais de um indicador. Tags do álbum e do artista são contexto e não definem o gênero da faixa. Nenhum desses indicadores significa enriquecimento completo."
@@ -179,6 +186,16 @@ def dashboard_routes(service, render):
                         t
                         for t in tracks
                         if is_spotify_track(t) and t.language in {"und", "mul"}
+                    ]
+                elif kind == "not-classified":
+                    rows = [
+                        t
+                        for t in tracks
+                        if is_spotify_track(t) and not catalogued(t, genres, taxonomy)
+                    ]
+                elif kind == "undated":
+                    rows = [
+                        t for t in tracks if is_spotify_track(t) and not has_date(t)
                     ]
                 elif kind == "classified":
                     rows = [

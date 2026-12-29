@@ -385,3 +385,20 @@ html[data-motion='paused'] [data-reveal], html[data-motion='reduced'] [data-reve
 #dialog-content .table-wrap { max-height: none; }
 .dashboard-genres-heading-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
 .dashboard-genres-heading-actions button { min-height: 44px; padding: .7rem 1rem; }
+
+/* Separação consistente dos grupos e dos títulos no dashboard. */
+.dashboard-analysis-section + .dashboard-analysis-section { margin-top: 2.5rem; padding-top: 2rem; border-top: 1px solid var(--line); }
+.dashboard-analysis-section > .section-heading { margin: 0 0 1.5rem; align-items: flex-start; }
+.dashboard-analysis-section > .section-heading h2 { margin: 0; line-height: 1.45; }
+.dashboard-analysis-section > .section-heading p { margin: .65rem 0 0; max-width: 78ch; line-height: 1.7; }
+.dashboard-home .dashboard-ring-grid { gap: 1.35rem; }
+.dashboard-home .dashboard-note { margin: 1rem 0 0; line-height: 1.7; }
+.dashboard-home .dashboard-tab-heading { margin-bottom: 1.75rem; }
+.dashboard-home .dashboard-genres, .dashboard-home .dashboard-library-preview { margin-top: 2.25rem; }
+.dashboard-home .dashboard-genres > .section-heading, .dashboard-home .dashboard-library-preview > .section-heading { margin-bottom: 1.5rem; }
+@media (max-width: 700px) {
+  .dashboard-analysis-section + .dashboard-analysis-section { margin-top: 2rem; padding-top: 1.5rem; }
+  .dashboard-home .dashboard-ring-grid { gap: 1rem; }
+}
+
+.ring-tone-red { --ring-color: #c95757; }
