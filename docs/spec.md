@@ -2,7 +2,7 @@
 
 ## Uso e catálogo
 
-Aplicação web pessoal em Docker, acessível pelo computador local. Cada sessão é iniciada pelo usuário. O catálogo recebe curtidas e playlists próprias ou colaborativas selecionadas, com paginação completa antes de atualizar as origens numa transação.
+Aplicação web pessoal em Docker, acessível pelo computador local. Cada sessão é iniciada pelo usuário. O catálogo recebe curtidas e playlists próprias, colaborativas ou externas acessíveis selecionadas, com paginação completa antes de atualizar as origens numa transação.
 
 Uma URI representa uma entrada. Suas várias origens ficam associadas. URIs distintas permanecem separadas. A retirada de uma música das origens conserva o catálogo e as decisões.
 
@@ -154,3 +154,6 @@ O fluxo mostra o total de músicas e as playlists/curtidas selecionadas em cada 
 
 
 A primeira etapa fica dentro de Análise em `/analysis/select` (a rota `/library` permanece compatível). Oferece Biblioteca toda (playlists disponíveis e curtidas), Playlists e curtidas ou Músicas específicas já importadas. A seleção individual tem busca e paginação em popup, preservando as escolhas enquanto ele é navegado. Avançar mostra a conferência da seleção; somente a confirmação importa as origens ou salva as URIs selecionadas. Consultar músicas de uma playlist nessa etapa não oferece botões de iniciar coleta. O botão Análise abre a seleção; Retomar análise anterior é explícito. A navegação inferior mostra a posição e o número de etapas restantes, com espaço reservado para não cobrir o conteúdo. Esta refatoração altera a seleção e a apresentação do progresso, preservando as etapas seguintes.
+
+
+Playlists pessoais e externas são separadas pela identidade do proprietário devolvida pelo Spotify, independentemente de serem públicas ou privadas. A opção Pessoais é o filtro inicial. Externas permanecem selecionáveis quando acessíveis, com aviso de que podem acrescentar muitas músicas e aumentar bastante a duração do enriquecimento. A confirmação destaca o número de externas incluídas; Biblioteca toda também as inclui explicitamente. Registros sem proprietário não são adivinhados como pessoais ou externos e aparecem em Todas. Metadados de proprietário e privacidade são preservados nas atualizações da biblioteca e após importar. O aviso não afirma uma proibição geral da API nem exige cópia de playlist seguida. Referência: https://developer.spotify.com/personal/documentation/web-api/references/changes/december-2026 .

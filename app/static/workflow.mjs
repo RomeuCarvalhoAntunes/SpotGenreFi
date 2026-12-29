@@ -16,28 +16,6 @@ function collectionChoices() {
 }
 collectionForm?.addEventListener('change', collectionChoices);
 collectionChoices();
-const selectionForm = document.querySelector('#source-selection-form');
-function sourceCount() {
-  if (!selectionForm) return;
-  const count = selectionForm.querySelectorAll('input[name="sources"]:checked:not(:disabled)').length;
-  const mode = selectionForm.querySelector('[data-source-mode]').value;
-  const message = mode === 'all' || mode === 'playlists' ? 'Todas as playlists disponíveis serão incluídas na importação.' : 'A seleção inclui as origens ocultas pela busca.';
-  document.querySelector('[data-source-selection-count]').textContent = `${count} playlists/curtidas selecionadas. ${message}`;
-}
-document.querySelectorAll('[data-select-sources]').forEach((button) => button.addEventListener('click', () => {
-  if (selectionForm) selectionForm.querySelector('[data-source-mode]').value = button.dataset.selectSources === 'none' ? 'selected' : button.dataset.selectSources;
-  selectionForm?.querySelectorAll('input[name="sources"]:not(:disabled)').forEach((input) => {
-    if (button.dataset.selectSources === 'playlists') { if (input.value !== 'liked') input.checked = true; }
-    else input.checked = button.dataset.selectSources === 'all';
-  });
-  sourceCount();
-}));
-selectionForm?.addEventListener('change', (event) => { if (event.target.matches('input[name="sources"]')) selectionForm.querySelector('[data-source-mode]').value = 'selected'; sourceCount(); });
-sourceCount();
-document.querySelector('[data-source-search]')?.addEventListener('input', (event) => {
-  const clean = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  document.querySelectorAll('[data-source-card]').forEach((card) => { card.hidden = !clean(card.dataset.sourceName).includes(clean(event.target.value)); });
-});
 const allFiltered = document.querySelector('[data-select-filtered]');
 allFiltered?.addEventListener('change', () => {
   document.querySelectorAll('input[name="uris"]:not(:disabled)').forEach((input) => { input.checked = allFiltered.checked; });

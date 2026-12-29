@@ -45,6 +45,7 @@ from app.db import Database, bump, get_setting, revision, set_setting
 from app.domain import LANGUAGES, validate_profile
 from app.evidence import OUTCOMES, fresh
 from app.source_selection import choose_sources
+from app.playlist_metadata import normalize_playlist, has_owner_metadata
 from app.track_data import album_images, metadata
 from app.enrichment import Enricher
 from app.models import (
@@ -427,7 +428,11 @@ def create_app(settings=None):
                 .select_from(Track)
                 .where(Track.local.is_(False), Track.uri.startswith("spotify:track:"))
             )
-        if spotify.connected and cached is None and not service.work_lock.locked():
+        if (
+            spotify.connected
+            and not has_owner_metadata(cached)
+            and not service.work_lock.locked()
+        ):
             with service.editing():
                 refresh_library_data()
         return render(
@@ -1299,19 +1304,7 @@ def create_app(settings=None):
         items = spotify.available_playlists()
         liked = spotify.read("me/tracks", params={"limit": 1})
         playlist_page = spotify.read("me/playlists", params={"limit": 1})
-        normalized = []
-        for item in items:
-            container = item.get("items") or item.get("tracks") or {}
-            normalized.append(
-                {
-                    "id": item["id"],
-                    "name": item["name"],
-                    "image": spotify_image(item.get("images")),
-                    "total": (
-                        container.get("total") if isinstance(container, dict) else None
-                    ),
-                }
-            )
+        normalized = [normalize_playlist(item) for item in items]
         with database.session() as session:
             set_setting(
                 session, "available_playlists", {"items": normalized, "at": time.time()}

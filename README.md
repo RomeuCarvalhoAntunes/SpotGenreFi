@@ -333,3 +333,6 @@ O menu **Análise** abre um fluxo guiado: **Músicas → Enriquecer → Idiomas 
 
 
 Na etapa final **Preparar playlists**, selecione os gêneros com músicas classificadas para criar rascunhos locais. A ação não publica no Spotify nem sobrescreve edições dos rascunhos existentes. Abra cada rascunho para ajustar a ordenação e conferir a montagem; publique só depois da prévia. O repertório fica limitado à seleção da análise, visível no editor. **Usar todo o catálogo** remove explicitamente esse limite. O menu **Análise** retoma a última etapa visitada, e cada etapa mostra a seleção em uso.
+
+
+Na seleção de playlists da Análise, o filtro **Pessoais e curtidas / Externas / Todas** começa em Pessoais. O grupo é determinado pelo proprietário informado pelo Spotify, não pela visibilidade pública ou privada. Playlists externas acessíveis são permitidas e recebem aviso sobre o possível aumento de duração, sobretudo quando adicionam muitas faixas novas. A confirmação mostra as externas incluídas, e **Biblioteca toda** informa que as inclui. **Selecionar grupo** usa o grupo escolhido mesmo com uma busca textual ativa; as seleções de outros grupos ficam visíveis no contador. Resultados já enriquecidos continuam sendo reutilizados.

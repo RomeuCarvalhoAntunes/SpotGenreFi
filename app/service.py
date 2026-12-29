@@ -68,6 +68,7 @@ from app.dashboard_data import (
     is_spotify_track,
 )
 from app.playlist_builder import source_context
+from app.playlist_metadata import normalize_playlist, source_group
 
 
 class Service:
@@ -732,15 +733,7 @@ class Service:
                     "available_playlists",
                     {
                         "items": [
-                            {
-                                "id": item["id"],
-                                "name": item.get("name", "Playlist"),
-                                "image": spotify_image(item.get("images")),
-                                "total": (
-                                    item.get("items") or item.get("tracks") or {}
-                                ).get("total"),
-                            }
-                            for item in available.values()
+                            normalize_playlist(item) for item in available.values()
                         ]
                     },
                 )
@@ -943,6 +936,7 @@ class Service:
             selection = get_setting(
                 session, "sources", {"liked": True, "playlists": []}
             )
+            account_id = get_setting(session, "account", {}).get("id")
             remote = {item["id"]: item for item in available}
             remote["liked"] = {
                 "id": "liked",
@@ -974,6 +968,7 @@ class Service:
                 items.append(
                     {
                         **item,
+                        "source_group": source_group(item, account_id),
                         "count": len(uris),
                         "accepted": accepted,
                         "pending": len(uris) - accepted,

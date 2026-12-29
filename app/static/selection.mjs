@@ -7,10 +7,34 @@ if (root) {
   const back = document.querySelector('[data-selection-back]');
   const selected = new Map();
   let mode = '', confirming = false, submitting = false;
-  let playlistChoice = [...(sourceForm?.querySelectorAll('input[name="sources"]:checked:not(:disabled)') || [])].map(input => input.value);
+  let playlistChoice = [];
+  sourceForm?.querySelectorAll('input[name="sources"]').forEach(input => { input.checked = false; });
+  const groupFilter = root.querySelector('[data-source-group-filter]');
+  const search = root.querySelector('[data-source-search]');
+  const clean = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const inputGroup = input => input.closest('[data-source-card]').dataset.sourceGroup;
+  function filterSources() {
+    const group = groupFilter?.value || 'personal';
+    const query = clean(search?.value || '');
+    let visible = 0;
+    root.querySelectorAll('[data-source-card]').forEach(card => {
+      card.hidden = !(group === 'all' || card.dataset.sourceGroup === group) || !clean(card.dataset.sourceName).includes(query);
+      if (!card.hidden) visible++;
+    });
+    const empty = root.querySelector('[data-source-no-results]'); if (empty) empty.hidden = visible > 0;
+    root.querySelector('[data-external-group-warning]').hidden = group === 'personal';
+  }
   const checkedSources = () => [...(sourceForm?.querySelectorAll('input[name="sources"]:checked:not(:disabled)') || [])];
 
   function sync() {
+    const sources = checkedSources();
+    const external = sources.filter(input => inputGroup(input) === 'external').length;
+    const personal = sources.filter(input => inputGroup(input) === 'personal').length;
+    const unknown = sources.length - external - personal;
+    const countLabel = root.querySelector('[data-source-selection-count]');
+    if (countLabel) countLabel.textContent = `${sources.length} selecionadas · ${personal} pessoais/curtidas · ${external} externas${unknown ? ` · ${unknown} sem proprietário identificado` : ''}`;
+    const warning = root.querySelector('[data-selected-external-warning]');
+    if (warning) { warning.hidden = !external; warning.textContent = `${external} playlists externas selecionadas. Elas podem aumentar bastante o tempo se adicionarem muitas músicas novas.`; }
     const valid = mode === 'whole' || (mode === 'playlists' && checkedSources().length > 0) || (mode === 'tracks' && selected.size > 0);
     next.dataset.blocked = valid && root.dataset.connected === '1' && !submitting ? '0' : '1';
     next.disabled = next.dataset.blocked === '1' || root.dataset.busy === '1';
@@ -38,12 +62,25 @@ if (root) {
     }
     sync();
   }));
-  sourceForm?.addEventListener('change', sync);
+  sourceForm?.addEventListener('change', event => {
+    if (event.target.matches('input[name="sources"]')) sourceForm.querySelector('[data-source-mode]').value = 'selected';
+    sync();
+  });
+  groupFilter?.addEventListener('change', filterSources);
+  search?.addEventListener('input', filterSources);
   // Enter na busca não pode importar antes da conferência.
   [sourceForm, trackForm].filter(Boolean).forEach(form => form.addEventListener('submit', event => {
     if (!submitting || !confirming) event.preventDefault();
   }));
-  root.querySelectorAll('[data-select-sources]').forEach(button => button.addEventListener('click', sync));
+  root.querySelectorAll('[data-selection-bulk]').forEach(button => button.addEventListener('click', () => {
+    const group = groupFilter.value;
+    sourceForm.querySelectorAll('input[name="sources"]:not(:disabled)').forEach(input => {
+      if (button.dataset.selectionBulk === 'none') input.checked = false;
+      else if (group === 'all' || inputGroup(input) === group) input.checked = true;
+    });
+    sourceForm.querySelector('[data-source-mode]').value = 'selected';
+    sync();
+  }));
 
   document.addEventListener('change', event => {
     const input = event.target.closest('[data-picker-track]');
@@ -78,6 +115,10 @@ if (root) {
       (mode === 'tracks' ? trackForm : sourceForm).requestSubmit();
       return;
     }
+    const externalCount = mode === 'tracks' ? 0 : checkedSources().filter(input => inputGroup(input) === 'external').length;
+    const externalNotice = root.querySelector('[data-confirm-external-warning]');
+    externalNotice.hidden = !externalCount && mode !== 'whole';
+    externalNotice.textContent = mode === 'whole' ? 'Biblioteca toda inclui playlists externas, que podem adicionar muitas faixas e aumentar bastante o tempo de enriquecimento.' : `${externalCount} playlists externas incluídas. O tempo de enriquecimento pode aumentar bastante conforme a quantidade de músicas novas.`;
     const names = mode === 'tracks' ? [...selected.values()].map(t => `${t.title} · ${t.artist}`) : checkedSources().map(input => input.closest('[data-source-card]').querySelector('h2').textContent);
     root.querySelector('[data-selection-confirm-count]').textContent = mode === 'whole' ? 'Todas as playlists disponíveis e as músicas curtidas serão importadas.' : mode === 'tracks' ? `${selected.size} músicas já importadas serão usadas nesta análise.` : `${names.length} playlists/curtidas serão importadas.`;
     const list = root.querySelector('[data-selection-confirm-list]');
@@ -96,5 +137,6 @@ if (root) {
     sync();
   });
   document.addEventListener('genrefi:progress', event => { root.dataset.busy = event.detail.busy ? '1' : '0'; sync(); });
+  if (sourceForm) filterSources();
   sync();
 }

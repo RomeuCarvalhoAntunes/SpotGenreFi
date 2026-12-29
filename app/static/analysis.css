@@ -126,3 +126,8 @@ button.selection-mode[aria-pressed='true'] { border-color: var(--green); box-sha
   .analysis-bottom-actions { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
   .analysis-bottom-actions > .button { white-space: normal; text-align: center; }
 }
+
+.selection-group-filter { min-width: 210px; }
+.selection-group-filter select { display: block; width: 100%; margin-top: .4rem; }
+.selection-external-warning { padding: 1rem 1.25rem; border: 1px solid var(--warning); border-radius: 8px; background: var(--surface); line-height: 1.65; font-size: .875rem; }
+.selection-source-grid .source-card-tools .badge { white-space: normal; }
