@@ -1386,7 +1386,7 @@ class Service:
         busy_at_start = self.work_lock.locked()
         with self.db.session() as session:
             tracks = list(session.scalars(select(Track)))
-            coverage, enriched = service_coverage(session, tracks)
+            coverage, enriched, tag_coverage = service_coverage(session, tracks)
             genres = {item.id: item for item in session.scalars(select(Genre))}
             version = revision(session)["taxonomy"]
             counts = {key: {"accepted": 0, "suggested": 0, "new": 0} for key in genres}
@@ -1486,6 +1486,7 @@ class Service:
                 "playlists": playlists,
                 "dashboard_analysis": {
                     "enriched": len(enriched),
+                    "tags": {key: len(uris) for key, uris in tag_coverage.items()},
                     "services": [
                         {"id": key, "name": name, "count": len(coverage[key])}
                         for key, (name, _) in DASHBOARD_SERVICES.items()

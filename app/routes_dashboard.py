@@ -24,7 +24,10 @@ from app.models import Evidence, Genre, LanguageDecision, Origin, Track
 from app.track_data import album_images
 
 TITLES = {
-    "enriched": "Músicas enriquecidas com tags",
+    "enriched": "Músicas com alguma tag disponível",
+    "tags-track": "Músicas com tags da própria faixa",
+    "tags-album": "Músicas com tags do álbum",
+    "tags-artist": "Músicas com tags do artista",
     "service": "Dados por serviço",
     "catalog": "Músicas únicas do catálogo",
     "liked": "Músicas curtidas importadas",
@@ -125,14 +128,23 @@ def dashboard_routes(service, render):
                 extras = sum(len(g) - 1 for g in groups)
                 note = f"{extras} possíveis repetições em {len(groups)} grupos. Cada grupo inclui uma referência para comparação; nenhum arquivo é unido ou removido."
             else:
-                if kind in {"enriched", "service"}:
-                    coverage, enriched = service_coverage(session, tracks)
+                if kind in {
+                    "enriched",
+                    "service",
+                    "tags-track",
+                    "tags-album",
+                    "tags-artist",
+                }:
+                    coverage, enriched, tag_coverage = service_coverage(session, tracks)
                     if kind == "service":
                         if provider not in DASHBOARD_SERVICES:
                             raise ValueError("Serviço não encontrado.")
                         title = "Músicas com dados · " + DASHBOARD_SERVICES[provider][0]
                         uris = coverage[provider]
                         note = "Correspondências salvas, sem erro e vinculadas à identidade atual da faixa. Inclui dados de contexto; não equivale à confirmação de idioma ou gênero."
+                    elif kind.startswith("tags-"):
+                        uris = tag_coverage[kind.removeprefix("tags-")]
+                        note = "Conta músicas distintas com tags disponíveis neste nível. A mesma música pode aparecer em mais de um indicador. Tags do álbum e do artista são contexto e não definem o gênero da faixa. Nenhum desses indicadores significa enriquecimento completo."
                     else:
                         uris = enriched
                         note = "Músicas com tags de faixa, álbum ou artista obtidas em serviços externos. Tags de álbum e artista são contexto; não classificam a faixa automaticamente."

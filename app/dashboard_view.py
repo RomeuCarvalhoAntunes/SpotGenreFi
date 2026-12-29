@@ -130,12 +130,13 @@ def dashboard_view(stats):
             ],
             "analysis": [
                 ring(
-                    "classified",
-                    "Músicas catalogadas",
-                    accepted,
-                    spotify,
-                    "Classificação de gênero concluída.",
-                    "/dashboard/details/classified",
+                    "analysis-local",
+                    "Arquivos locais",
+                    local,
+                    total,
+                    "Separados das consultas automáticas aos serviços.",
+                    "/dashboard/details/local",
+                    tone="blue",
                 ),
                 ring(
                     "languages",
@@ -154,23 +155,37 @@ def dashboard_view(stats):
                     "/dashboard/details/dated",
                     tone="blue",
                 ),
+            ],
+            "tags": [
                 ring(
-                    "enriched",
-                    "Músicas enriquecidas",
-                    extra.get("enriched", 0),
+                    "tags-" + key,
+                    title,
+                    extra.get("tags", {}).get(key, 0),
                     spotify,
-                    "Tags obtidas nos serviços externos.",
-                    "/dashboard/details/enriched",
-                ),
-                ring(
-                    "analysis-local",
-                    "Arquivos locais",
-                    local,
-                    total,
-                    "Separados das consultas automáticas aos serviços.",
-                    "/dashboard/details/local",
-                    tone="blue",
-                ),
+                    detail,
+                    "/dashboard/details/tags-" + key,
+                    tone=tone,
+                )
+                for key, title, detail, tone in (
+                    (
+                        "track",
+                        "Tags da própria faixa",
+                        "Tags vinculadas diretamente à música. Não garantem classificação concluída.",
+                        "green",
+                    ),
+                    (
+                        "album",
+                        "Tags do álbum",
+                        "Contexto do álbum; pode não representar o gênero da faixa.",
+                        "blue",
+                    ),
+                    (
+                        "artist",
+                        "Tags do artista",
+                        "Contexto do artista; não define o gênero da música.",
+                        "blue",
+                    ),
+                )
             ],
             "services": [
                 ring(

@@ -121,6 +121,7 @@ def service_coverage(session, tracks):
     }
     found = {key: set() for key in DASHBOARD_SERVICES}
     enriched = set()
+    tag_coverage = {key: set() for key in ("track", "album", "artist")}
     query = select(
         Evidence.track_uri,
         Evidence.provider,
@@ -150,6 +151,18 @@ def service_coverage(session, tracks):
         ):
             continue
         found[providers[provider]].add(uri)
+        direct, album_tags, artist_tags = counts
+        if direct and direct > 0:
+            tag_scope = (
+                "album"
+                if scope == "release"
+                else "artist" if scope == "artist" else "track"
+            )
+            tag_coverage[tag_scope].add(uri)
+        if album_tags and album_tags > 0:
+            tag_coverage["album"].add(uri)
+        if artist_tags and artist_tags > 0:
+            tag_coverage["artist"].add(uri)
         if any(count and count > 0 for count in counts):
             enriched.add(uri)
-    return found, enriched
+    return found, enriched, tag_coverage

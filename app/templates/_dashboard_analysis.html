@@ -1,4 +1,6 @@
 {{ rings(dashboard.rings.analysis, dashboard.spotify_share) }}
-<p class="dashboard-note">Progresso das faixas Spotify importadas. Enriquecidas são músicas com tags de faixa, álbum ou artista; tags de contexto não confirmam o gênero.</p>
+<p class="dashboard-note">Arquivos locais são contabilizados à parte. Idiomas, datas e tags consideram somente as faixas Spotify importadas.</p>
+<div class="section-heading"><div><h2>Tags disponíveis</h2><p>Cada indicador mostra onde encontramos tags. Uma música pode aparecer em vários indicadores; isso não significa que todos os seus dados foram completados.</p></div></div>
+{{ rings(dashboard.rings.tags, dashboard.spotify_share) }}
 <div class="section-heading"><div><h2>Dados por serviço</h2><p>Uma música conta uma vez por serviço quando há correspondência salva e válida. Isso não significa que o serviço confirmou seu idioma ou gênero.</p></div></div>
 {{ rings(dashboard.rings.services, dashboard.spotify_share) }}
