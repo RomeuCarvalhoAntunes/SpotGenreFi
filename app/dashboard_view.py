@@ -162,6 +162,15 @@ def dashboard_view(stats):
                     "Tags obtidas nos serviços externos.",
                     "/dashboard/details/enriched",
                 ),
+                ring(
+                    "analysis-local",
+                    "Arquivos locais",
+                    local,
+                    total,
+                    "Separados das consultas automáticas aos serviços.",
+                    "/dashboard/details/local",
+                    tone="blue",
+                ),
             ],
             "services": [
                 ring(
