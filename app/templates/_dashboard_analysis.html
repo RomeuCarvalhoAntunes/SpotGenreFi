@@ -1,8 +1,8 @@
 <section class="dashboard-analysis-section" aria-label="Progresso dos dados">
 {{ rings(dashboard.rings.analysis, dashboard.spotify_share) }}
-<p class="dashboard-note">Arquivos locais são contabilizados à parte. Idiomas, datas e pendências consideram somente as faixas Spotify importadas.</p>
+<p class="dashboard-note">As buscas automáticas consideram apenas músicas do Spotify. Arquivos locais ficam separados.</p>
 </section>
 <section class="dashboard-analysis-section" aria-labelledby="dashboard-missing-title">
-<header class="section-heading"><div><h2 id="dashboard-missing-title">Pendências</h2><p>Indicadores independentes das faixas Spotify importadas. Uma música pode ter mais de uma pendência; arquivos locais ficam separados.</p></div></header>
+<header class="section-heading"><div><h2 id="dashboard-missing-title">Pendências</h2><p>Uma música pode ter mais de uma pendência.</p></div></header>
 {{ rings(dashboard.rings.missing, dashboard.spotify_share) }}
 </section>
