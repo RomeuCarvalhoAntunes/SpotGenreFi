@@ -435,11 +435,23 @@ def create_app(settings=None):
         ):
             with service.editing():
                 refresh_library_data()
+        sources = service.library()
+        current_playlists = [
+            item
+            for item in sources
+            if item["id"] != "liked" and not item.get("unavailable")
+        ]
         return render(
             request,
             "library.html",
-            sources=service.library(),
+            sources=sources,
             catalog_total=catalog_total,
+            external_playlist_total=sum(
+                item["source_group"] == "external" for item in current_playlists
+            ),
+            unknown_playlist_total=sum(
+                item["source_group"] == "unknown" for item in current_playlists
+            ),
         )
 
     @app.get("/analysis/select/tracks")

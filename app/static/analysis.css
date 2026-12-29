@@ -131,3 +131,8 @@ button.selection-mode[aria-pressed='true'] { border-color: var(--green); box-sha
 .selection-group-filter select { display: block; width: 100%; margin-top: .4rem; }
 .selection-external-warning { padding: 1rem 1.25rem; border: 1px solid var(--warning); border-radius: 8px; background: var(--surface); line-height: 1.65; font-size: .875rem; }
 .selection-source-grid .source-card-tools .badge { white-space: normal; }
+
+.selection-library-total { display: flex; align-items: baseline; flex-wrap: wrap; gap: .4rem .65rem; margin: 1rem 0 1.5rem; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.selection-library-total > strong { font-size: 1.5rem; line-height: 1.2; }
+.selection-library-total > small { flex-basis: 100%; }
+.selection-external-warning strong { font-weight: 700; color: var(--ink); }
