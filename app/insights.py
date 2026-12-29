@@ -22,7 +22,23 @@ def dashboard_insights(
         ),
         key=lambda genre: (-counts[genre.id]["accepted"], genre.name),
     )
+    spotify = [
+        track
+        for track in tracks
+        if not track.local and not track.uri.startswith("spotify:local:")
+    ]
+    spotify_accepted = [
+        track
+        for track in accepted
+        if not track.local and not track.uri.startswith("spotify:local:")
+    ]
     return {
+        "spotify_total": len(spotify),
+        "local_total": len(tracks) - len(spotify),
+        "spotify_languages_identified": sum(
+            track.language not in {"und", "mul"} for track in spotify
+        ),
+        "spotify_catalogued": len(spotify_accepted),
         "coverage": round(len(accepted) / len(tracks) * 100) if tracks else 0,
         "new": sum(
             bool(
@@ -35,9 +51,9 @@ def dashboard_insights(
         "genre_count": sum(counts[genre.id]["accepted"] > 0 for genre in primary),
         "profile_count": sum(not genre.archived for genre in genres.values()),
         "reviewed": reviewed,
-        "review_agreement": round(audited["correct"] / reviewed * 100)
-        if reviewed
-        else None,
+        "review_agreement": (
+            round(audited["correct"] / reviewed * 100) if reviewed else None
+        ),
         "playlists_active": sum(playlist.enabled for playlist in playlists),
         "playlists_synced": sum(
             playlist.enabled and playlist.state == "synced" for playlist in playlists

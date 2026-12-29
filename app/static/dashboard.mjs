@@ -77,63 +77,6 @@ if ('IntersectionObserver' in window && motionAllowed()) {
   document.querySelectorAll('.reveal').forEach((element) => { element.dataset.reveal = 'pending'; observer.observe(element); });
 }
 
-function element(tag, className = '') {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  return node;
-}
-
-// Atualiza linhas existentes para preservar o foco do teclado durante as consultas.
-function chart(id, items, field, maximum, emptyMessage) {
-  const container = document.getElementById(id);
-  if (!container) return;
-  const existing = new Map([...container.querySelectorAll('[data-chart-id]')].map((row) => [row.dataset.chartId, row]));
-  container.querySelector('.chart-empty')?.remove();
-  items.forEach((item, index) => {
-    let row = existing.get(item.id);
-    if (!row) {
-      row = element('a', 'chart-row');
-      row.dataset.chartId = item.id;
-      const heading = element('div'); heading.append(element('span'), element('b'));
-      row.append(heading, element('progress'));
-    }
-    row.href = `/tracks?${field}=${encodeURIComponent(item.id)}`;
-    text(row.querySelector('span'), item.name);
-    text(row.querySelector('b'), formatter.format(item.count));
-    const progress = row.querySelector('progress');
-    progress.max = maximum || 1; progress.value = item.count;
-    progress.setAttribute('aria-label', `${item.name}: ${formatter.format(item.count)} faixas`);
-    if (container.children[index] !== row) container.insertBefore(row, container.children[index] || null);
-    existing.delete(item.id);
-  });
-  existing.forEach((row) => row.remove());
-  if (!items.length) { const empty = element('p', 'chart-empty'); empty.textContent = emptyMessage; container.append(empty); }
-}
-
-function recentClassifications(items) {
-  const container = document.querySelector('#recent-classifications');
-  if (!container) return;
-  const existing = new Map([...container.querySelectorAll('[data-activity-uri]')].map((row) => [row.dataset.activityUri, row]));
-  container.querySelector('.chart-empty')?.remove();
-  items.forEach((item, index) => {
-    let row = existing.get(item.uri);
-    if (!row) {
-      row = element('a', 'activity-row'); row.dataset.activityUri = item.uri;
-      const icon = element('span', 'activity-mark'); icon.textContent = '♫'; icon.setAttribute('aria-hidden', 'true');
-      const copy = element('span', 'activity-copy'); copy.append(element('strong'), element('small'));
-      row.append(icon, copy, element('span', 'badge muted'));
-    }
-    row.href = `/music-details?uri=${encodeURIComponent(item.uri)}`;
-    row.dataset.modalUrl = row.href;
-    text(row.querySelector('strong'), item.title); text(row.querySelector('small'), item.artists);
-    text(row.querySelector('.badge'), item.genre);
-    if (container.children[index] !== row) container.insertBefore(row, container.children[index] || null);
-    existing.delete(item.uri);
-  });
-  existing.forEach((row) => row.remove());
-  if (!items.length) { const empty = element('p', 'chart-empty'); empty.textContent = 'As classificações aceitas aparecerão aqui com o avanço da análise.'; container.append(empty); }
-}
-
 let genreFilter = 'all';
 const genreSearch = document.querySelector('[data-genre-search]');
 function filterGenres() {
@@ -192,19 +135,39 @@ function updatePlaylists(items) {
   filterPlaylists();
 }
 
+function updateDashboard(data) {
+  const home = document.querySelector('[data-dashboard]');
+  if (!home || !data.dashboard) return;
+  const items = data.dashboard.rings[home.dataset.dashboardTab] || [];
+  for (const item of items) {
+    const card = home.querySelector(`[data-dashboard-ring="${item.id}"]`);
+    if (!card) continue;
+    text(card.querySelector('[data-ring-value]'), item.value === null ? '—' : formatter.format(item.value));
+    const label = item.kind === 'progress' ? item.percentage === null ? '—' : `${formatter.format(item.percentage)}%` : item.kind === 'count' ? 'na sua conta' : 'no catálogo';
+    text(card.querySelector('[data-ring-percentage]'), label);
+    text(card.querySelector('[data-ring-detail]'), item.detail);
+    text(card.querySelector('[data-ring-total]'), item.total ? `de ${formatter.format(item.total)} músicas` : 'Ainda sem músicas');
+    const value = item.kind === 'composition' ? data.dashboard.spotify_share : item.kind === 'count' ? item.value ? 100 : 0 : item.percentage || 0;
+    card.querySelector('.dashboard-ring-fill')?.setAttribute('stroke-dasharray', `${value} 100`);
+  }
+  const next = data.analysis_flow?.next;
+  if (next) {
+    text(home.querySelector('[data-dashboard-next-title]'), next.title);
+    text(home.querySelector('[data-dashboard-next-description]'), next.description);
+    const link = home.querySelector('[data-dashboard-next-link]');
+    if (link) { link.href = next.href.startsWith('#') ? `/analysis${next.href}` : next.href; text(link, next.label); }
+  }
+  const session = home.querySelector('[data-dashboard-session]');
+  if (session) { session.hidden = !data.busy; text(session.querySelector('[data-dashboard-session-stage]'), data.job?.stage || 'Preparando'); }
+}
+
 document.addEventListener('genrefi:progress', (event) => {
   const data = event.detail;
+  updateDashboard(data);
   document.querySelectorAll('[data-stat]').forEach((node) => number(node, data[node.dataset.stat]));
   const insights = data.insights;
   if (insights) {
     document.querySelectorAll('[data-insight]').forEach((node) => number(node, insights[node.dataset.insight]));
-    const ring = document.querySelector('.ring-fill');
-    ring?.setAttribute('stroke-dasharray', `${insights.coverage} 100`);
-    document.querySelector('#coverage-chart')?.setAttribute('aria-label', `${insights.coverage}% do catálogo classificado`);
-    text(document.querySelector('#review-agreement'), insights.review_agreement === null ? '—' : `${insights.review_agreement}%`);
-    chart('genre-ranking', insights.genre_ranking, 'genre', insights.genre_ranking[0]?.count, 'Os gêneros aparecerão conforme as faixas forem classificadas.');
-    chart('language-chart', insights.languages, 'language', data.total, 'Os idiomas aparecerão depois da importação.');
-    recentClassifications(insights.recent);
   }
   document.querySelectorAll('[data-genre-card]').forEach((card) => { card.dataset.genreAccepted = data.counts[card.dataset.genreCard]?.accepted || 0; });
   filterGenres();

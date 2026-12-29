@@ -1,6 +1,4 @@
 from contextlib import asynccontextmanager
-from datetime import datetime
-from zoneinfo import ZoneInfo
 from functools import wraps
 import hashlib
 import hmac
@@ -64,6 +62,8 @@ from app.spotify import Spotify, spotify_image, same_account
 from app.taxonomy import normalize
 from app.navigation import navigation
 from app.analysis_flow import analysis_flow
+from app.dashboard_view import dashboard_view
+from app.account_data import profile_data
 
 ROOT = Path(__file__).parent
 STATUS = {
@@ -191,7 +191,7 @@ def create_app(settings=None):
         response.headers["Content-Security-Policy"] = (
             f"default-src 'self'; script-src 'self' 'nonce-{request.state.csp_nonce}'; "
             f"style-src 'self' 'nonce-{request.state.csp_nonce}'; "
-            "img-src 'self' data: https://*.scdn.co https://*.spotifycdn.com; "
+            "img-src 'self' data: https://*.scdn.co https://*.spotifycdn.com https://*.fbcdn.net; "
             "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; "
             "base-uri 'self'; form-action 'self'"
         )
@@ -270,15 +270,27 @@ def create_app(settings=None):
 
     @app.get("/", response_class=HTMLResponse)
     def dashboard(request: Request, tab: str = "overview"):
-        if tab not in {"overview", "statistics"}:
-            raise ValueError("Selecione Visão geral ou Estatísticas.")
+        tab = "analysis" if tab == "statistics" else tab
+        if tab not in {"overview", "library", "analysis"}:
+            raise ValueError("Selecione Visão geral, Biblioteca ou Análise.")
+        stats = service.dashboard()
+        with database.session() as session:
+            flow = analysis_flow(session, stats)
+        if flow["next"]["href"].startswith("#"):
+            flow["next"]["href"] = "/analysis" + flow["next"]["href"]
         return render(
-            request, "dashboard.html", stats=service.dashboard(), selected_tab=tab
+            request,
+            "dashboard.html",
+            stats=stats,
+            selected_tab=tab,
+            dashboard=dashboard_view(stats),
+            flow=flow,
         )
 
     @app.get("/api/progress")
     def progress(analysis: bool = False):
         data = service.dashboard()
+        data["dashboard"] = dashboard_view(data)
         if analysis:
             with database.session() as session:
                 data["analysis_flow"] = analysis_flow(session, data)
@@ -1094,22 +1106,7 @@ def create_app(settings=None):
                 session, "playlist_total", {"total": playlist_page.get("total")}
             )
             account = get_setting(session, "account", {})
-            avatar = spotify_image(profile.get("images"))
-            set_setting(
-                session,
-                "account",
-                {
-                    **account,
-                    "id": profile["id"],
-                    "account_id": profile.get("account_id"),
-                    "name": profile.get("display_name") or profile["id"],
-                    "image": avatar,
-                    "updated_at": datetime.now(ZoneInfo("America/Sao_Paulo")).strftime(
-                        "%d/%m/%Y %H:%M"
-                    ),
-                    "product": profile.get("product"),
-                },
-            )
+            set_setting(session, "account", profile_data(profile, account))
 
     @app.post("/account/refresh")
     @local_edit
@@ -1205,11 +1202,7 @@ def create_app(settings=None):
                 set_setting(
                     session,
                     "account",
-                    {
-                        "id": me["id"],
-                        "account_id": me.get("account_id"),
-                        "name": me.get("display_name", "Conta pessoal"),
-                    },
+                    profile_data(me, account),
                 )
         except Exception:
             if previous:

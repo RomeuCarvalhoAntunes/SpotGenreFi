@@ -19,16 +19,19 @@ def library_totals(tracks, origins, source_stats=None):
     all_sources = set(origin_counts) | set(source_stats)
     complete_counts = all(source in source_stats for source in all_sources)
     return {
-        "source_entries": sum(
-            source_stats[source]["occurrences"] for source in all_sources
-        )
-        if complete_counts
-        else None,
-        "repeated_within_sources": sum(
-            source_stats.get(source, {}).get("duplicates", 0) for source in all_sources
-        )
-        if complete_counts
-        else None,
+        "source_entries": (
+            sum(source_stats[source]["occurrences"] for source in all_sources)
+            if complete_counts
+            else None
+        ),
+        "repeated_within_sources": (
+            sum(
+                source_stats.get(source, {}).get("duplicates", 0)
+                for source in all_sources
+            )
+            if complete_counts
+            else None
+        ),
         "unique_tracks": len(tracks),
         "source_occurrences": sum(
             source_stats.get(source, {}).get("occurrences", origin_counts[source])
@@ -41,4 +44,6 @@ def library_totals(tracks, origins, source_stats=None):
         "duplicate_groups": len(groups),
         "possible_duplicates": sum(len(group) - 1 for group in groups),
         "imported_sources": len(all_sources),
+        "imported_playlists": len(all_sources - {"liked"}),
+        "liked_imported": origin_counts.get("liked", 0),
     }

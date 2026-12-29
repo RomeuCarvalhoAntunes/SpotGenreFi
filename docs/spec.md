@@ -72,7 +72,7 @@ O catálogo permite exportar para CSV toda a seleção filtrada, além da págin
 
 ## Painéis visuais
 
-A página Estatísticas apresenta cobertura de classificação, ranking de até seis gêneros principais, distribuição de todos os idiomas e cinco classificações aceitas mais recentes. O ranking e as novas classificações da sessão não duplicam faixas que pertencem a um subgênero. Categorias arquivadas e decisões automáticas desatualizadas ficam fora das classificações aceitas. A concordância nas revisões usa apenas as decisões efetivamente conferidas; sem revisão, o percentual permanece ausente.
+O dashboard possui três abas: Visão geral, Biblioteca e Análise. A primeira destaca foto, nome e link do perfil Spotify, três totais em anéis, quatro atalhos com capas reais e uma próxima ação. Biblioteca apresenta compartilhamento entre origens, possíveis duplicatas e arquivos locais. Análise apresenta idiomas definidos e classificação de faixas Spotify, em anéis proporcionais e com denominadores explícitos. Rankings, histórico e detalhes de consulta ficam fora do resumo principal.
 
 Gêneros podem ser buscados por nome ou subgênero e filtrados pela presença de músicas. As playlists têm busca por nome e filtros de ativas, pendentes e pausadas. As buscas ignoram diferenças de acentos e maiúsculas. Pendentes incluem regras ativas que ainda não estão sincronizadas.
 
@@ -80,7 +80,7 @@ O movimento decorativo é independente do progresso real. O equalizador de sess�
 
 ## Fluxo por origem e acompanhamento
 
-A visão geral apresenta o perfil da conta, totais reais de curtidas e playlists, quantidade no catálogo, pendências, cobertura de classificação e resumo da sessão. Metadados ainda não consultados aparecem sem valor, até a atualização da conta. Biblioteca mostra curtidas e playlists com capas reais, cartão de coração para curtidas e quantidades remotas e locais. As listas de músicas e fichas de faixa abrem em pop-ups; as fichas têm abas e link para ouvir no Spotify. Inspecionar uma lista não importa suas músicas. As listas usam páginas de até 50 entradas.
+A visão geral apresenta o perfil da conta, totais reais em anéis, capas de playlists e um aviso compacto apenas durante uma execução. Metadados ainda não consultados aparecem sem valor, até a atualização da conta. Biblioteca mostra curtidas e playlists com capas reais, cartão de coração para curtidas e quantidades remotas e locais. As listas de músicas e fichas de faixa abrem em pop-ups; as fichas têm abas e link para ouvir no Spotify. Inspecionar uma lista não importa suas músicas. As listas usam páginas de até 50 entradas.
 
 A importação e análise podem abranger uma, várias ou todas as origens. Selecionar playlists não inclui obrigatoriamente as curtidas. A importação substitui somente os vínculos das origens consultadas e conserva os demais. No catálogo é possível selecionar a página ou todas as músicas do filtro atual para análise ou confirmação de idioma, preservando as decisões confirmadas.
 

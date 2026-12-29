@@ -1,15 +1,10 @@
-<section class="panel account-overview compact-account" aria-label="Conta Spotify">
-{% if connected %}
-  <div class="account-identity">{% if stats.account.image %}<img class="account-avatar" src="{{ stats.account.image }}" alt="Foto do perfil Spotify">{% endif %}<div><h2>{{ stats.account.get('name','Sua conta Spotify') }}</h2><p>Spotify conectado · <b data-stat="spotify_liked">{{ stats.spotify_liked if stats.spotify_liked is not none else '—' }}</b> curtidas · <b data-stat="spotify_playlists">{{ stats.spotify_playlists if stats.spotify_playlists is not none else '—' }}</b> playlists</p></div></div>
-  <a href="/library">Abrir biblioteca</a>
-{% else %}<div><h2>Conecte sua conta</h2><p>Importe suas músicas curtidas e playlists para começar.</p></div><a class="button" href="/auth/start">Conectar Spotify</a>{% endif %}
+{{ rings(dashboard.rings.overview, dashboard.spotify_share) }}
+{% if connected and stats.library_preview %}
+<section class="dashboard-library-preview" aria-labelledby="dashboard-library-title">
+  <div class="section-heading"><h2 id="dashboard-library-title">Na sua biblioteca</h2><a href="/library">Ver biblioteca →</a></div>
+  <div class="dashboard-cover-grid">{% for item in stats.library_preview %}<a class="dashboard-cover-card" href="/library/source/{{ item.id|urlquote }}" data-modal-url="/library/source/{{ item.id|urlquote }}">
+    {% if item.image %}<img src="{{ item.image }}" alt="Capa de {{ item.name }}" width="80" height="80" loading="lazy">{% else %}<span class="dashboard-cover-placeholder" aria-hidden="true">♫</span>{% endif %}<span>{{ item.name }}</span>
+  </a>{% endfor %}</div>
 </section>
-<section class="metrics account-metrics section" aria-label="Resumo da biblioteca">
-{% for key,label,href in [('unique_tracks','Músicas únicas','/tracks'),('accepted','Catalogadas','/tracks?status=ready'),('pending','Para revisar','/tracks?status=review'),('possible_duplicates','Possíveis duplicatas','/enrichment')] %}<a class="metric" href="{{ href }}"><span>{{ label }}</span><strong data-stat="{{ key }}">{{ stats[key] if stats[key] is not none else '—' }}</strong></a>{% endfor %}
-</section>
-<section class="panel section next-step" aria-labelledby="next-step-title">
-{% if not stats.total %}<div><h2 id="next-step-title">Comece pela biblioteca</h2><p>Escolha as curtidas ou playlists que deseja organizar.</p></div><a class="button" href="{{ '/library' if connected else '/auth/start' }}">{{ 'Escolher músicas' if connected else 'Conectar Spotify' }}</a>
-{% elif stats.pending %}<div><h2 id="next-step-title">Próximo passo: resolver os idiomas</h2><p>O idioma da letra ajuda a separar os gêneros nacionais, internacionais e latinos.</p></div><div class="actions"><a class="button" href="/languages">Resolver idiomas</a><a class="button secondary" href="/analysis/classification">Classificação automática</a></div><p class="form-help">Siga as etapas de análise: buscar dados, revisar idiomas, calibrar e classificar. As dúvidas ficam para revisão manual.</p>
-{% else %}<div><h2 id="next-step-title">Seu catálogo está organizado</h2><p>Use os gêneros para montar sua próxima seleção.</p></div><a class="button" href="/playlists/new">Criar playlist</a>{% endif %}
-</section>
-{% if stats.job %}<section class="panel section compact-session" aria-label="Coleta de dados"><div class="section-heading"><h2>Coleta de dados</h2><a href="/analysis">Acompanhar consultas</a></div><p><span class="badge" id="job-state">{{ statuses.get(stats.job.state,stats.job.state) }}</span> <span id="job-count">{{ stats.job.processed }} de {{ stats.job.total }}</span></p><progress id="job-progress" value="{{ stats.job.processed }}" max="{{ stats.job.total or 1 }}" aria-label="Progresso da coleta"></progress><p class="form-help">As consultas e a catalogação são etapas separadas. Você pode usar os dados já salvos enquanto a coleta avança.</p></section>{% endif %}
+{% endif %}
+<section class="dashboard-next-action" aria-labelledby="dashboard-next-title"><div><p class="eyebrow">Próximo passo</p><h2 id="dashboard-next-title" data-dashboard-next-title>{{ flow.next.title }}</h2><p data-dashboard-next-description>{{ flow.next.description }}</p></div><a class="button" href="{{ flow.next.href }}" data-dashboard-next-link>{{ flow.next.label }}</a></section>

@@ -1449,6 +1449,27 @@ class Service:
                     if connected
                     else 0
                 ),
+                "library_preview": (
+                    (
+                        [
+                            {
+                                "id": "liked",
+                                "name": "Músicas curtidas",
+                                "image": "/static/brand/liked-songs.svg",
+                            }
+                        ]
+                        + [
+                            {
+                                "id": item["id"],
+                                "name": item["name"],
+                                "image": item.get("image", ""),
+                            }
+                            for item in (available or {}).get("items", [])[:3]
+                        ]
+                    )
+                    if connected
+                    else []
+                ),
                 "available_playlists": (
                     (len(available["items"]) if available is not None else None)
                     if connected
