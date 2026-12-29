@@ -22,9 +22,29 @@ if (root) {
       if (!card.hidden) visible++;
     });
     const empty = root.querySelector('[data-source-no-results]'); if (empty) empty.hidden = visible > 0;
-    root.querySelector('[data-external-group-warning]').hidden = group === 'personal';
   }
   const checkedSources = () => [...(sourceForm?.querySelectorAll('input[name="sources"]:checked:not(:disabled)') || [])];
+
+  function renderContext(externalCount) {
+    const playlistMode = mode === 'whole' || mode === 'playlists';
+    root.querySelectorAll('[data-playlist-selection-context]').forEach(element => {
+      element.hidden = !playlistMode || confirming;
+    });
+    const message = externalCount === 1
+      ? '1 playlist externa selecionada. O enriquecimento pode demorar bastante se ela adicionar muitas músicas novas.'
+      : `${externalCount} playlists externas selecionadas. O enriquecimento pode demorar bastante se elas adicionarem muitas músicas novas.`;
+    const warnings = [
+      ['[data-whole-external-warning]', mode === 'whole' && !confirming],
+      ['[data-selected-external-warning]', mode === 'playlists' && !confirming],
+      ['[data-confirm-external-warning]', playlistMode && confirming],
+    ];
+    for (const [selector, active] of warnings) {
+      const warning = root.querySelector(selector);
+      if (!warning) continue;
+      warning.hidden = !active || !externalCount;
+      warning.querySelector('strong').textContent = active && externalCount ? message : '';
+    }
+  }
 
   function sync() {
     const sources = checkedSources();
@@ -33,8 +53,7 @@ if (root) {
     const unknown = sources.length - external - personal;
     const countLabel = root.querySelector('[data-source-selection-count]');
     if (countLabel) countLabel.textContent = `${sources.length} selecionadas · ${personal} pessoais/curtidas · ${external} externas${unknown ? ` · ${unknown} sem proprietário identificado` : ''}`;
-    const warning = root.querySelector('[data-selected-external-warning]');
-    if (warning) { warning.hidden = !external; warning.querySelector('strong').textContent = `${external} playlists externas selecionadas. Elas podem aumentar bastante o tempo se adicionarem muitas músicas novas.`; }
+    renderContext(external);
     const valid = mode === 'whole' || (mode === 'playlists' && checkedSources().length > 0) || (mode === 'tracks' && selected.size > 0);
     next.dataset.blocked = valid && root.dataset.connected === '1' && !submitting ? '0' : '1';
     next.disabled = next.dataset.blocked === '1' || root.dataset.busy === '1';
@@ -115,10 +134,6 @@ if (root) {
       (mode === 'tracks' ? trackForm : sourceForm).requestSubmit();
       return;
     }
-    const externalCount = mode === 'tracks' ? 0 : checkedSources().filter(input => inputGroup(input) === 'external').length;
-    const externalNotice = root.querySelector('[data-confirm-external-warning]');
-    externalNotice.hidden = !externalCount && mode !== 'whole';
-    externalNotice.querySelector('strong').textContent = mode === 'whole' ? 'Biblioteca toda inclui playlists externas, que podem adicionar muitas faixas e aumentar bastante o tempo de enriquecimento.' : `${externalCount} playlists externas incluídas. O tempo de enriquecimento pode aumentar bastante conforme a quantidade de músicas novas.`;
     const names = mode === 'tracks' ? [...selected.values()].map(t => `${t.title} · ${t.artist}`) : checkedSources().map(input => input.closest('[data-source-card]').querySelector('h2').textContent);
     root.querySelector('[data-selection-confirm-count]').textContent = mode === 'whole' ? 'Todas as playlists disponíveis e as músicas curtidas serão importadas.' : mode === 'tracks' ? `${selected.size} músicas já importadas serão usadas nesta análise.` : `${names.length} playlists/curtidas serão importadas.`;
     const list = root.querySelector('[data-selection-confirm-list]');
