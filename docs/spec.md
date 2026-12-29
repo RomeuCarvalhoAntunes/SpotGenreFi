@@ -170,3 +170,5 @@ O botão Próximo fica compacto (altura mínima de 42 px), mantém o verde e usa
 A inclusão de playlists seguidas na seleção em lote usa dois botões mutuamente exclusivos: Só suas e curtidas (padrão) e Incluir seguidas. Não há checkbox visível para essa opção. A escolha continua sendo aplicada somente ao clicar em Selecionar todas.
 
 O controle Incluir playlists seguidas usa um interruptor visual no estilo iOS, com trilho arredondado, botão deslizante branco e estado ativo verde. É um botão com semântica switch e aria-checked, acessível por teclado, sem checkbox visível. Continua desativado por padrão e só afeta a ação Selecionar todas.
+
+Na opção Playlists e curtidas, as ações de lote e o interruptor de inclusão de seguidas ficam reunidos no menu Selecionar várias, que fecha após a ação e devolve o foco ao seu acionador. A lista prioriza nome, capa, quantidade e check; a origem por linha só aparece no filtro Todas. O alerta de seguidas é compacto, com nomes expansíveis nessa opção, mantendo as capas visíveis no aviso de Biblioteca toda. Depois de escolher o tipo de seleção, os três cards iniciais ficam compactos e sem descrições repetidas.

@@ -23,9 +23,17 @@
           </div>
           <label class="playlist-picker-search"><span class="sr-only">Buscar playlist</span><input type="search" placeholder="Buscar playlist pelo nome" data-source-search></label>
         </div>
-        <div class="playlist-picker-actions"><p data-source-selection-count role="status"></p><div><button type="button" class="secondary" data-selection-bulk="all">Selecionar todas</button><button type="button" class="text-button" data-selection-bulk="none">Limpar seleção</button></div></div>
-        <div class="playlist-followed-setting" data-include-followed-option><span id="include-followed-label">Incluir playlists seguidas</span><button type="button" class="ios-switch" role="switch" aria-checked="false" aria-labelledby="include-followed-label" aria-describedby="include-followed-help" data-followed-switch><span aria-hidden="true"></span></button></div>
-        <p id="include-followed-help" class="form-help playlist-bulk-help" data-include-followed-help>Esta opção só é aplicada ao clicar em “Selecionar todas”. Você também pode marcar playlists individualmente.</p>
+        <div class="playlist-picker-actions"><p data-source-selection-count role="status"></p>
+          <details class="playlist-bulk-menu" data-playlist-bulk-menu data-workspace-menu>
+            <summary>Selecionar várias <span aria-hidden="true">⌄</span></summary>
+            <div class="playlist-bulk-panel">
+              <div class="playlist-followed-setting" data-include-followed-option><span id="include-followed-label">Incluir seguidas</span><button type="button" class="ios-switch" role="switch" aria-checked="false" aria-labelledby="include-followed-label" aria-describedby="include-followed-help" data-followed-switch><span aria-hidden="true"></span></button></div>
+              <p id="include-followed-help" class="sr-only" data-include-followed-help>Aplicado ao selecionar todas. Você pode marcar playlists individualmente na lista.</p>
+              <button type="button" class="secondary" data-selection-bulk="all">Selecionar todas</button>
+              <button type="button" class="text-button" data-selection-bulk="none">Limpar seleção</button>
+            </div>
+          </details>
+        </div>
         {{ selection_notice("playlists") }}
         <div class="playlist-choice-list" aria-label="Playlists disponíveis">
 
@@ -33,9 +41,9 @@
           <input type="checkbox" class="sr-only playlist-choice-input" id="source-{{ loop.index }}" name="sources" value="{{ item.id }}" aria-label="Selecionar {{ item.name }}" {% if item.unavailable %}disabled{% endif %}>
           <label class="playlist-choice-hitbox" for="source-{{ loop.index }}"><span class="sr-only">Selecionar {{ item.name }}</span></label>
           {% if item.id == 'liked' %}<img class="playlist-choice-cover" src="/static/brand/liked-songs.svg" alt="" width="48" height="48" loading="lazy">{% elif item.image %}<img class="playlist-choice-cover" src="{{ item.image }}" alt="" width="48" height="48" loading="lazy">{% else %}<span class="playlist-choice-cover playlist-choice-placeholder" aria-hidden="true">{{ nav_icon('playlist') }}</span>{% endif %}
-          <div class="playlist-choice-copy"><h2 title="{{ item.name }}">{{ item.name }}</h2><div class="playlist-choice-meta"><span class="playlist-kind {{ 'playlist-kind-owned' if item.source_group == 'personal' else '' }}">{{ 'Músicas curtidas' if item.id == 'liked' else 'Playlist seguida' if item.source_group == 'external' else 'Sua playlist' if item.source_group == 'personal' else 'Proprietário não identificado' }}</span><span>{{ (item.total|string + ' músicas') if item.total is defined and item.total is not none else 'Quantidade não informada' }}</span>{% if item.unavailable %}<span>Indisponível · atualize as playlists</span>{% endif %}</div></div>
+          <div class="playlist-choice-copy"><h2 title="{{ item.name }}">{{ item.name }}</h2><div class="playlist-choice-meta"><span data-playlist-owner-label class="playlist-kind {{ 'playlist-kind-owned' if item.source_group == 'personal' else '' }}">{{ 'Músicas curtidas' if item.id == 'liked' else 'Playlist seguida' if item.source_group == 'external' else 'Sua playlist' if item.source_group == 'personal' else 'Proprietário não identificado' }}</span><span>{{ (item.total|string + ' músicas') if item.total is defined and item.total is not none else 'Quantidade não informada' }}</span>{% if item.unavailable %}<span>Indisponível · atualize as playlists</span>{% endif %}</div></div>
           <a class="playlist-choice-details" href="/library/source/{{ item.id|urlquote }}?selection_only=true" data-modal-url="/library/source/{{ item.id|urlquote }}?selection_only=true" aria-label="Ver músicas de {{ item.name }}">Ver músicas</a>
-          <span class="playlist-choice-state" aria-hidden="true"><span class="playlist-choice-on">Selecionada</span><span class="playlist-choice-off">Selecionar</span><span class="playlist-choice-check"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m4 10 4 4 8-8"/></svg></span></span>
+          <span class="playlist-choice-state" aria-hidden="true"><span class="playlist-choice-check"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m4 10 4 4 8-8"/></svg></span></span>
         </article>{% endfor %}
         </div><p class="empty" data-source-no-results hidden>Nenhuma playlist deste grupo corresponde à busca.</p>
       </section>

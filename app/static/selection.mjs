@@ -58,6 +58,8 @@ if (root) {
     root.querySelectorAll('[data-source-card]').forEach(card => {
       card.hidden = !(group === 'all' || card.dataset.sourceGroup === group) || !clean(card.dataset.sourceName).includes(query);
       if (!card.hidden) visible++;
+      const owner = card.querySelector('[data-playlist-owner-label]');
+      if (owner) owner.hidden = group !== 'all';
     });
     const empty = root.querySelector('[data-source-no-results]'); if (empty) empty.hidden = visible > 0;
   }
@@ -72,7 +74,7 @@ if (root) {
     const followedLabel = `${externalCount} ${externalCount === 1 ? 'playlist seguida' : 'playlists seguidas'}`;
     const message = mode === 'whole'
       ? (externalCount ? 'Muitas faixas novas podem aumentar bastante o tempo de enriquecimento. Os dados já encontrados serão reutilizados.' : 'Serão consideradas suas músicas curtidas e as playlists disponíveis na sua conta.')
-      : `${followedLabel} na seleção. O tempo depende das músicas novas; dados já encontrados serão reutilizados.`;
+      : `${followedLabel} na seleção. Dados já encontrados serão reutilizados.`;
     for (const warning of root.querySelectorAll('[data-selection-warning]')) {
       const place = warning.dataset.selectionWarning;
       const active = place === 'confirm' ? playlistMode && confirming : mode === place && !confirming;
@@ -80,7 +82,7 @@ if (root) {
       warning.hidden = !visible;
       warning.dataset.tone = externalCount ? 'warning' : 'info';
       const heading = warning.querySelector('[data-warning-title]');
-      const headingText = place === 'whole' ? (externalCount ? `${followedLabel} também ${externalCount === 1 ? 'será incluída' : 'serão incluídas'}` : 'Biblioteca toda selecionada') : 'Playlists seguidas podem aumentar bastante o tempo de enriquecimento.';
+      const headingText = place === 'whole' ? (externalCount ? `${followedLabel} também ${externalCount === 1 ? 'será incluída' : 'serão incluídas'}` : 'Biblioteca toda selecionada') : 'As playlists seguidas podem aumentar bastante o tempo.';
       if (heading.textContent !== headingText) heading.textContent = headingText;
       const detail = warning.querySelector('[data-warning-message]');
       const text = visible ? message : '';
@@ -98,6 +100,7 @@ if (root) {
   }
 
   function sync() {
+    root.dataset.selectionActive = mode ? 'true' : 'false';
     const sources = checkedSources();
     const external = sources.filter(input => inputGroup(input) === 'external');
     updateBulkControls();
@@ -166,6 +169,8 @@ if (root) {
       }
     });
     sourceForm.querySelector('[data-source-mode]').value = 'selected';
+    const menu = root.querySelector('[data-playlist-bulk-menu]');
+    if (menu) { menu.open = false; menu.querySelector('summary').focus(); }
     sync();
   }));
 
