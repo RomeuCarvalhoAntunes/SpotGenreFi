@@ -126,17 +126,8 @@ button.selection-mode[aria-pressed='true'] { border-color: var(--green); box-sha
 
 /* Lista de playlists: a propriedade e o estado de seleção têm sinais distintos. */
 .playlist-picker-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; }
-.playlist-kind-filters { display: flex; flex-wrap: wrap; gap: .4rem; padding: .35rem; border: 1px solid var(--line); background: var(--soft); border-radius: 10px; }
-.playlist-kind-filters button { display: inline-flex; gap: .6rem; min-height: 42px; padding: .65rem .85rem; background: transparent; border: 1px solid transparent; color: var(--muted); font-weight: 500; }
-.playlist-kind-filters button:hover:not(:disabled) { background: var(--surface); color: var(--ink); }
-.playlist-kind-filters button[aria-pressed='true'] { background: var(--surface); border-color: var(--line); color: var(--ink); box-shadow: inset 0 -2px var(--green); }
-.playlist-kind-filters button > span { border-radius: 999px; padding: .1rem .45rem; background: var(--soft); font-size: .75rem; font-variant-numeric: tabular-nums; }
 .playlist-picker-search { flex: 1; max-width: 330px; min-width: 200px; }
 .playlist-picker-search input { width: 100%; }
-.playlist-picker-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
-.playlist-picker-actions > p { margin: 0; font-size: .875rem; }
-.playlist-picker-actions > div { display: flex; flex-wrap: wrap; gap: .5rem; }
-.playlist-picker-actions .text-button { background: transparent; color: var(--muted); border-color: transparent; }
 .playlist-choice-list { display: grid; gap: .6rem; }
 .playlist-choice { position: relative; display: grid; grid-template-columns: 48px minmax(0,1fr) auto 130px; gap: 1rem; align-items: center; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); transition: background .15s, border-color .15s; }
 .playlist-choice:hover { border-color: var(--muted); }
@@ -214,12 +205,7 @@ button.selection-mode[aria-pressed='true'] { border-color: var(--green); box-sha
 .analysis-selection[data-selection-active='true'] button.selection-mode { flex-direction: row; align-items: center; min-height: 58px; gap: .75rem; padding: .85rem 1rem; }
 .analysis-selection[data-selection-active='true'] .selection-mode > span { display: none; }
 .analysis-selection[data-selection-active='true'] .selection-mode strong { font-size: .875rem; }
-.playlist-kind-filters { padding: 0; border: 0; background: transparent; gap: .4rem; }
-.playlist-kind-filters button { padding: .55rem .75rem; min-height: 38px; box-shadow: none; }
-.playlist-kind-filters button[aria-pressed='true'] { border-color: var(--line); background: var(--soft); box-shadow: none; }
-.playlist-kind-filters button > span { padding: 0; background: none; color: var(--muted); }
 .playlist-picker-header { margin-bottom: .75rem; }
-.playlist-picker-actions { margin-bottom: .75rem; }
 .playlist-choice { grid-template-columns: 44px minmax(0,1fr) auto 24px; gap: .85rem; padding: .7rem .85rem; }
 .playlist-choice-cover { width: 44px; height: 44px; }
 .playlist-choice-copy h2 { margin-bottom: .2rem; }
@@ -234,6 +220,11 @@ button.selection-mode[aria-pressed='true'] { border-color: var(--green); box-sha
 
 
 .playlist-inline-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
-.playlist-followed-select select { min-height: 38px; width: auto; padding: .5rem 1.8rem .5rem .75rem; border-radius: 7px; font-size: .8125rem; background-color: var(--surface); }
 .playlist-inline-actions > button { min-height: 38px; padding: .5rem .8rem; font-size: .8125rem; font-weight: 500; }
 @media (max-width: 700px) { .playlist-inline-actions { width: 100%; } .playlist-followed-select { flex: 1; } .playlist-followed-select select { width: 100%; } }
+
+.playlist-picker-count { margin: .25rem 0 1rem; color: var(--muted); font-size: .8125rem; }
+.playlist-followed-select { position: relative; display: inline-flex; align-items: center; }
+.playlist-followed-select select { appearance: none; width: auto; padding: .55rem 2.25rem .55rem .85rem; min-height: 38px; border: 1px solid var(--line); border-radius: 9px; background: var(--soft); color: var(--ink); font-size: .8125rem; cursor: pointer; }
+.playlist-followed-select > svg { position: absolute; right: .7rem; width: 15px; height: 15px; pointer-events: none; color: var(--muted); }
+.playlist-inline-actions .text-button { background: transparent; border-color: transparent; color: var(--muted); }

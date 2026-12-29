@@ -9,7 +9,6 @@ if (root) {
   let mode = '', confirming = false, submitting = false;
   let playlistChoice = [];
   sourceForm?.querySelectorAll('input[name="sources"]').forEach(input => { input.checked = false; });
-  let sourceGroup = 'personal';
   const search = root.querySelector('[data-source-search]');
   const clean = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const inputGroup = input => input.closest('[data-source-card]').dataset.sourceGroup;
@@ -26,15 +25,6 @@ if (root) {
     });
     // Sempre enviar as marcações reais, sem expandir para todas no servidor.
     sourceForm.querySelector('[data-source-mode]').value = 'selected';
-  }
-  function updateBulkControls() {
-    const explicitFollowed = sourceGroup === 'external';
-    const option = root.querySelector('[data-include-followed-option]');
-    const help = root.querySelector('[data-include-followed-help]');
-    if (option) option.hidden = explicitFollowed;
-    if (help) help.hidden = explicitFollowed;
-    const bulk = root.querySelector('[data-selection-bulk="all"]');
-    if (bulk) bulk.textContent = explicitFollowed ? 'Selecionar seguidas' : 'Selecionar todas';
   }
   function renderFollowedNames(warning, inputs) {
     const key = JSON.stringify(inputs.map(input => input.value));
@@ -65,14 +55,13 @@ if (root) {
   }
 
   function filterSources() {
-    const group = sourceGroup;
     const query = clean(search?.value || '');
     let visible = 0;
     root.querySelectorAll('[data-source-card]').forEach(card => {
-      card.hidden = !(group === 'all' || card.dataset.sourceGroup === group) || !clean(card.dataset.sourceName).includes(query);
+      card.hidden = !clean(card.dataset.sourceName).includes(query);
       if (!card.hidden) visible++;
       const owner = card.querySelector('[data-playlist-owner-label]');
-      if (owner) owner.hidden = group !== 'all';
+      if (owner) owner.hidden = false;
     });
     const empty = root.querySelector('[data-source-no-results]'); if (empty) empty.hidden = visible > 0;
   }
@@ -118,7 +107,6 @@ if (root) {
     const clear = root.querySelector('[data-selection-bulk="none"]');
     if (clear) clear.hidden = sources.length === 0;
     const external = sources.filter(input => inputGroup(input) === 'external');
-    updateBulkControls();
     const countLabel = root.querySelector('[data-source-selection-count]');
     const countText = !sources.length ? 'Clique em uma playlist para selecionar.' : `${sources.length} ${sources.length === 1 ? 'selecionada' : 'selecionadas'}`;
     if (countLabel && countLabel.textContent !== countText) countLabel.textContent = countText;
@@ -164,12 +152,6 @@ if (root) {
     }
     sync();
   });
-  root.querySelectorAll('[data-source-group-choice]').forEach(button => button.addEventListener('click', () => {
-    sourceGroup = button.dataset.sourceGroupChoice;
-    root.querySelectorAll('[data-source-group-choice]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-    updateBulkControls();
-    filterSources();
-  }));
   search?.addEventListener('input', filterSources);
   // Enter na busca não pode importar antes da conferência.
   [sourceForm, trackForm].filter(Boolean).forEach(form => form.addEventListener('submit', event => {
@@ -183,12 +165,9 @@ if (root) {
     sync();
   });
   root.querySelectorAll('[data-selection-bulk]').forEach(button => button.addEventListener('click', () => {
-    const group = sourceGroup;
     sourceForm.querySelectorAll('input[name="sources"]:not(:disabled)').forEach(input => {
       if (button.dataset.selectionBulk === 'none') input.checked = false;
-      else if (group === 'external') {
-        if (inputGroup(input) === 'external') input.checked = true;
-      } else {
+      else {
         input.checked = inputGroup(input) === 'personal' || (includeFollowed && inputGroup(input) === 'external');
       }
     });
@@ -197,7 +176,6 @@ if (root) {
       setFollowedPreference(false);
     } else {
       sourceSelectionStarted = true;
-      if (group === 'external') setFollowedPreference(true);
     }
     sourceForm.querySelector('[data-source-mode]').value = 'selected';
     sync();

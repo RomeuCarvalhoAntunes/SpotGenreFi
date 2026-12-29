@@ -445,11 +445,6 @@ def create_app(settings=None):
             request,
             "library.html",
             sources=sources,
-            source_group_counts={
-                "personal": sum(item["source_group"] == "personal" for item in sources),
-                "external": sum(item["source_group"] == "external" for item in sources),
-                "all": len(sources),
-            },
             catalog_total=catalog_total,
             external_playlist_total=sum(
                 item["source_group"] == "external" for item in current_playlists

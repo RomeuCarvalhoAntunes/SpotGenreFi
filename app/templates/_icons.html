@@ -3,7 +3,9 @@
      width="20" height="20" viewBox="0 0 24 24" fill="none"
      stroke="currentColor" stroke-width="1.75" stroke-linecap="round"
      stroke-linejoin="round" aria-hidden="true" focusable="false">
-  {% if name == 'arrow-right' %}
+  {% if name == 'chevron-down' %}
+    <path d="m6 9 6 6 6-6" />
+  {% elif name == 'arrow-right' %}
     <path d="M5 12h14m-5-5 5 5-5 5" />
   {% elif name == 'components' %}
     <rect x="3" y="3" width="7" height="7" rx="1.5"/><circle cx="17.5" cy="6.5" r="3.5"/><path d="m6.5 14 4 7h-8Z"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
