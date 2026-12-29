@@ -13,6 +13,36 @@ if (root) {
   const search = root.querySelector('[data-source-search]');
   const clean = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const inputGroup = input => input.closest('[data-source-card]').dataset.sourceGroup;
+  const includeFollowed = root.querySelector('[data-include-followed-bulk]');
+  function updateBulkControls() {
+    const explicitFollowed = sourceGroup === 'external';
+    const option = root.querySelector('[data-include-followed-option]');
+    const help = root.querySelector('[data-include-followed-help]');
+    if (option) option.hidden = explicitFollowed;
+    if (help) help.hidden = explicitFollowed;
+    const bulk = root.querySelector('[data-selection-bulk="all"]');
+    if (bulk) bulk.textContent = explicitFollowed ? 'Selecionar seguidas' : 'Selecionar todas';
+  }
+  function renderFollowedNames(warning, inputs) {
+    const key = JSON.stringify(inputs.map(input => input.value));
+    if (warning.dataset.playlists === key) return;
+    warning.dataset.playlists = key;
+    const rows = inputs.map(input => {
+      const li = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = `/library/source/${encodeURIComponent(input.value)}?selection_only=true`;
+      link.dataset.modalUrl = link.href;
+      link.textContent = input.closest('[data-source-card]').querySelector('h2').textContent;
+      link.setAttribute('aria-label', `Ver músicas de ${link.textContent}`);
+      li.append(link); return li;
+    });
+    warning.querySelector('[data-warning-playlists]').replaceChildren(...rows.slice(0, 5));
+    warning.querySelector('[data-warning-playlists-rest]').replaceChildren(...rows.slice(5));
+    const more = warning.querySelector('[data-warning-more]');
+    more.hidden = rows.length <= 5; more.open = false;
+    warning.querySelector('[data-warning-more-label]').textContent = `Ver mais ${Math.max(0, rows.length - 5)} playlists seguidas`;
+  }
+
   function filterSources() {
     const group = sourceGroup;
     const query = clean(search?.value || '');
@@ -25,14 +55,16 @@ if (root) {
   }
   const checkedSources = () => [...(sourceForm?.querySelectorAll('input[name="sources"]:checked:not(:disabled)') || [])];
 
-  function renderContext(externalCount) {
+  function renderContext(externalSources) {
+    const externalCount = externalSources.length;
     const playlistMode = mode === 'whole' || mode === 'playlists';
     root.querySelectorAll('[data-playlist-selection-context]').forEach(element => {
       element.hidden = !playlistMode || confirming;
     });
     const total = root.querySelector('[data-library-total]');
     if (total) total.hidden = mode !== 'whole' || confirming;
-    const message = `${externalCount} ${externalCount === 1 ? 'playlist seguida incluída' : 'playlists seguidas incluídas'}. O tempo depende das músicas novas; dados já encontrados serão reutilizados.`;
+    const followedLabel = `${externalCount} ${externalCount === 1 ? 'playlist seguida' : 'playlists seguidas'}`;
+    const message = mode === 'whole' ? `Esta opção também inclui ${followedLabel}. Muitas músicas novas podem aumentar bastante o tempo; os dados salvos serão reutilizados.` : `${followedLabel} na seleção. O tempo depende das músicas novas; dados já encontrados serão reutilizados.`;
     for (const warning of root.querySelectorAll('[data-selection-warning]')) {
       const place = warning.dataset.selectionWarning;
       const active = place === 'confirm' ? playlistMode && confirming : mode === place && !confirming;
@@ -40,12 +72,22 @@ if (root) {
       const detail = warning.querySelector('[data-warning-message]');
       const text = active && externalCount ? message : '';
       if (detail.textContent !== text) detail.textContent = text;
+      if (active && externalCount) renderFollowedNames(warning, externalSources);
     }
+  }
+
+  function actionHint(valid) {
+    if (submitting) return 'Salvando sua seleção…';
+    if (root.dataset.busy === '1') return 'Aguarde a sessão atual terminar.';
+    if (!mode) return 'Escolha uma opção para continuar.';
+    if (!valid) return mode === 'tracks' ? 'Selecione ao menos uma música.' : 'Marque ao menos uma playlist ou suas curtidas.';
+    return confirming ? 'Confira e confirme para continuar.' : 'Sua seleção está pronta para conferir.';
   }
 
   function sync() {
     const sources = checkedSources();
-    const external = sources.filter(input => inputGroup(input) === 'external').length;
+    const external = sources.filter(input => inputGroup(input) === 'external');
+    updateBulkControls();
     const countLabel = root.querySelector('[data-source-selection-count]');
     const countText = !sources.length ? 'Clique em uma playlist para selecionar.' : `${sources.length} ${sources.length === 1 ? 'selecionada' : 'selecionadas'}`;
     if (countLabel && countLabel.textContent !== countText) countLabel.textContent = countText;
@@ -53,6 +95,10 @@ if (root) {
     const valid = mode === 'whole' || (mode === 'playlists' && checkedSources().length > 0) || (mode === 'tracks' && selected.size > 0);
     next.dataset.blocked = valid && root.dataset.connected === '1' && !submitting ? '0' : '1';
     next.disabled = next.dataset.blocked === '1' || root.dataset.busy === '1';
+    next.setAttribute('aria-busy', String(submitting));
+    const hint = root.ownerDocument.querySelector('[data-selection-action-hint]');
+    const hintText = actionHint(valid);
+    if (hint && hint.textContent !== hintText) hint.textContent = hintText;
     next.textContent = submitting ? 'Continuando…' : confirming ? (mode === 'tracks' ? 'Confirmar e continuar' : 'Importar e continuar') : 'Próximo';
     back.hidden = !confirming;
     back.disabled = submitting;
@@ -84,8 +130,7 @@ if (root) {
   root.querySelectorAll('[data-source-group-choice]').forEach(button => button.addEventListener('click', () => {
     sourceGroup = button.dataset.sourceGroupChoice;
     root.querySelectorAll('[data-source-group-choice]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-    const bulk = root.querySelector('[data-selection-bulk="all"]');
-    bulk.textContent = sourceGroup === 'personal' ? 'Selecionar suas e curtidas' : sourceGroup === 'external' ? 'Selecionar seguidas' : 'Selecionar todas';
+    updateBulkControls();
     filterSources();
   }));
   search?.addEventListener('input', filterSources);
@@ -97,7 +142,11 @@ if (root) {
     const group = sourceGroup;
     sourceForm.querySelectorAll('input[name="sources"]:not(:disabled)').forEach(input => {
       if (button.dataset.selectionBulk === 'none') input.checked = false;
-      else if (group === 'all' || inputGroup(input) === group) input.checked = true;
+      else if (group === 'external') {
+        if (inputGroup(input) === 'external') input.checked = true;
+      } else {
+        input.checked = inputGroup(input) === 'personal' || (includeFollowed.checked && inputGroup(input) === 'external');
+      }
     });
     sourceForm.querySelector('[data-source-mode]').value = 'selected';
     sync();

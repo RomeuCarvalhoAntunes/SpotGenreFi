@@ -179,3 +179,28 @@ button.selection-mode[aria-pressed='true'] { border-color: var(--green); box-sha
   .playlist-choice-state > span:not(.playlist-choice-check) { display: none; }
   .playlist-choice-details { grid-column: 2; grid-row: 2; justify-self: start; padding: .25rem 0; }
 }
+
+.playlist-include-followed { margin: .25rem 0 .5rem; font-size: .875rem; }
+.playlist-include-followed input { accent-color: var(--green); }
+.playlist-bulk-help { margin: 0 0 1rem; }
+.selection-advisory-playlists { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .35rem 1.5rem; margin: .75rem 0 0; padding-left: 1.1rem; }
+.selection-advisory-playlists li { font-size: .8125rem; overflow-wrap: anywhere; }
+.selection-advisory-playlists a { color: var(--ink); text-underline-offset: 3px; }
+.selection-advisory-more { margin-top: .75rem; font-size: .8125rem; }
+@media (max-width: 700px) { .selection-advisory-playlists { grid-template-columns: 1fr; } }
+
+/* A ação principal tem contraste próprio nos temas claro e escuro. */
+.analysis-bottom-bar .analysis-next-button { min-width: 190px; min-height: 52px; gap: 1.25rem; padding: .9rem 1.3rem; background: var(--green); border: 1px solid var(--green); color: #002244; font-size: 1rem; font-weight: 750; box-shadow: 0 3px 10px rgb(0 0 0 / .08); }
+.analysis-bottom-bar .analysis-next-button::after { content: '→'; font-size: 1.35rem; line-height: 1; }
+.analysis-bottom-bar .analysis-next-button:hover:not(:disabled):not([aria-disabled='true']) { background: var(--lime); border-color: var(--lime); color: #002244; }
+.analysis-bottom-bar .analysis-next-button:disabled, .analysis-bottom-bar .analysis-next-button[aria-disabled='true'] { opacity: 1; background: var(--soft); border-color: var(--line); color: var(--muted); box-shadow: none; }
+.analysis-bottom-bar .analysis-next-button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.analysis-primary-action { display: flex; flex-direction: column; gap: .5rem; align-items: stretch; }
+.analysis-action-hint { display: block; color: var(--muted); font-size: .75rem; text-align: right; line-height: 1.5; max-width: 36ch; }
+.analysis-bottom-actions { align-items: flex-end; }
+@media (max-width: 700px) {
+  .analysis-primary-action { flex: 1; min-width: 0; }
+  .analysis-bottom-bar .analysis-next-button { min-width: 0; width: 100%; white-space: normal; gap: .6rem; }
+  .analysis-action-hint { max-width: none; }
+  .has-analysis-bottom-bar #main { padding-bottom: 230px; }
+}
