@@ -24,7 +24,7 @@
           <label class="playlist-picker-search"><span class="sr-only">Buscar playlist</span><input type="search" placeholder="Buscar playlist pelo nome" data-source-search></label>
         </div>
         <div class="playlist-picker-actions"><p data-source-selection-count role="status"></p><div><button type="button" class="secondary" data-selection-bulk="all">Selecionar todas</button><button type="button" class="text-button" data-selection-bulk="none">Limpar seleção</button></div></div>
-        <label class="check playlist-include-followed" data-include-followed-option><input type="checkbox" data-include-followed-bulk>Incluir playlists seguidas ao selecionar todas</label>
+        <div class="playlist-bulk-choice" data-include-followed-option><span>Ao selecionar todas:</span><div role="group" aria-label="Quais playlists incluir na seleção em lote"><button type="button" data-bulk-followed-choice="exclude" aria-pressed="true">Só suas e curtidas</button><button type="button" data-bulk-followed-choice="include" aria-pressed="false">Incluir seguidas</button></div></div>
         <p class="form-help playlist-bulk-help" data-include-followed-help>Esta opção só é aplicada ao clicar em “Selecionar todas”. Você também pode marcar playlists individualmente.</p>
         {{ selection_notice("playlists") }}
         <div class="playlist-choice-list" aria-label="Playlists disponíveis">

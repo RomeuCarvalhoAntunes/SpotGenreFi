@@ -13,7 +13,7 @@ if (root) {
   const search = root.querySelector('[data-source-search]');
   const clean = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const inputGroup = input => input.closest('[data-source-card]').dataset.sourceGroup;
-  const includeFollowed = root.querySelector('[data-include-followed-bulk]');
+  let includeFollowed = false;
   function updateBulkControls() {
     const explicitFollowed = sourceGroup === 'external';
     const option = root.querySelector('[data-include-followed-option]');
@@ -151,6 +151,10 @@ if (root) {
   [sourceForm, trackForm].filter(Boolean).forEach(form => form.addEventListener('submit', event => {
     if (!submitting || !confirming) event.preventDefault();
   }));
+  root.querySelectorAll('[data-bulk-followed-choice]').forEach(button => button.addEventListener('click', () => {
+    includeFollowed = button.dataset.bulkFollowedChoice === 'include';
+    root.querySelectorAll('[data-bulk-followed-choice]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+  }));
   root.querySelectorAll('[data-selection-bulk]').forEach(button => button.addEventListener('click', () => {
     const group = sourceGroup;
     sourceForm.querySelectorAll('input[name="sources"]:not(:disabled)').forEach(input => {
@@ -158,7 +162,7 @@ if (root) {
       else if (group === 'external') {
         if (inputGroup(input) === 'external') input.checked = true;
       } else {
-        input.checked = inputGroup(input) === 'personal' || (includeFollowed.checked && inputGroup(input) === 'external');
+        input.checked = inputGroup(input) === 'personal' || (includeFollowed && inputGroup(input) === 'external');
       }
     });
     sourceForm.querySelector('[data-source-mode]').value = 'selected';
