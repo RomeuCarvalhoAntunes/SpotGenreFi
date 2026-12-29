@@ -2,9 +2,10 @@
 
 {% if connected and stats.library_preview %}
 <section class="dashboard-library-preview" aria-labelledby="dashboard-library-title">
-  <div class="section-heading"><h2 id="dashboard-library-title">Na sua biblioteca</h2><a href="/dashboard/details/playlists" data-modal-url="/dashboard/details/playlists">Ver playlists →</a></div>
+  <div class="section-heading"><h2 id="dashboard-library-title">Na sua biblioteca</h2></div>
   <div class="dashboard-cover-grid">{% for item in stats.library_preview %}<a class="dashboard-cover-card" href="/dashboard/source/{{ item.id|urlquote }}" data-modal-url="/dashboard/source/{{ item.id|urlquote }}">
     {% if item.image %}<img src="{{ item.image }}" alt="Capa de {{ item.name }}" width="80" height="80" loading="lazy">{% else %}<span class="dashboard-cover-placeholder" aria-hidden="true">♫</span>{% endif %}<span>{{ item.name }}{% if item.total is defined and item.total is not none %}<small class="table-secondary">{{ '{:,}'.format(item.total).replace(',','.') }} músicas</small>{% endif %}</span>
   </a>{% endfor %}</div>
+  <div class="dashboard-section-actions"><a class="button secondary" href="/dashboard/details/playlists" data-modal-url="/dashboard/details/playlists">Ver playlists</a></div>
 </section>
 {% endif %}

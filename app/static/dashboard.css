@@ -406,3 +406,5 @@ html[data-motion='paused'] [data-reveal], html[data-motion='reduced'] [data-reve
 }
 
 .dashboard-ring-card > [data-ring-label] { margin-bottom: .85rem; font-size: .7rem; white-space: normal; }
+
+.dashboard-section-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
