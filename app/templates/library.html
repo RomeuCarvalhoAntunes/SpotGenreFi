@@ -42,7 +42,11 @@
     {% endif %}
     {% if connected %}<details class="selection-refresh" data-playlist-selection-context hidden><summary>Não encontrou uma playlist?</summary><p>Atualize as playlists e curtidas para buscar as informações mais recentes da conta.</p><form method="post" action="/settings/refresh-playlists"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="secondary" data-idle {% if busy %}disabled{% endif %}>Atualizar playlists</button></form></details>{% endif %}
   </div>
-  <section class="panel selection-confirmation" data-selection-confirm hidden aria-labelledby="selection-confirm-title"><p class="eyebrow">Confira sua escolha</p><h2 id="selection-confirm-title">Sua seleção</h2><p data-selection-confirm-count></p><ul data-selection-confirm-list></ul>{{ selection_notice("confirm") }}<p class="form-help" data-selection-confirm-help></p></section>
+  <dialog class="selection-confirmation" data-selection-confirm aria-labelledby="selection-confirm-title" aria-describedby="selection-confirm-help">
+    <header class="dialog-toolbar"><h2 id="selection-confirm-title">Confirmar seleção</h2><button type="button" class="secondary" data-selection-dismiss aria-label="Fechar confirmação">Fechar</button></header>
+    <div class="selection-confirmation-body"><p data-selection-confirm-count></p><ul data-selection-confirm-list></ul>{{ selection_notice("confirm") }}<p id="selection-confirm-help" class="form-help" data-selection-confirm-help></p></div>
+    <footer class="selection-confirmation-actions"><button type="button" class="secondary" data-selection-dismiss autofocus>Voltar à seleção</button><button type="button" class="selection-confirm-submit" data-selection-submit>Importar e continuar</button></footer>
+  </dialog>
 </section>
 <script type="module" src="/static/selection.mjs"></script>
 {% endblock %}

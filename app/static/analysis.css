@@ -106,8 +106,8 @@ button.selection-mode[aria-pressed='true'] { border-color: var(--green); box-sha
 .selection-pane { margin-top: 2rem; }
 .selection-pane h2, .selection-confirmation h2 { margin-bottom: 1rem; }
 .selection-refresh { margin-top: 2rem; color: var(--muted); font-size: .875rem; }
-.selection-confirmation { padding: 2rem; }
-.selection-confirmation ul { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem 1.25rem; padding-left: 1.25rem; margin: 1.5rem 0; }
+
+.selection-confirmation [data-selection-confirm-list] { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem 1.25rem; padding-left: 1.25rem; margin: 1.5rem 0; }
 .selection-confirmation li { overflow-wrap: anywhere; }
 @media (max-width: 850px) {
   .analysis-bottom-bar { left: 0; padding: 1rem; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); flex-wrap: wrap; gap: 1rem; }
@@ -115,7 +115,7 @@ button.selection-mode[aria-pressed='true'] { border-color: var(--green); box-sha
   .analysis-bottom-actions { margin-left: auto; }
   .has-analysis-bottom-bar #main { padding-bottom: 195px; }
 }
-@media (max-width: 700px) { .selection-modes, .selection-confirmation ul { grid-template-columns: 1fr; } button.selection-mode { min-height: 145px; } }
+@media (max-width: 700px) { .selection-modes, .selection-confirmation [data-selection-confirm-list] { grid-template-columns: 1fr; } button.selection-mode { min-height: 145px; } }
 
 .analysis-bottom-bar { overflow: visible; }
 @media (max-width: 850px) {
@@ -247,4 +247,25 @@ button.selection-mode[aria-pressed='true'] { border-color: var(--green); box-sha
 .analysis-selection .playlist-inline-actions > button { height: 42px; }
 @media (max-width: 700px) {
   .analysis-selection .playlist-followed-select select { width: 100%; }
+}
+
+/* Conferência em popup: dimensões estáveis, conteúdo rolável e ações fixas. */
+.selection-confirmation {
+  box-sizing: border-box; width: min(760px, calc(100vw - 2rem));
+  height: min(600px, 85dvh); max-height: 85dvh; padding: 0;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink);
+}
+.selection-confirmation[open] { display: flex; flex-direction: column; }
+.selection-confirmation::backdrop { background: #00122499; backdrop-filter: blur(3px); }
+.selection-confirmation .dialog-toolbar { flex: 0 0 auto; }
+.selection-confirmation .dialog-toolbar h2 { margin: 0; }
+.selection-confirmation-body { flex: 1; min-height: 0; padding: 1.5rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.selection-confirmation-actions { display: flex; justify-content: flex-end; gap: .75rem; flex: 0 0 auto; padding: 1rem 1.5rem; border-top: 1px solid var(--line); }
+.analysis-selection .selection-confirm-submit { background: var(--green); border-color: var(--green); color: #002244; }
+.analysis-selection .selection-confirm-submit:hover:not(:disabled) { background: var(--lime); border-color: var(--lime); color: #002244; }
+body:has(.selection-confirmation[open]) { overflow: hidden; }
+@media (max-width: 700px) {
+  .selection-confirmation-body { padding: 1rem; }
+  .selection-confirmation-actions { flex-wrap: wrap; padding: 1rem; }
+  .selection-confirmation-actions button { flex: 1; }
 }

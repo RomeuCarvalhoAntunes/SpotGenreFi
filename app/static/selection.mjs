@@ -3,7 +3,8 @@ const root = document.querySelector('[data-analysis-selection]');
 if (root) {
   const sourceForm = document.querySelector('#source-selection-form');
   const next = document.querySelector('[data-selection-next]');
-  const back = document.querySelector('[data-selection-back]');
+  const confirmation = root.querySelector('[data-selection-confirm]');
+  const confirmButton = root.querySelector('[data-selection-submit]');
   let mode = '', confirming = false, submitting = false;
   let playlistChoice = [];
   sourceForm?.querySelectorAll('input[name="sources"]').forEach(input => { input.checked = false; });
@@ -69,7 +70,7 @@ if (root) {
     const externalCount = externalSources.length;
     const playlistMode = mode === 'whole' || mode === 'playlists';
     root.querySelectorAll('[data-playlist-selection-context]').forEach(element => {
-      element.hidden = !playlistMode || confirming;
+      element.hidden = !playlistMode;
     });
     const followedLabel = `${externalCount} ${externalCount === 1 ? 'playlist seguida' : 'playlists seguidas'}`;
     const message = mode === 'whole'
@@ -77,7 +78,7 @@ if (root) {
       : `${followedLabel} na seleção. Dados já encontrados serão reutilizados.`;
     for (const warning of root.querySelectorAll('[data-selection-warning]')) {
       const place = warning.dataset.selectionWarning;
-      const active = place === 'confirm' ? playlistMode && confirming : mode === place && !confirming;
+      const active = place === 'confirm' ? playlistMode && confirming : mode === place;
       const visible = active && (externalCount > 0 || place === 'whole');
       warning.hidden = !visible;
       warning.dataset.tone = externalCount ? 'warning' : 'info';
@@ -117,9 +118,11 @@ if (root) {
     const hintText = actionHint(valid);
     if (hint && hint.textContent !== hintText) hint.textContent = hintText;
     const nextLabel = next.querySelector('[data-selection-next-label]');
-    nextLabel.textContent = submitting ? 'Continuando…' : confirming ? 'Importar e continuar' : 'Próximo';
-    back.hidden = !confirming;
-    back.disabled = submitting;
+    nextLabel.textContent = 'Próximo';
+    confirmButton.disabled = next.disabled || !confirming;
+    confirmButton.textContent = submitting ? 'Importando…' : 'Importar e continuar';
+    confirmButton.setAttribute('aria-busy', String(submitting));
+    root.querySelectorAll('[data-selection-dismiss]').forEach(button => { button.disabled = submitting; });
   }
 
   root.querySelectorAll('[data-selection-mode]').forEach(button => button.addEventListener('click', () => {
@@ -176,12 +179,7 @@ if (root) {
   }));
 
   next.addEventListener('click', () => {
-    if (next.disabled) return;
-    if (confirming) {
-      submitting = true; sync();
-      sourceForm.requestSubmit();
-      return;
-    }
+    if (next.disabled || confirmation.open) return;
     const names = checkedSources().map(input => input.closest('[data-source-card]').querySelector('h2').textContent);
     root.querySelector('[data-selection-confirm-count]').textContent = mode === 'whole' ? 'Todas as playlists disponíveis e as músicas curtidas serão importadas.' : `${names.length} playlists/curtidas serão importadas.`;
     const list = root.querySelector('[data-selection-confirm-list]');
@@ -189,15 +187,28 @@ if (root) {
     if (names.length > 12) { const li = document.createElement('li'); li.textContent = `E mais ${names.length - 12} itens selecionados.`; list.append(li); }
     root.querySelector('[data-selection-confirm-help]').textContent = 'Vamos importar as músicas sem alterar suas playlists do Spotify. A busca de tags, idiomas e datas fica para a próxima etapa.';
     confirming = true;
-    root.querySelector('[data-selection-choose]').hidden = true;
-    root.querySelector('[data-selection-confirm]').hidden = false;
-    sync(); root.scrollIntoView({ block: 'start' });
-  });
-  back.addEventListener('click', () => {
-    confirming = false;
-    root.querySelector('[data-selection-choose]').hidden = false;
-    root.querySelector('[data-selection-confirm]').hidden = true;
     sync();
+    confirmation.showModal();
+    confirmation.querySelector('.selection-confirmation-body').scrollTop = 0;
+  });
+  confirmButton.addEventListener('click', () => {
+    if (!confirming || confirmButton.disabled || !confirmation.open) return;
+    submitting = true; sync();
+    sourceForm.requestSubmit();
+  });
+  root.querySelectorAll('[data-selection-dismiss]').forEach(button => button.addEventListener('click', () => {
+    if (!submitting) confirmation.close();
+  }));
+  confirmation.addEventListener('cancel', event => { if (submitting) event.preventDefault(); });
+  confirmation.addEventListener('close', () => {
+    confirming = false;
+    sync();
+    next.focus({ preventScroll: true });
+  });
+  confirmation.addEventListener('click', event => {
+    if (event.target !== confirmation || submitting) return;
+    const rect = confirmation.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) confirmation.close();
   });
   document.addEventListener('genrefi:progress', event => { root.dataset.busy = event.detail.busy ? '1' : '0'; sync(); });
   if (sourceForm) filterSources();
