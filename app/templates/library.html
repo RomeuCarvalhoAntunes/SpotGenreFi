@@ -45,8 +45,8 @@
   <dialog class="selection-confirmation" data-selection-confirm aria-labelledby="selection-confirm-title" aria-describedby="selection-confirm-help">
     <header class="selection-confirmation-header"><div><p class="eyebrow">Antes de continuar</p><h2 id="selection-confirm-title">Importar esta seleção?</h2></div><button type="button" class="secondary selection-confirm-close" data-selection-dismiss aria-label="Fechar confirmação"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
     <div class="selection-confirmation-body">
-      <div class="selection-confirm-summary"><span class="selection-confirm-icon" aria-hidden="true">{{ nav_icon('library') }}</span><div><h3 data-selection-confirm-scope></h3><p data-selection-confirm-count></p></div></div>
-      <div class="selection-confirm-total"><strong data-selection-confirm-total></strong><p data-selection-confirm-total-help></p></div>
+      <div class="selection-confirm-summary"><span class="selection-confirm-icon" aria-hidden="true">{{ nav_icon('library') }}</span><div><h3 data-selection-confirm-scope></h3><p data-selection-confirm-count></p></div><span class="selection-confirm-total" data-selection-total-indicator role="img" aria-label="Quantidade de músicas" aria-describedby="selection-confirm-total-help">{{ nav_icon('music') }}<span data-selection-confirm-total aria-hidden="true"></span></span></div>
+      <span id="selection-confirm-total-help" class="sr-only" data-selection-confirm-total-help></span>
       <p class="selection-confirm-warning" data-selection-confirm-followed hidden></p>
       <h3 class="selection-confirm-list-title">Incluídas na importação</h3><ul class="selection-confirm-sources" data-selection-confirm-list></ul>
     </div>

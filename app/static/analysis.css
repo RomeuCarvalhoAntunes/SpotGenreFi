@@ -294,6 +294,6 @@ body:has(.selection-confirmation[open]) { overflow: hidden; }
   .selection-confirm-next { padding: .8rem 1rem 0; }
 }
 
-.selection-confirm-total { margin: 0 0 1.25rem; padding: 1rem; border: 1px solid var(--line); border-radius: 9px; background: var(--soft); }
-.selection-confirm-total strong { display: block; font-size: 1.35rem; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
-.selection-confirm-total p { margin: .4rem 0 0; color: var(--muted); font-size: .75rem; line-height: 1.5; }
+
+.selection-confirm-total { display: inline-flex; align-items: center; gap: .4rem; margin-left: auto; flex: 0 0 auto; color: var(--muted); font-size: .875rem; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.selection-confirm-total .nav-icon { width: 18px; height: 18px; flex: 0 0 18px; }

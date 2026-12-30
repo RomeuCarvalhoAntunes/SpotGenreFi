@@ -195,10 +195,13 @@ if (root) {
     const missing = totals.length - known.length;
     const total = known.reduce((sum, value) => sum + value, 0);
     const formatted = new Intl.NumberFormat('pt-BR').format(total);
-    root.querySelector('[data-selection-confirm-total]').textContent = !known.length
-      ? 'Total de músicas indisponível'
-      : `${missing ? 'Pelo menos ' : ''}${formatted} ${total === 1 ? 'música' : 'músicas'}`;
-    root.querySelector('[data-selection-confirm-total-help]').textContent = `${missing ? `${missing} ${missing === 1 ? 'origem ainda sem contagem' : 'origens ainda sem contagem'}. ` : ''}Soma das playlists e curtidas selecionadas. Faixas presentes em mais de uma origem são contadas novamente.`;
+    const totalLabel = !known.length ? 'Quantidade de músicas indisponível' : `${missing ? 'Pelo menos ' : ''}${formatted} ${total === 1 ? 'música' : 'músicas'}`;
+    const totalHelp = `${missing ? `${missing} ${missing === 1 ? 'origem ainda sem contagem' : 'origens ainda sem contagem'}. ` : ''}Soma das playlists e curtidas selecionadas. Faixas presentes em mais de uma origem são contadas novamente.`;
+    root.querySelector('[data-selection-confirm-total]').textContent = !known.length ? '—' : `${missing ? '≥ ' : ''}${formatted}`;
+    const totalIndicator = root.querySelector('[data-selection-total-indicator]');
+    totalIndicator.setAttribute('aria-label', totalLabel);
+    totalIndicator.title = `${totalLabel}. ${totalHelp}`;
+    root.querySelector('[data-selection-confirm-total-help]').textContent = totalHelp;
     const warning = root.querySelector('[data-selection-confirm-followed]');
     warning.hidden = !followed.length;
     warning.textContent = `${followed.length} ${followed.length === 1 ? 'playlist seguida incluída' : 'playlists seguidas incluídas'}. Isso pode aumentar o tempo de enriquecimento.`;
