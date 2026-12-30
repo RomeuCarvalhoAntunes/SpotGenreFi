@@ -300,3 +300,14 @@ body:has(.selection-confirmation[open]) { overflow: hidden; }
 
 .selection-confirm-total-copy { display: flex; flex-direction: column; gap: .25rem; text-align: left; }
 .selection-confirm-total-label { color: var(--muted); font-size: .8125rem; font-weight: 500; }
+
+.selection-confirm-overview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 1.5rem; margin-bottom: 1.25rem; }
+.selection-confirm-overview > :is(.selection-confirm-summary, .selection-confirm-total) { min-width: 0; margin: 0; }
+@media (max-width: 480px) {
+  .selection-confirm-overview { gap: .75rem; }
+  .selection-confirm-overview > :is(.selection-confirm-summary, .selection-confirm-total) { gap: .5rem; }
+  .selection-confirm-overview .selection-confirm-icon { width: 32px; height: 32px; flex-basis: 32px; border-radius: 8px; }
+  .selection-confirm-overview .nav-icon { width: 18px; height: 18px; }
+  .selection-confirm-overview h3 { font-size: .875rem; }
+  .selection-confirm-overview p, .selection-confirm-total-label { font-size: .75rem; }
+}
