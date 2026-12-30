@@ -9,6 +9,8 @@ function collectionChoices() {
   if (!collectionForm) return;
   const selected = collectionForm.querySelectorAll('input[name="providers"]:checked').length;
   const blocked = !selected || collectionForm.dataset.hasTracks !== '1';
+  const count = collectionForm.querySelector('[data-collection-source-count]');
+  if (count) count.textContent = `${selected} ${selected === 1 ? 'fonte selecionada' : 'fontes selecionadas'}`;
   const button = collectionForm.querySelector('[data-collection-run]');
   button.dataset.blocked = blocked ? '1' : '0';
   button.disabled = blocked || document.querySelector('#session-panel')?.dataset.running === '1';
@@ -82,8 +84,15 @@ document.addEventListener('genrefi:progress', (event) => {
     const nextTitle = document.querySelector('[data-analysis-next-title]'); if (nextTitle) nextTitle.textContent = flow.next.title;
     const nextDescription = document.querySelector('[data-analysis-next-description]'); if (nextDescription) nextDescription.textContent = flow.next.description;
     const nextLink = document.querySelector('[data-analysis-next-link]'); if (nextLink) { nextLink.textContent = flow.next.label; nextLink.href = flow.next.href; }
-    const session = document.querySelector('#session-panel'); if (session) { session.hidden = !flow.session.visible; session.dataset.running = busy ? '1' : '0'; }
-    const sessionTitle = document.querySelector('[data-analysis-session-title]'); if (sessionTitle) sessionTitle.textContent = busy ? 'Sessão em andamento' : 'Última sessão';
+    const session = document.querySelector('#session-panel'); if (session) {
+      session.hidden = !flow.session.visible; session.dataset.running = busy ? '1' : '0';
+      if (session.matches('details')) {
+        const activeJob = busy && job ? String(job.id) : '';
+        if (activeJob && session.dataset.sessionJob !== activeJob) session.open = true;
+        session.dataset.sessionJob = activeJob;
+      }
+    }
+    const sessionTitle = document.querySelector('[data-analysis-session-title]'); if (sessionTitle) sessionTitle.textContent = busy ? 'Em andamento' : job?.kind === 'import' ? 'Última importação' : 'Última sessão';
     const quota = document.querySelector('[data-analysis-quota]'); if (quota) quota.hidden = !flow.session.quota_paused;
     const results = document.querySelector('[data-analysis-results]'); if (results) results.href = flow.session.language_task ? '/languages' : '/enrichment';
     const resume = document.querySelector('[data-analysis-resume]'); if (resume) { resume.hidden = !flow.session.can_resume; resume.querySelector('button').dataset.blocked = flow.session.can_resume ? '0' : '1'; }

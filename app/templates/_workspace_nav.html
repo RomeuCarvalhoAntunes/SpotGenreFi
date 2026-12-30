@@ -1,4 +1,4 @@
-{% if workspace and not (wizard and wizard.is_library) %}
+{% if workspace and not (wizard and (wizard.is_library or wizard.current[0] == 'automatic')) %}
 <div data-workspace-navigation>
 <header class="workspace-heading">
   <p class="workspace-title">{{ workspace.label }}</p>
