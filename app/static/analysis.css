@@ -295,5 +295,8 @@ body:has(.selection-confirmation[open]) { overflow: hidden; }
 }
 
 
-.selection-confirm-total { display: inline-flex; align-items: center; gap: .85rem; margin-left: auto; flex: 0 0 auto; color: var(--ink); font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.selection-confirm-total { display: flex; align-items: center; justify-content: flex-start; gap: .85rem; margin: 0 0 1.25rem; color: var(--ink); font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .selection-confirm-summary > div { flex: 1; min-width: 0; }
+
+.selection-confirm-total-copy { display: flex; flex-direction: column; gap: .25rem; text-align: left; }
+.selection-confirm-total-label { color: var(--muted); font-size: .8125rem; font-weight: 500; }
