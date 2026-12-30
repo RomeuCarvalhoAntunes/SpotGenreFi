@@ -167,3 +167,5 @@ As linhas compactas mostram capa, nome, origem, total de faixas e seleção por 
 O aviso de duração aparece somente quando a seleção ativa inclui seguidas, inclusive na conferência. Lista as playlists incluídas com links de consulta, até cinco nomes e expansão para baixo. Em Playlists e curtidas, os nomes ficam recolhidos. Em Biblioteca toda, quantidade de seguidas, impacto no tempo, nomes/capas e explicação da importação ficam reunidos em um único aviso, nessa ordem. As capas vêm do Spotify. Desmarcar todas as externas remove o alerta.
 
 O botão Próximo mantém o verde, texto escuro, seta vetorial e altura mínima de 42 px. Orientações de bloqueio ficam acessíveis a leitores de tela, sem texto visível acima do botão.
+
+A confirmação mostra um resumo da origem escolhida, conta playlists separadamente das curtidas e lista todas as origens incluídas com as capas e os metadados já disponíveis. Não estima músicas únicas antes da importação. Um único aviso resume as seguidas incluídas. A explicação da próxima etapa e os botões ficam fixos; só o repertório rola. Ajustar seleção ou fechar preserva as escolhas.

@@ -43,9 +43,14 @@
     {% if connected %}<details class="selection-refresh" data-playlist-selection-context hidden><summary>Não encontrou uma playlist?</summary><p>Atualize as playlists e curtidas para buscar as informações mais recentes da conta.</p><form method="post" action="/settings/refresh-playlists"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="secondary" data-idle {% if busy %}disabled{% endif %}>Atualizar playlists</button></form></details>{% endif %}
   </div>
   <dialog class="selection-confirmation" data-selection-confirm aria-labelledby="selection-confirm-title" aria-describedby="selection-confirm-help">
-    <header class="dialog-toolbar"><h2 id="selection-confirm-title">Confirmar seleção</h2><button type="button" class="secondary" data-selection-dismiss aria-label="Fechar confirmação">Fechar</button></header>
-    <div class="selection-confirmation-body"><p data-selection-confirm-count></p><ul data-selection-confirm-list></ul>{{ selection_notice("confirm") }}<p id="selection-confirm-help" class="form-help" data-selection-confirm-help></p></div>
-    <footer class="selection-confirmation-actions"><button type="button" class="secondary" data-selection-dismiss autofocus>Voltar à seleção</button><button type="button" class="selection-confirm-submit" data-selection-submit>Importar e continuar</button></footer>
+    <header class="selection-confirmation-header"><div><p class="eyebrow">Antes de continuar</p><h2 id="selection-confirm-title">Importar esta seleção?</h2></div><button type="button" class="secondary selection-confirm-close" data-selection-dismiss aria-label="Fechar confirmação"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+    <div class="selection-confirmation-body">
+      <div class="selection-confirm-summary"><span class="selection-confirm-icon" aria-hidden="true">{{ nav_icon('library') }}</span><div><h3 data-selection-confirm-scope></h3><p data-selection-confirm-count></p></div></div>
+      <p class="selection-confirm-warning" data-selection-confirm-followed hidden></p>
+      <h3 class="selection-confirm-list-title">Incluídas na importação</h3><ul class="selection-confirm-sources" data-selection-confirm-list></ul>
+    </div>
+    <div class="selection-confirm-next"><p id="selection-confirm-help">Esta etapa importa as músicas para o GenreFi. Suas playlists no Spotify permanecem como estão.</p><p>Depois, você poderá iniciar a busca de tags, idiomas e datas.</p></div>
+    <footer class="selection-confirmation-actions"><button type="button" class="secondary" data-selection-dismiss autofocus>Ajustar seleção</button><button type="button" class="selection-confirm-submit" data-selection-submit>Importar e continuar</button></footer>
   </dialog>
 </section>
 <script type="module" src="/static/selection.mjs"></script>

@@ -107,7 +107,6 @@ button.selection-mode[aria-pressed='true'] { border-color: var(--green); box-sha
 .selection-pane h2, .selection-confirmation h2 { margin-bottom: 1rem; }
 .selection-refresh { margin-top: 2rem; color: var(--muted); font-size: .875rem; }
 
-.selection-confirmation [data-selection-confirm-list] { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem 1.25rem; padding-left: 1.25rem; margin: 1.5rem 0; }
 .selection-confirmation li { overflow-wrap: anywhere; }
 @media (max-width: 850px) {
   .analysis-bottom-bar { left: 0; padding: 1rem; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); flex-wrap: wrap; gap: 1rem; }
@@ -115,7 +114,7 @@ button.selection-mode[aria-pressed='true'] { border-color: var(--green); box-sha
   .analysis-bottom-actions { margin-left: auto; }
   .has-analysis-bottom-bar #main { padding-bottom: 195px; }
 }
-@media (max-width: 700px) { .selection-modes, .selection-confirmation [data-selection-confirm-list] { grid-template-columns: 1fr; } button.selection-mode { min-height: 145px; } }
+@media (max-width: 700px) { .selection-modes { grid-template-columns: 1fr; } button.selection-mode { min-height: 145px; } }
 
 .analysis-bottom-bar { overflow: visible; }
 @media (max-width: 850px) {
@@ -251,14 +250,12 @@ button.selection-mode[aria-pressed='true'] { border-color: var(--green); box-sha
 
 /* Conferência em popup: dimensões estáveis, conteúdo rolável e ações fixas. */
 .selection-confirmation {
-  box-sizing: border-box; width: min(760px, calc(100vw - 2rem));
-  height: min(600px, 85dvh); max-height: 85dvh; padding: 0;
+  box-sizing: border-box; width: min(720px, calc(100vw - 2rem));
+  height: min(640px, 90dvh); max-height: 90dvh; padding: 0;
   border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink);
 }
 .selection-confirmation[open] { display: flex; flex-direction: column; }
 .selection-confirmation::backdrop { background: #00122499; backdrop-filter: blur(3px); }
-.selection-confirmation .dialog-toolbar { flex: 0 0 auto; }
-.selection-confirmation .dialog-toolbar h2 { margin: 0; }
 .selection-confirmation-body { flex: 1; min-height: 0; padding: 1.5rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .selection-confirmation-actions { display: flex; justify-content: flex-end; gap: .75rem; flex: 0 0 auto; padding: 1rem 1.5rem; border-top: 1px solid var(--line); }
 .analysis-selection .selection-confirm-submit { background: var(--green); border-color: var(--green); color: #002244; }
@@ -268,4 +265,31 @@ body:has(.selection-confirmation[open]) { overflow: hidden; }
   .selection-confirmation-body { padding: 1rem; }
   .selection-confirmation-actions { flex-wrap: wrap; padding: 1rem; }
   .selection-confirmation-actions button { flex: 1; }
+}
+
+.selection-confirmation-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex: 0 0 auto; padding: 1.5rem; border-bottom: 1px solid var(--line); }
+.selection-confirmation-header .eyebrow { margin: 0 0 .35rem; font-size: .75rem; }
+.selection-confirmation-header h2 { margin: 0; font-size: 1.35rem; line-height: 1.3; }
+.analysis-selection .selection-confirm-close { width: 42px; height: 42px; padding: 0; flex: 0 0 42px; }
+.selection-confirm-summary { display: flex; align-items: center; gap: .85rem; margin-bottom: 1.25rem; }
+.selection-confirm-icon { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border-radius: 10px; background: var(--soft); color: var(--accent-ink); }
+.selection-confirm-summary h3 { margin: 0 0 .25rem; font-size: 1rem; }
+.selection-confirm-summary p { margin: 0; color: var(--muted); font-size: .875rem; }
+.selection-confirm-warning { margin: 0 0 1.25rem; padding: .8rem 1rem; border-left: 3px solid var(--warning); border-radius: 0 8px 8px 0; background: color-mix(in srgb,var(--warning) 6%,var(--surface)); font-size: .8125rem; line-height: 1.5; }
+.selection-confirm-list-title { margin: 0 0 .75rem; color: var(--muted); font-size: .75rem; font-weight: 600; }
+.selection-confirm-sources { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem; list-style: none; margin: 0; padding: 0; }
+.selection-confirm-sources li { display: flex; align-items: center; gap: .65rem; padding: .7rem; border: 1px solid var(--line); border-radius: 9px; min-width: 0; }
+.selection-confirm-cover { display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 36px; object-fit: cover; border-radius: 5px; background: var(--soft); color: var(--muted); }
+.selection-confirm-cover svg { width: 20px; height: 20px; }
+.selection-confirm-sources li > div { min-width: 0; }
+.selection-confirm-sources strong { display: block; font-size: .8125rem; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.selection-confirm-sources li span:not(.selection-confirm-cover) { display: block; margin-top: .25rem; color: var(--muted); font-size: .7rem; line-height: 1.4; }
+.selection-confirm-next { flex: 0 0 auto; padding: 1rem 1.5rem 0; border-top: 1px solid var(--line); }
+.selection-confirm-next p { margin: 0 0 .3rem; color: var(--muted); font-size: .8125rem; line-height: 1.5; }
+.selection-confirmation .selection-confirmation-actions { border: 0; }
+@media (max-width: 700px) {
+  .selection-confirmation-header { padding: 1rem; }
+  .selection-confirmation-header h2 { font-size: 1.125rem; }
+  .selection-confirm-sources { grid-template-columns: 1fr; }
+  .selection-confirm-next { padding: .8rem 1rem 0; }
 }

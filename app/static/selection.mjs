@@ -180,12 +180,28 @@ if (root) {
 
   next.addEventListener('click', () => {
     if (next.disabled || confirmation.open) return;
-    const names = checkedSources().map(input => input.closest('[data-source-card]').querySelector('h2').textContent);
-    root.querySelector('[data-selection-confirm-count]').textContent = mode === 'whole' ? 'Todas as playlists disponíveis e as músicas curtidas serão importadas.' : `${names.length} playlists/curtidas serão importadas.`;
-    const list = root.querySelector('[data-selection-confirm-list]');
-    list.replaceChildren(...names.slice(0, 12).map(name => { const li = document.createElement('li'); li.textContent = name; return li; }));
-    if (names.length > 12) { const li = document.createElement('li'); li.textContent = `E mais ${names.length - 12} itens selecionados.`; list.append(li); }
-    root.querySelector('[data-selection-confirm-help]').textContent = 'Vamos importar as músicas sem alterar suas playlists do Spotify. A busca de tags, idiomas e datas fica para a próxima etapa.';
+    const sources = checkedSources();
+    const playlists = sources.filter(input => input.value !== 'liked');
+    const followed = sources.filter(input => inputGroup(input) === 'external');
+    const liked = sources.some(input => input.value === 'liked');
+    root.querySelector('[data-selection-confirm-scope]').textContent = mode === 'whole' ? 'Biblioteca toda' : 'Sua seleção';
+    const count = `${playlists.length} ${playlists.length === 1 ? 'playlist' : 'playlists'}`;
+    root.querySelector('[data-selection-confirm-count]').textContent = liked ? (playlists.length ? `${count} e músicas curtidas` : 'Músicas curtidas') : count;
+    const warning = root.querySelector('[data-selection-confirm-followed]');
+    warning.hidden = !followed.length;
+    warning.textContent = `${followed.length} ${followed.length === 1 ? 'playlist seguida incluída' : 'playlists seguidas incluídas'}. Isso pode aumentar o tempo de enriquecimento.`;
+    const rows = sources.map(input => {
+      const source = input.closest('[data-source-card]');
+      const li = document.createElement('li');
+      const cover = source.querySelector('.playlist-choice-cover').cloneNode(true);
+      cover.className = 'selection-confirm-cover';
+      if (cover.tagName === 'IMG') { cover.width = 36; cover.height = 36; cover.loading = 'lazy'; }
+      const copy = document.createElement('div');
+      const name = document.createElement('strong'); name.textContent = source.querySelector('h2').textContent;
+      const meta = document.createElement('span'); meta.textContent = [...source.querySelectorAll('.playlist-choice-meta > span')].map(item => item.textContent.trim()).join(' · ');
+      copy.append(name, meta); li.append(cover, copy); return li;
+    });
+    root.querySelector('[data-selection-confirm-list]').replaceChildren(...rows);
     confirming = true;
     sync();
     confirmation.showModal();
