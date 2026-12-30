@@ -1,3 +1,4 @@
+import { renderQueryLog } from './query-log.mjs';
 const names = { title_language: 'Idioma do título · após erro', musicbrainz: 'MusicBrainz', listenbrainz: 'ListenBrainz', discogs: 'Discogs', lastfm: 'Last.fm', lrclib: 'LRCLIB', wikidata: 'Wikidata', wikidata_direct: 'Wikidata · identificadores', codex_language: 'Codex · pesquisa de idiomas', vagalume_language: 'Vagalume · scraping' };
 names.lastfm = document.documentElement.dataset.lastfmMode === 'web' ? 'Last.fm · scraping' : 'Last.fm · API';
 Object.assign(names, { genius_language: 'Genius · API · candidato', genius_web: 'Genius · scraping · conferir texto', primary_artist_language: 'Cantor principal · regra pessoal' });
@@ -84,14 +85,7 @@ document.addEventListener('genrefi:progress', (event) => {
     const nextTitle = document.querySelector('[data-analysis-next-title]'); if (nextTitle) nextTitle.textContent = flow.next.title;
     const nextDescription = document.querySelector('[data-analysis-next-description]'); if (nextDescription) nextDescription.textContent = flow.next.description;
     const nextLink = document.querySelector('[data-analysis-next-link]'); if (nextLink) { nextLink.textContent = flow.next.label; nextLink.href = flow.next.href; }
-    const session = document.querySelector('#session-panel'); if (session) {
-      session.hidden = !flow.session.visible; session.dataset.running = busy ? '1' : '0';
-      if (session.matches('details')) {
-        const activeJob = busy && job ? String(job.id) : '';
-        if (activeJob && session.dataset.sessionJob !== activeJob) session.open = true;
-        session.dataset.sessionJob = activeJob;
-      }
-    }
+    const session = document.querySelector('#session-panel'); if (session) { session.hidden = !flow.session.visible; session.dataset.running = busy ? '1' : '0'; }
     const sessionTitle = document.querySelector('[data-analysis-session-title]'); if (sessionTitle) sessionTitle.textContent = busy ? 'Em andamento' : job?.kind === 'import' ? 'Última importação' : 'Última sessão';
     const quota = document.querySelector('[data-analysis-quota]'); if (quota) quota.hidden = !flow.session.quota_paused;
     const results = document.querySelector('[data-analysis-results]'); if (results) results.href = flow.session.language_task ? '/languages' : '/enrichment';
@@ -152,12 +146,7 @@ document.addEventListener('genrefi:progress', (event) => {
     const form = document.querySelector(`[data-stop-provider="${provider}"]`);
     if (form && job) { form.action = `/jobs/${encodeURIComponent(job.id)}/sources/${provider}/stop`; form.querySelector('button').disabled = !busy || !counter || ['paused','done'].includes(counter.state); }
   }
-  const log = document.querySelector('#query-log');
-  if (log) {
-    const nearBottom = log.scrollHeight - log.clientHeight - log.scrollTop < 60;
-    const lines = (execution.events || []).map((item) => `${item.at.slice(11, 19)} [${names[item.provider] || item.provider}] ${item.title} · ${states[item.state] || item.state} · ${item.message}`).join('\n');
-    if (log.textContent !== lines) { log.textContent = lines; if (nearBottom) log.scrollTop = log.scrollHeight; }
-  }
+  renderQueryLog(document.querySelector('#query-log'), execution.events || [], names, states);
 });
 
 

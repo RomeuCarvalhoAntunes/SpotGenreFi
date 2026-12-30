@@ -333,13 +333,6 @@ body:has(.selection-confirmation[open]) { overflow: hidden; }
 .analysis-source-choice:has(input:checked)::after { content: '✓'; color: var(--accent-ink); }
 .analysis-source-choice:has(input:focus-visible) { outline: 2px solid var(--green); outline-offset: 3px; }
 .enrichment-source-notes { margin: 1rem 0; }
-.enrichment-session-heading { display: flex; align-items: center; gap: 1rem; cursor: pointer; font-size: 1rem; font-weight: 600; }
-.enrichment-session-heading > .badge { margin-left: auto; }
-.enrichment-session-heading::after { content: '+'; color: var(--muted); font-weight: 400; }
-.analysis-session[open] > .enrichment-session-heading::after { content: '−'; }
-.enrichment-session-body { margin-top: 1.25rem; }
-.enrichment-session-body > #job-message { margin: 0 0 1rem; font-size: .875rem; color: var(--muted); }
-.enrichment-session-body .language-run { padding: 0; border: 0; box-shadow: none; }
 .enrichment-tools { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; margin: 1.25rem 0 1.75rem; font-size: .875rem; }
 .enrichment-page .enrichment-diagnostics-title { margin: 0 0 .75rem; font-size: 1rem; }
 .enrichment-page :is(.analysis-collection, .analysis-session, .analysis-diagnostics) { margin-top: 1.25rem; }
@@ -352,3 +345,40 @@ body:has(.selection-confirmation[open]) { overflow: hidden; }
 .enrichment-page .analysis-source-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .enrichment-page .analysis-source-choice { box-sizing: border-box; gap: .75rem; }
 @media (max-width: 700px) { .enrichment-page .analysis-source-options { grid-template-columns: 1fr; } }
+
+/* Uma barra de execução no topo; informações por serviço ficam nos logs. */
+.enrichment-progress-heading { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+.enrichment-progress-heading h2 { flex: 1; margin: 0; font-size: 1rem; }
+.enrichment-progress { display: flex; align-items: center; gap: 1rem; }
+.enrichment-progress progress { display: block; flex: 1; min-width: 0; height: 8px; accent-color: var(--green); }
+.enrichment-progress > span { font-size: .8125rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.enrichment-progress-message { margin: .75rem 0 1rem; font-size: .8125rem; color: var(--muted); }
+.enrichment-logs > summary { width: fit-content; list-style: none; }
+.enrichment-logs > summary::-webkit-details-marker { display: none; }
+.enrichment-logs .logs-hide, .enrichment-logs[open] .logs-show { display: none; }
+.enrichment-logs[open] .logs-hide { display: inline; }
+.enrichment-log-content { margin-top: 1rem; }
+.enrichment-log-results { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; margin-top: 1rem; font-size: .8125rem; color: var(--muted); }
+.enrichment-log-results > p { flex-basis: 100%; margin: 0; }
+.enrichment-page #query-log { max-height: 360px; padding: .75rem; white-space: normal; }
+.query-log-line { --log-color: var(--muted); display: grid; grid-template-columns: 64px minmax(100px, 175px) minmax(0, 1fr); align-items: start; gap: .6rem; padding: .5rem .6rem; margin: .35rem 0; border-left: 3px solid var(--log-color); border-radius: 0 5px 5px 0; background: color-mix(in srgb, var(--log-color) 5%, transparent); }
+.query-log-line time { color: var(--muted); font-size: .7rem; }
+.query-log-provider { color: var(--log-color); font-weight: 600; font-size: .75rem; overflow-wrap: anywhere; }
+.query-log-message { font-size: .75rem; overflow-wrap: anywhere; }
+.query-log-empty { margin: .5rem; color: var(--muted); font-size: .8125rem; }
+.query-log-line[data-log-provider='lastfm'] { --log-color: color-mix(in srgb, #e85879 80%, var(--ink)); }
+.query-log-line[data-log-provider='musicbrainz'] { --log-color: color-mix(in srgb, #d98a2b 80%, var(--ink)); }
+.query-log-line[data-log-provider='listenbrainz'] { --log-color: color-mix(in srgb, #4f94e8 80%, var(--ink)); }
+.query-log-line[data-log-provider='lrclib'] { --log-color: color-mix(in srgb, #a37de0 80%, var(--ink)); }
+.query-log-line[data-log-provider^='genius'] { --log-color: color-mix(in srgb, #b9a52d 80%, var(--ink)); }
+.query-log-line[data-log-provider='discogs'] { --log-color: color-mix(in srgb, #39ad9b 80%, var(--ink)); }
+.query-log-line[data-log-provider^='wikidata'] { --log-color: color-mix(in srgb, #4baab9 80%, var(--ink)); }
+.query-log-line[data-log-provider='codex_language'] { --log-color: color-mix(in srgb, #6eae54 80%, var(--ink)); }
+.query-log-line[data-log-provider='vagalume_language'] { --log-color: color-mix(in srgb, #cc7bb3 80%, var(--ink)); }
+.query-log-line[data-log-state='error'] .query-log-message, .query-log-line[data-log-state='source_error'] .query-log-message { color: var(--danger, #e75b65); }
+@media (max-width: 700px) {
+  .query-log-line { grid-template-columns: 56px minmax(0, 1fr); }
+  .query-log-message { grid-column: 1 / -1; }
+}
+
+.query-log-line[data-log-provider='spotify'] { --log-color: color-mix(in srgb, #4ba563 80%, var(--ink)); }

@@ -5,6 +5,39 @@
 <div class="enrichment-page" data-analysis-home data-import-job="{{ stats.job.id if stats.job and stats.job.kind == 'import' and stats.job.state == 'running' else '' }}">
   <header class="page-heading analysis-heading"><div><p class="eyebrow">Análise · enriquecimento</p><h1>Enriquecer músicas</h1><p class="lead">Complete tags, idiomas e datas da sua seleção.</p></div></header>
 
+  <section class="panel section analysis-session enrichment-monitor" id="session-panel" data-running="{{ '1' if busy else '0' }}" {% if not flow.session.visible %}hidden{% endif %} aria-labelledby="enrichment-progress-title">
+    <header class="enrichment-progress-heading"><h2 id="enrichment-progress-title" data-analysis-session-title>{{ 'Em andamento' if busy else 'Última importação' if stats.job and stats.job.kind == 'import' else 'Última sessão' }}</h2><span class="badge" id="job-state" role="status">{{ statuses.get(stats.job.state, stats.job.state) if stats.job else 'Aguardando' }}</span>
+      <form method="post" id="stop-job-form" action="/jobs/{{ stats.job.id if stats.job else 'none' }}/stop" {% if not busy %}hidden{% endif %}><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary" id="stop-job-button" {% if not busy or stats.execution.stop_requested %}disabled{% endif %}>{{ 'Parando…' if stats.execution.stop_requested else 'Parar sessão' }}</button></form>
+    </header>
+    <div class="enrichment-progress"><progress id="job-progress" {% if not (busy and stats.job and not stats.job.total) %}value="{{ stats.job.processed if stats.job else 0 }}"{% endif %} max="{{ stats.job.total if stats.job and stats.job.total else 1 }}" aria-label="Progresso da sessão"></progress><span id="job-count">{{ (stats.job.processed|string + ' de ' + stats.job.total|string) if stats.job and stats.job.total else 'Preparando' }}</span></div>
+    <p id="job-message" class="enrichment-progress-message">{{ stats.job.message if stats.job else 'Aguardando início.' }}</p>
+    <p class="analysis-quota form-help" data-analysis-quota {% if not flow.session.quota_paused %}hidden{% endif %}>A última pesquisa pausou pela cota do ChatGPT. As etapas concluídas estão salvas. Você pode revisar os dados e retomar a pesquisa na tela de idiomas quando a cota estiver disponível.</p>
+    <form method="post" action="/jobs/classify" data-analysis-resume {% if not flow.session.can_resume %}hidden{% endif %}><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="collect_only" value="1"><button class="secondary" name="scope" value="resume" data-idle data-blocked="{{ '0' if flow.session.can_resume else '1' }}" {% if not flow.session.can_resume %}disabled{% endif %}>Retomar sessão</button></form>
+    <details class="enrichment-logs" data-enrichment-logs><summary class="button secondary"><span class="logs-show">Ver logs</span><span class="logs-hide">Ocultar logs</span></summary>
+      <div class="enrichment-log-content">
+      <p class="form-help">Cada cor identifica um serviço. Os registros mostram consultas, esperas e falhas.</p>
+      <div id="query-log" role="log" aria-label="Logs das consultas por serviço" aria-live="off">{% for event in stats.execution.get('events',[]) %}<div class="query-log-line" data-log-provider="{{ event.provider }}" data-log-state="{{ event.state }}"><time>{{ event.at[11:19] }}</time><span class="query-log-provider">{{ provider_names.get(event.provider,event.provider) }}</span><span class="query-log-message">{{ event.title }} · {{ event.message }}</span></div>{% else %}<p class="query-log-empty">Nenhuma consulta registrada nesta sessão.</p>{% endfor %}</div>
+    <div class="analysis-live" data-analysis-live {% if not busy %}hidden{% endif %}>
+      <h3>Músicas em análise agora</h3>
+      <div class="table-wrap"><table><thead><tr><th>Música</th><th>Artista</th><th>Fonte</th><th>Consulta atual</th></tr></thead><tbody id="live-consultations">{% for task in stats.execution.get('active',{}).values() %}<tr><td><a href="/music-details?uri={{ task.uri|urlquote }}" data-modal-url="/music-details?uri={{ task.uri|urlquote }}">{{ task.title }}</a></td><td>{{ task.artists }}</td><td>{{ provider_names.get(task.provider,task.provider) }}</td><td>{{ task.message or 'Iniciando consulta' }}</td></tr>{% else %}<tr><td colspan="4" class="empty">Preparando a próxima consulta.</td></tr>{% endfor %}</tbody></table></div>
+    </div>
+
+
+      <details class="query-details section"><summary>Resumo por serviço</summary>
+      <div class="table-wrap"><table><thead><tr><th>Fonte</th><th>Estado</th><th>Concluídas</th><th>Reutilizadas</th><th>Falhas</th><th></th></tr></thead><tbody>
+        {% for provider,label in provider_names.items() %}{% set counter=stats.execution.get('providers',{}).get(provider,{}) %}
+        <tr data-provider-row="{{ provider }}" {% if stats.execution.import_only or provider not in stats.execution.get('providers',{}) and (stats.execution.get('providers') or provider not in analysis_providers) %}hidden{% endif %}><td>{{ label }}<span class="table-secondary" data-provider-reason="{{ provider }}">{{ counter.get('reason','') }}</span></td><td data-provider-state="{{ provider }}">{{ 'Pausada' if counter.get('state') == 'paused' else 'Concluída' if counter.get('state') == 'done' else 'Na fila' if busy and counter.get('state') == 'ready' else 'Em andamento' if busy else 'Concluída' if stats.job and stats.job.state == 'done' else 'Parada' }}</td><td data-provider-done="{{ provider }}">{{ counter.get('done',0) }}</td><td data-provider-cached="{{ provider }}">{{ counter.get('cached',0) }}</td><td data-provider-errors="{{ provider }}">{{ counter.get('errors',0) }}</td><td><form method="post" data-stop-provider="{{ provider }}" action="/jobs/{{ stats.job.id if stats.job else 'none' }}/sources/{{ provider }}/stop"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary" {% if not busy or not counter or counter.get('state') in ['paused','done'] %}disabled{% endif %}>Parar fonte</button></form></td></tr>
+        {% endfor %}
+      </tbody></table></div>
+      </details>
+      <div class="enrichment-log-results"><span id="job-stage">{{ stats.job.stage if stats.job else '' }}</span><a href="{{ '/languages' if flow.session.language_task else '/enrichment' }}" data-analysis-results>Ver dados obtidos</a>
+    <p class="form-help" data-title-fallback-result {% if not stats.execution.title_fallback_report %}hidden{% endif %}>{% if stats.execution.title_fallback_report %}{{ stats.execution.title_fallback_report.applied }} idiomas inferidos pelo texto do título · regra pessoal · {{ stats.execution.title_fallback_report.get("applied_after_error", 0) }} após erro.{% endif %}</p>
+    <p class="form-help" id="workload-summary">{% if stats.execution.workload %}{{ stats.execution.workload.reused }} músicas reutilizadas · {{ stats.execution.workload.pending }} com consultas pendentes nesta seleção.{% endif %}</p>
+    <a id="analysis-report-link" href="/analysis/report/{{ stats.job.id if stats.job else 'none' }}" data-modal-url="/analysis/report/{{ stats.job.id if stats.job else 'none' }}" {% if not report_ready %}hidden{% endif %}>Ver resumo da sessão</a>
+      </div></div>
+    </details>
+  </section>
+
   <section class="panel section analysis-collection" aria-labelledby="collection-title">
     <div class="enrichment-selection"><span class="selection-confirm-icon" aria-hidden="true">{{ nav_icon('music') }}</span><div><h2 id="collection-title">{{ wizard_count }} músicas selecionadas</h2><p>Os dados já encontrados serão reutilizados.</p></div><a href="/library" class="button secondary">Alterar seleção</a></div>
     {% if not wizard_selected or not wizard_count %}<p class="notice-text">Selecione playlists ou curtidas na etapa anterior para começar.</p>{% endif %}
@@ -27,39 +60,6 @@
     </form>
   </section>
 
-  <details class="panel section analysis-session" id="session-panel" data-session-job="{{ stats.job.id if busy and stats.job else '' }}" {% if busy or (stats.job and stats.job.state in ['stopped','interrupted','failed']) %}open{% endif %} data-running="{{ '1' if busy else '0' }}" {% if not flow.session.visible %}hidden{% endif %}>
-    <summary class="enrichment-session-heading"><span data-analysis-session-title>{{ 'Em andamento' if busy else 'Última importação' if stats.job and stats.job.kind == 'import' else 'Última sessão' }}</span><span class="badge" id="job-state" role="status">{{ statuses.get(stats.job.state, stats.job.state) if stats.job else 'Aguardando' }}</span></summary>
-    <div class="enrichment-session-body"><p id="job-message">{{ stats.job.message if stats.job else 'Nenhuma sessão iniciada.' }}</p>
-    {% include "_language_flow.html" %}
-    <div class="session-progress" data-general-job-progress {% if language_flow.visible %}hidden{% endif %}><progress id="job-progress" value="{{ stats.job.processed if stats.job else 0 }}" max="{{ stats.job.total if stats.job and stats.job.total else 1 }}" aria-label="Progresso da análise"></progress><span id="job-count">{{ (stats.job.processed|string + ' de ' + stats.job.total|string) if stats.job else 'Sem sessão' }}</span></div>
-    <p class="analysis-quota form-help" data-analysis-quota {% if not flow.session.quota_paused %}hidden{% endif %}>A última pesquisa pausou pela cota do ChatGPT. As etapas concluídas estão salvas. Você pode revisar os dados e retomar a pesquisa na tela de idiomas quando a cota estiver disponível.</p>
-    <div class="session-details"><span id="job-stage">{{ stats.job.stage if stats.job else 'Aguardando' }}</span><div class="actions">
-      <a href="{{ '/languages' if flow.session.language_task else '/enrichment' }}" data-analysis-results>Ver dados obtidos</a>
-      <form method="post" action="/jobs/classify" data-analysis-resume {% if not flow.session.can_resume %}hidden{% endif %}><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="collect_only" value="1"><button class="secondary" name="scope" value="resume" data-idle data-blocked="{{ '0' if flow.session.can_resume else '1' }}" {% if not flow.session.can_resume %}disabled{% endif %}>Retomar sessão</button></form>
-      <form method="post" id="stop-job-form" action="/jobs/{{ stats.job.id if stats.job else 'none' }}/stop" {% if not busy %}hidden{% endif %}><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary" id="stop-job-button" {% if not busy or stats.execution.stop_requested %}disabled{% endif %}>{{ 'Parando…' if stats.execution.stop_requested else 'Parar sessão' }}</button></form>
-    </div></div>
-    <p class="form-help" data-title-fallback-result {% if not stats.execution.title_fallback_report %}hidden{% endif %}>{% if stats.execution.title_fallback_report %}{{ stats.execution.title_fallback_report.applied }} idiomas inferidos pelo texto do título · regra pessoal · {{ stats.execution.title_fallback_report.get("applied_after_error", 0) }} após erro.{% endif %}</p>
-    <p class="form-help" id="workload-summary">{% if stats.execution.workload %}{{ stats.execution.workload.reused }} músicas reutilizadas · {{ stats.execution.workload.pending }} com consultas pendentes nesta seleção.{% endif %}</p>
-    <a id="analysis-report-link" href="/analysis/report/{{ stats.job.id if stats.job else 'none' }}" data-modal-url="/analysis/report/{{ stats.job.id if stats.job else 'none' }}" {% if not report_ready %}hidden{% endif %}>Ver resumo da sessão</a>
-
-    <div class="analysis-live" data-analysis-live {% if not busy %}hidden{% endif %}>
-      <h3>Músicas em análise agora</h3>
-      <div class="table-wrap"><table><thead><tr><th>Música</th><th>Artista</th><th>Fonte</th><th>Consulta atual</th></tr></thead><tbody id="live-consultations">{% for task in stats.execution.get('active',{}).values() %}<tr><td><a href="/music-details?uri={{ task.uri|urlquote }}" data-modal-url="/music-details?uri={{ task.uri|urlquote }}">{{ task.title }}</a></td><td>{{ task.artists }}</td><td>{{ provider_names.get(task.provider,task.provider) }}</td><td>{{ task.message or 'Iniciando consulta' }}</td></tr>{% else %}<tr><td colspan="4" class="empty">Preparando a próxima consulta.</td></tr>{% endfor %}</tbody></table></div>
-    </div>
-
-    <details class="query-details section"><summary>Detalhes das consultas e fontes</summary>
-      {% if stats.execution.import_only %}<p class="form-help">Esta sessão importou músicas do Spotify. As fontes de enriquecimento só serão consultadas quando você iniciar a busca de dados.</p>{% endif %}
-      <p class="form-help">Acompanhe requisições, esperas e falhas. Os dados já concluídos são reutilizados; letras e credenciais ficam fora deste registro.</p>
-      <pre id="query-log" role="log" aria-live="off">{% for event in stats.execution.get('events',[]) %}{{ event.at[11:19] }} [{{ provider_names.get(event.provider,event.provider) }}] {{ event.title }} · {{ event.message }}
-{% endfor %}</pre>
-      <div class="table-wrap"><table><thead><tr><th>Fonte</th><th>Estado</th><th>Concluídas</th><th>Reutilizadas</th><th>Falhas</th><th></th></tr></thead><tbody>
-        {% for provider,label in provider_names.items() %}{% set counter=stats.execution.get('providers',{}).get(provider,{}) %}
-        <tr data-provider-row="{{ provider }}" {% if stats.execution.import_only or provider not in stats.execution.get('providers',{}) and (stats.execution.get('providers') or provider not in analysis_providers) %}hidden{% endif %}><td>{{ label }}<span class="table-secondary" data-provider-reason="{{ provider }}">{{ counter.get('reason','') }}</span></td><td data-provider-state="{{ provider }}">{{ 'Pausada' if counter.get('state') == 'paused' else 'Concluída' if counter.get('state') == 'done' else 'Na fila' if busy and counter.get('state') == 'ready' else 'Em andamento' if busy else 'Concluída' if stats.job and stats.job.state == 'done' else 'Parada' }}</td><td data-provider-done="{{ provider }}">{{ counter.get('done',0) }}</td><td data-provider-cached="{{ provider }}">{{ counter.get('cached',0) }}</td><td data-provider-errors="{{ provider }}">{{ counter.get('errors',0) }}</td><td><form method="post" data-stop-provider="{{ provider }}" action="/jobs/{{ stats.job.id if stats.job else 'none' }}/sources/{{ provider }}/stop"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary" {% if not busy or not counter or counter.get('state') in ['paused','done'] %}disabled{% endif %}>Parar fonte</button></form></td></tr>
-        {% endfor %}
-      </tbody></table></div>
-    </details>
-    </div>
-  </details>
 
   <details class="panel section analysis-diagnostics"><summary>Ferramentas avançadas</summary>
     <nav class="enrichment-tools" aria-label="Ferramentas de enriquecimento"><a href="/enrichment">Dados das músicas</a><a href="/tag-mappings">Tags do Last.fm</a><a href="/analysis/confirmations">Confirmações</a></nav>
