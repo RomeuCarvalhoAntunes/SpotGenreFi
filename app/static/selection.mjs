@@ -187,6 +187,18 @@ if (root) {
     root.querySelector('[data-selection-confirm-scope]').textContent = mode === 'whole' ? 'Biblioteca toda' : 'Sua seleção';
     const count = `${playlists.length} ${playlists.length === 1 ? 'playlist' : 'playlists'}`;
     root.querySelector('[data-selection-confirm-count]').textContent = liked ? (playlists.length ? `${count} e músicas curtidas` : 'Músicas curtidas') : count;
+    const totals = sources.map(input => {
+      const value = input.closest('[data-source-card]').dataset.sourceTotal;
+      return /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : null;
+    });
+    const known = totals.filter(value => value !== null);
+    const missing = totals.length - known.length;
+    const total = known.reduce((sum, value) => sum + value, 0);
+    const formatted = new Intl.NumberFormat('pt-BR').format(total);
+    root.querySelector('[data-selection-confirm-total]').textContent = !known.length
+      ? 'Total de músicas indisponível'
+      : `${missing ? 'Pelo menos ' : ''}${formatted} ${total === 1 ? 'música' : 'músicas'}`;
+    root.querySelector('[data-selection-confirm-total-help]').textContent = `${missing ? `${missing} ${missing === 1 ? 'origem ainda sem contagem' : 'origens ainda sem contagem'}. ` : ''}Soma das playlists e curtidas selecionadas. Faixas presentes em mais de uma origem são contadas novamente.`;
     const warning = root.querySelector('[data-selection-confirm-followed]');
     warning.hidden = !followed.length;
     warning.textContent = `${followed.length} ${followed.length === 1 ? 'playlist seguida incluída' : 'playlists seguidas incluídas'}. Isso pode aumentar o tempo de enriquecimento.`;

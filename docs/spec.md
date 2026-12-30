@@ -169,3 +169,5 @@ O aviso de duração aparece somente quando a seleção ativa inclui seguidas, i
 O botão Próximo mantém o verde, texto escuro, seta vetorial e altura mínima de 42 px. Orientações de bloqueio ficam acessíveis a leitores de tela, sem texto visível acima do botão.
 
 A confirmação mostra um resumo da origem escolhida, conta playlists separadamente das curtidas e lista todas as origens incluídas com as capas e os metadados já disponíveis. Não estima músicas únicas antes da importação. Um único aviso resume as seguidas incluídas. A explicação da próxima etapa e os botões ficam fixos; só o repertório rola. Ajustar seleção ou fechar preserva as escolhas.
+
+O popup também soma as quantidades informadas pelo Spotify para as origens selecionadas, incluindo curtidas, e explica que repetições entre origens entram novamente na soma. Não apresenta esse valor como músicas únicas. Se alguma contagem estiver ausente, mostra um total parcial com Pelo menos e quantas origens não possuem contagem; se todas estiverem ausentes, informa indisponibilidade. Abrir o resumo não consulta serviços.
