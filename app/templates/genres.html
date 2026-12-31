@@ -1,15 +1,30 @@
-{% extends "base.html" %}{% block title %}Gêneros{% endblock %}{% block content %}
-<div class="page-heading">
-  <div>
-    <p class="eyebrow">Critérios da sua percepção</p>
-    <h1>Gêneros</h1>
-    <p class="lead">Confira os gêneros e subgêneros que deseja usar. Depois, calibre os critérios com músicas reais.</p>
-  </div>
-  <div class="actions"><a class="button secondary" href="/tag-mappings">Correspondências do Last.fm</a><a class="button" href="/genres/new">Adicionar gênero</a></div>
+{% extends "base.html" %}{% from "_flow_ui.html" import heading, metric %}{% block title %}Gêneros{% endblock %}{% block content %}<div class="workflow-page">
+{{ heading('Gêneros', 'Defina os gêneros e subgêneros que representam a sua percepção.', wizard) }}
+<div class="workflow-metrics">{{ metric(genres|rejectattr('archived')|rejectattr('parents')|list|length, 'Gêneros principais') }}{{ metric(genres|rejectattr('archived')|selectattr('parents')|list|length, 'Subgêneros') }}{{ metric(proposals|length, 'Sugestões de ajuste') }}</div>
+<section class="panel">
+<div class="workflow-section-heading">
+<div>
+<h2>Seus critérios</h2>
+<p>A classificação pertence à música. Subgêneros seguem o pai dominante definido por você.</p>
 </div>
+<a class="button workflow-primary" href="/genres/new">Adicionar gênero</a>
+</div>
+<div class="workflow-search">
+<label>Buscar gênero<input type="search" data-genre-search placeholder="Nome do gênero">
+</label>
+<label>Mostrar<select data-genre-kind>
+<option value="active">Ativos</option>
+<option value="archived">Arquivados</option>
+<option value="all">Todos</option>
+</select>
+</label>
+</div>
+<p class="workflow-note">O cadastro define a classificação. Você escolherá quais gêneros virarão playlists na última etapa.</p>
+</section>
 {% if proposals %}
-  <section class="panel section">
-    <h2>Sugestões de ajuste</h2>
+  <details class="panel section workflow-disclosure">
+<summary>Sugestões para seus critérios · {{ proposals|length }}</summary>
+
     <p>Termos encontrados em pelo menos duas decisões suas para o mesmo gênero. Confira o impacto no catálogo antes de aprovar.</p>
     {% for proposal in proposals %}
       <div class="proposal">
@@ -26,18 +41,18 @@
         </div>
       </div>
     {% endfor %}
-  </section>
+  </details>
 {% endif %}
 <div class="genre-management">
   {% for genre in genres %}
-    <article class="panel genre-profile {{ 'archived' if genre.archived }}">
+    <article data-genre-item data-genre-name="{{ genre.name }}" data-archived="{{ '1' if genre.archived else '0' }}" class="panel genre-profile {{ 'archived' if genre.archived }}">
       <div class="section-heading">
         <h2>
           <a href="/genres/{{ genre.id }}">{{ genre.name }}</a>
         </h2>
         <span class="badge muted">{{ 'Arquivado' if genre.archived else ('Subgênero' if genre.parents else 'Principal') }}</span>
       </div>
-      <p>{{ genre.description }}</p>
+      <p>{{ genre.description|truncate(130) }}</p>
       <div class="profile-meta">
         <span>
           {% for language in genre.languages %}{{ 'Qualquer idioma' if language == '*' else languages.get(language,language) }}{{ ' · ' if not loop.last }}{% endfor %}
@@ -50,4 +65,10 @@
     </article>
   {% endfor %}
 </div>
-{% endblock %}
+<p class="empty" data-genres-empty hidden>Nenhum gênero corresponde à busca.</p>
+<details class="panel section workflow-disclosure">
+<summary>Como as tags viram critérios</summary>
+<p class="workflow-note">Correspondências de tags apoiam a classificação por faixa. Idioma, hierarquia e regras documentadas continuam sendo considerados.</p>
+<a href="/tag-mappings" class="button secondary">Ver correspondências do Last.fm</a>
+</details>
+</div>{% endblock %}
