@@ -475,15 +475,23 @@ body:has(.service-detail-dialog[open]) { overflow: hidden; }
 .service-detail-footer { display: flex; justify-content: flex-end; flex: 0 0 auto; padding: 1rem 1.5rem; border-top: 1px solid var(--line); }
 @media (max-width: 480px) { .service-detail-metrics > div { padding: .6rem; } .service-detail-metrics dt { font-size: .65rem; } .service-detail-facts { gap: .6rem; } .service-detail-footer { padding: 1rem; } }
 
+/* Catálogo completo e uniforme, compartilhado com o status dos serviços. */
 .consultation-flow { margin-top: 1.5rem; }
-.consultation-flow > h2 { margin: 0 0 .4rem; font-size: 1.125rem; }
-.consultation-flow > p { margin: 0; color: var(--muted); font-size: .75rem; line-height: 1.6; }
-.consultation-flow > ol { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); list-style: none; padding: 0; margin: 1.25rem 0; gap: 1.25rem; }
-.consultation-flow > ol > li { min-width: 0; }
-.consultation-flow h3 { display: flex; align-items: center; gap: .5rem; margin: 0 0 .7rem; font-size: .8125rem; }
-.consultation-flow h3 > span { display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%; background: var(--soft); color: var(--accent-ink); font-size: .7rem; }
-.consultation-flow li p, .consultation-flow li li { margin: 0; font-size: .75rem; line-height: 1.6; color: var(--muted); }
-.consultation-flow li ul { list-style: none; padding: 0; margin: 0; display: grid; gap: .45rem; }
-.consultation-flow strong { color: var(--ink); font-weight: 500; }
-.consultation-flow .consultation-flow-note { padding-top: 1rem; border-top: 1px solid var(--line); font-size: .7rem; }
-@media (max-width: 700px) { .consultation-flow > ol { grid-template-columns: 1fr; } }
+.consultation-flow-heading { display: flex; align-items: flex-start; gap: 1rem; justify-content: space-between; }
+.consultation-flow-heading h2 { margin: 0 0 .4rem; font-size: 1.125rem; }
+.consultation-flow-heading p { margin: 0; font-size: .75rem; line-height: 1.5; color: var(--muted); }
+.consultation-flow-heading > span { padding: .3rem .55rem; border-radius: 6px; background: var(--soft); color: var(--muted); font-size: .7rem; white-space: nowrap; }
+.consultation-flow-steps { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1rem; list-style: none; padding: .85rem 0; margin: 1rem 0 .25rem; border-block: 1px solid var(--line); }
+.consultation-flow-steps li { display: flex; align-items: center; gap: .6rem; font-size: .75rem; font-weight: 500; }
+.consultation-flow-steps li > span { display: grid; place-items: center; width: 22px; height: 22px; flex: 0 0 22px; border-radius: 6px; color: var(--accent-ink); background: var(--soft); font-size: .7rem; }
+.consultation-sources { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 0 1.5rem; margin: 0; padding: 0; list-style: none; }
+.consultation-sources > li { min-width: 0; padding: .9rem 0; border-bottom: 1px solid var(--line); }
+.consultation-sources li > div { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.consultation-sources strong { min-width: 0; font-size: .8125rem; font-weight: 600; overflow-wrap: anywhere; }
+.consultation-sources li > div > span { flex: 0 0 auto; font-size: .65rem; color: var(--muted); }
+.consultation-sources p { margin: .4rem 0 0; color: var(--muted); font-size: .75rem; line-height: 1.5; }
+.consultation-flow .consultation-flow-note { margin: 1rem 0 0; color: var(--muted); font-size: .7rem; line-height: 1.5; }
+@media (max-width: 700px) {
+  .consultation-flow-steps { grid-template-columns: 1fr; gap: .65rem; }
+  .consultation-sources { grid-template-columns: 1fr; }
+}

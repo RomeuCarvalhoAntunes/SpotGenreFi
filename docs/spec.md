@@ -199,3 +199,5 @@ A tabela extensa de serviços/tempos e Ferramentas avançadas foram retiradas da
 O popup de serviço organiza estado e última observação no topo, três indicadores reais da sessão (processadas, dados reutilizados e falhas), finalidade, etapa, tempo histórico e tamanho da amostra. Detalhes de funcionamento ficam recolhidos; o rodapé permite abrir os logs já filtrados para esse serviço. Ausência de contador é mostrada por travessões, sem simular zeros.
 
 Um card compacto acima do status resume o fluxo em três partes: importação Spotify; enriquecimento com as seis fontes em paralelo; serviços de resgate de idioma para pendências. Identifica o que cada fonte busca, a dependência do ListenBrainz e o caráter opcional do índice por Spotify ID.
+
+O card Fluxo das consultas usa o mesmo catálogo de fontes do card de status, com contagem real e cada integração em uma entrada própria, sem agrupar nomes ou omitir alternativas em notas. Mostra a etapa de cada fonte e o que ela busca, em três colunas no desktop e uma no celular. Genius API e scraping aparecem separados; o índice público fica explicitamente marcado como opcional.

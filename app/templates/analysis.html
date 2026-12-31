@@ -45,11 +45,13 @@
     </details>
   </section>
   <section class="panel section consultation-flow" aria-labelledby="consultation-flow-title">
-    <h2 id="consultation-flow-title">Como as consultas funcionam</h2><p>Dados salvos são reutilizados. Só as pendências precisam de novas consultas.</p>
-    <ol><li><h3><span>1</span> Importação</h3><p><strong>Spotify</strong> traz playlists, curtidas e os dados básicos das músicas.</p></li>
-    <li><h3><span>2</span> Enriquecimento</h3><ul><li><strong>MusicBrainz:</strong> gravação e datas. <strong>ListenBrainz:</strong> dados pelo identificador da gravação.</li><li><strong>Last.fm:</strong> tags da faixa. <strong>Discogs:</strong> informações e tags do álbum.</li><li><strong>LRCLIB:</strong> idioma e indicação de instrumental. <strong>Genius:</strong> localização da faixa, idioma e tags.</li></ul></li>
-    <li><h3><span>3</span> Idiomas pendentes</h3><ul><li><strong>Wikidata:</strong> metadados por identificadores.</li><li><strong>Vagalume:</strong> letra para identificar o idioma.</li><li><strong>ChatGPT:</strong> pesquisa dos casos ainda sem resposta.</li></ul></li></ol>
-    <p class="consultation-flow-note">As filas do enriquecimento rodam em paralelo; o ListenBrainz depende da identidade verificada no MusicBrainz. O índice por Spotify ID é uma alternativa opcional de resgate.</p>
+    <header class="consultation-flow-heading"><div><h2 id="consultation-flow-title">Fluxo das consultas</h2><p>Reutilizamos os dados salvos e buscamos apenas o que falta.</p></div><span>{{ sources_info|length }} fontes</span></header>
+    <ol class="consultation-flow-steps" aria-label="Ordem das etapas"><li><span>1</span> Importar biblioteca</li><li><span>2</span> Enriquecer músicas</li><li><span>3</span> Completar idiomas</li></ol>
+    <ul class="consultation-sources">{% for item in sources_info %}
+      {% set phase = 'Importação' if item.id == 'spotify' else 'Idiomas' if item.id in ['vagalume_language','wikidata','codex_language'] else 'Opcional' if item.id == 'spotify_id_language' else 'Enriquecimento' %}
+      <li><div><strong>{{ item.name }}</strong><span>{{ phase }}</span></div><p>{{ item.description }}</p></li>
+    {% endfor %}</ul>
+    <p class="consultation-flow-note">As fontes do enriquecimento trabalham em paralelo. O ListenBrainz aguarda a identificação da gravação no MusicBrainz. O índice por Spotify ID é opcional.</p>
   </section>
   <section class="panel section source-status-card" data-source-status-card aria-labelledby="source-status-title">
     <header class="source-status-heading"><div><h2 id="source-status-title">Status dos serviços</h2><p>Respostas observadas nas consultas recentes. A lista atualiza junto com a sessão.</p></div></header>
