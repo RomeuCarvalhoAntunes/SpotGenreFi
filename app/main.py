@@ -673,7 +673,6 @@ def create_app(settings=None):
             ),
             title_preview=title_preview,
             report_ready=bool(report),
-            provider_health=service.provider_health(),
             analysis_providers={
                 name: provider_labels(settings)[name] for name in PROVIDERS
             },
