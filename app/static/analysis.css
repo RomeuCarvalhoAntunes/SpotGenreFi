@@ -392,3 +392,12 @@ body:has(.selection-confirmation[open]) { overflow: hidden; }
 .enrichment-card .enrichment-logs { margin-top: 1rem; }
 .enrichment-card .enrichment-advanced { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .enrichment-card .analysis-options { margin-top: 1.25rem; }
+
+.query-log-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: .4rem .75rem; margin-bottom: .25rem; }
+.query-log-heading strong { color: var(--ink); font-size: .8125rem; font-weight: 600; }
+.query-log-state { color: var(--muted); font-size: .7rem; }
+.query-log-message p { margin: 0; line-height: 1.6; }
+.query-log-message details { margin-top: .4rem; color: var(--muted); font-size: .7rem; }
+.query-log-message details > p { margin-top: .35rem; }
+.query-log-line[data-log-state='done'] .query-log-state, .query-log-line[data-log-state='cached'] .query-log-state { color: var(--accent-ink); }
+.query-log-line[data-log-state='error'] .query-log-state, .query-log-line[data-log-state='source_error'] .query-log-state { color: var(--danger); }

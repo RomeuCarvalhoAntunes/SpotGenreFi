@@ -159,7 +159,7 @@ class LastfmWeb:
             if not self.browser.is_connected() or self.page.is_closed():
                 raise SourceError(
                     "configuration",
-                    "O navegador do Last.fm foi fechado. Retome a fonte para abrir uma nova sessão e mantenha a janela aberta durante a coleta.",
+                    "A sessão de consulta do Last.fm foi encerrada. Retome a fonte para iniciar uma nova sessão.",
                 )
             return
         try:
