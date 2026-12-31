@@ -1,6 +1,6 @@
 {% from "_icons.html" import nav_icon %}
 {% set descriptions = {
-  'spotify': ['playlist', 'Playlists, curtidas e metadados'],
+  'spotify': ['playlist', 'Importação: playlists e metadados'],
   'musicbrainz': ['mapping', 'Identidade da gravação e datas'],
   'listenbrainz': ['mapping', 'Dados ligados à gravação'],
   'lastfm': ['tags', 'Tags da faixa'],
@@ -8,16 +8,19 @@
   'lrclib': ['music', 'Idioma e músicas instrumentais'],
   'genius_language': ['mapping', 'Identificação da faixa'],
   'genius_web': ['tags', 'Idioma da letra e tags'],
-  'vagalume_language': ['music', 'Idioma pela letra'],
-  'wikidata': ['table', 'Metadados por identificadores'],
-  'codex_language': ['waveform', 'Pesquisa dos idiomas pendentes'],
+  'vagalume_language': ['music', 'Etapa de idiomas: letra'],
+  'wikidata': ['table', 'Etapa de idiomas: metadados'],
+  'codex_language': ['waveform', 'Etapa de idiomas: pesquisa'],
   'spotify_id_language': ['mapping', 'Resgate opcional de idioma']
 } %}
 <section class="panel section consultation-flow" aria-labelledby="consultation-flow-title">
   <header class="consultation-flow-heading"><h2 id="consultation-flow-title">Como buscamos os dados</h2><span>{{ sources_info|length }} fontes</span></header>
-  <ol class="consultation-flow-steps" aria-label="Ordem das etapas"><li><span>1</span><div><strong>Importar</strong><small>Trazer as músicas do Spotify</small></div>{{ nav_icon('arrow-right') }}</li><li><span>2</span><div><strong>Enriquecer</strong><small>Buscar os dados que faltam</small></div>{{ nav_icon('arrow-right') }}</li><li><span>3</span><div><strong>Completar idiomas</strong><small>Resolver as pendências</small></div></li></ol>
+  <p class="consultation-flow-context"><strong>Antes da fila:</strong> o Spotify já trouxe as músicas, os artistas e os álbuns das playlists e curtidas escolhidas.</p>
+  <ol class="consultation-flow-steps" aria-label="Ordem do enriquecimento de cada música"><li><span>1</span><div><strong>Conferir dados salvos</strong><small>O que já está válido é reutilizado.</small></div>{{ nav_icon('arrow-right') }}</li><li><span>2</span><div><strong>Consultar pendências</strong><small>Cada fonte busca sua parte em paralelo.</small></div>{{ nav_icon('arrow-right') }}</li><li><span>3</span><div><strong>Reunir e salvar</strong><small>Os resultados ficam ligados à música.</small></div></li></ol>
+  <p class="consultation-queue-rule">Cada fonte tem sua própria fila. Uma música pode usar dados salvos do Last.fm e ainda precisar de uma consulta no MusicBrainz.</p>
   <ul class="consultation-sources">{% for item in sources_info %}{% set info = descriptions.get(item.id, ['waveform', item.description]) %}
     <li><span class="consultation-source-icon" aria-hidden="true">{{ nav_icon(info[0]) }}</span><span class="consultation-source-copy"><strong>{{ 'Índice Spotify ID' if item.id == 'spotify_id_language' else item.name }}</strong><small>{{ info[1] }}</small></span></li>
   {% endfor %}</ul>
-  <p class="consultation-flow-note">Dados salvos são reutilizados. As fontes do enriquecimento rodam em paralelo; o ListenBrainz depende do MusicBrainz.</p>
+  <p class="consultation-flow-note">O ListenBrainz usa a identidade verificada no MusicBrainz. Uma falha é registrada sem bloquear as outras fontes; dados concluídos permanecem salvos.</p>
+  <div class="consultation-language-flow"><strong>Depois, na etapa Idiomas</strong><p>Se o idioma continuar pendente, a busca avança em sequência e para quando encontrar evidência suficiente:</p><ol aria-label="Sequência das fontes para idiomas pendentes"><li>Dados salvos</li><li>LRCLIB</li><li>Genius</li><li>Vagalume</li><li>MusicBrainz / Wikidata</li><li>ChatGPT</li></ol><p>Regras pessoais documentadas entram no final; a inferência pelo título só é aplicada quando habilitada. O índice por Spotify ID é uma alternativa opcional, fora dessa sequência.</p></div>
 </section>
