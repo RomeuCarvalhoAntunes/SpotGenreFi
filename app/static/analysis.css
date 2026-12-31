@@ -401,3 +401,11 @@ body:has(.selection-confirmation[open]) { overflow: hidden; }
 .query-log-message details > p { margin-top: .35rem; }
 .query-log-line[data-log-state='done'] .query-log-state, .query-log-line[data-log-state='cached'] .query-log-state { color: var(--accent-ink); }
 .query-log-line[data-log-state='error'] .query-log-state, .query-log-line[data-log-state='source_error'] .query-log-state { color: var(--danger); }
+
+.enrichment-eta { margin: .65rem 0 0; font-size: .8125rem; font-weight: 500; color: var(--muted); }
+
+.query-log-toolbar { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .75rem 1.25rem; margin: 1rem 0; }
+.query-log-toolbar label { min-width: 210px; font-size: .75rem; color: var(--muted); }
+.query-log-toolbar select { box-sizing: border-box; height: 42px; font-size: .8125rem; color: var(--ink); }
+.query-log-toolbar > span { padding-bottom: .65rem; font-size: .75rem; color: var(--muted); }
+@media (max-width: 480px) { .query-log-toolbar label { flex: 1; min-width: 0; } }

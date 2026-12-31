@@ -1,3 +1,4 @@
+import { updateQueueEstimate } from './queue-estimate.mjs';
 import { renderQueryLog } from './query-log.mjs';
 const names = { title_language: 'Idioma do título · após erro', musicbrainz: 'MusicBrainz', listenbrainz: 'ListenBrainz', discogs: 'Discogs', lastfm: 'Last.fm', lrclib: 'LRCLIB', wikidata: 'Wikidata', wikidata_direct: 'Wikidata · identificadores', codex_language: 'Codex · pesquisa de idiomas', vagalume_language: 'Vagalume · scraping' };
 names.lastfm = document.documentElement.dataset.lastfmMode === 'web' ? 'Last.fm · scraping' : 'Last.fm · API';
@@ -10,6 +11,8 @@ if (initialLog) renderQueryLog(initialLog, [...initialLog.querySelectorAll('[dat
 })), names, states);
 let languageRunId = null;
 let importRunId = document.querySelector('[data-import-job]')?.dataset.importJob || null;
+const estimateLabel = document.querySelector('[data-queue-estimate]');
+if (estimateLabel) updateQueueEstimate(estimateLabel, JSON.parse(estimateLabel.dataset.queueEstimate), estimateLabel.dataset.queueBusy === '1');
 const collectionForm = document.querySelector('[data-analysis-source-form]');
 function collectionChoices() {
   if (!collectionForm) return;
@@ -54,6 +57,8 @@ setInterval(elapsed, 1000);
 document.addEventListener('genrefi:progress', (event) => {
   const { job, execution = {}, busy } = event.detail;
   const flow = event.detail.analysis_flow;
+  if (estimateLabel && busy) updateQueueEstimate(estimateLabel, event.detail.queue_estimate, true);
+  else if (estimateLabel && event.detail.queue_estimate) updateQueueEstimate(estimateLabel, event.detail.queue_estimate, false, job?.state);
   const language = event.detail.language_flow;
   if (document.querySelector('[data-analysis-home]')) {
     if (busy && job?.kind === 'import') importRunId = job.id;
