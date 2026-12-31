@@ -181,13 +181,16 @@ function countDraftGenres() {
   if (!draftForm) return;
   const count = draftForm.querySelectorAll('input[name="genre_ids"]:checked:not(:disabled)').length;
   draftForm.querySelector('[data-draft-genres-count]').textContent = `${count} gêneros selecionados.`;
+  const toggle = draftForm.querySelector('[data-draft-genres="toggle"]');
+  if (toggle) toggle.textContent = count ? 'Limpar seleção' : 'Selecionar todos com músicas';
   const submit = draftForm.querySelector('[data-draft-submit]');
   submit.dataset.blocked = count ? '0' : '1';
   submit.disabled = !count || submit.dataset.busy === '1';
 }
 draftForm?.addEventListener('change', countDraftGenres);
 document.querySelectorAll('[data-draft-genres]').forEach(button => button.addEventListener('click', () => {
-  draftForm.querySelectorAll('input[name="genre_ids"]:not(:disabled)').forEach(input => { input.checked = button.dataset.draftGenres === 'all'; });
+  const selecting = button.dataset.draftGenres === 'all' || (button.dataset.draftGenres === 'toggle' && !draftForm.querySelector('input[name="genre_ids"]:checked:not(:disabled)'));
+  draftForm.querySelectorAll('input[name="genre_ids"]:not(:disabled)').forEach(input => { input.checked = selecting; });
   countDraftGenres();
 }));
 document.addEventListener('genrefi:progress', event => {
