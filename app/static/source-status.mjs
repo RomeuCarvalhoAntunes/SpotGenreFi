@@ -61,7 +61,8 @@ serviceDialog?.addEventListener('click', event => {
 document.addEventListener('click', event => {
   const button = event.target.closest('[data-service-details]');
   if (button && serviceDialog) {
-    const row = button.closest('[data-source-status]');
+    const row = button.closest('[data-source-status]') || [...document.querySelectorAll('[data-source-status]')].find(item => item.dataset.sourceStatus === button.dataset.serviceDetails);
+    if (!row) return;
     detailsOrigin = button; serviceDialog.dataset.source = row.dataset.sourceStatus;
     serviceDialog.querySelector('#service-detail-title').textContent = row.querySelector('strong').textContent;
     serviceDialog.querySelector('[data-service-detail-content]').replaceChildren(row.querySelector('template').content.cloneNode(true));

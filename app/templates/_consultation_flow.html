@@ -1,0 +1,23 @@
+{% from "_icons.html" import nav_icon %}
+{% set descriptions = {
+  'spotify': ['playlist', 'Biblioteca e dados básicos'],
+  'musicbrainz': ['mapping', 'Gravação e datas'],
+  'listenbrainz': ['mapping', 'Dados pelo identificador'],
+  'lastfm': ['tags', 'Tags da faixa'],
+  'discogs': ['library', 'Informações e tags do álbum'],
+  'lrclib': ['music', 'Idioma e instrumental'],
+  'genius_language': ['mapping', 'Localizar a música'],
+  'genius_web': ['tags', 'Conferir idioma e buscar tags'],
+  'vagalume_language': ['music', 'Idioma pela letra'],
+  'wikidata': ['table', 'Metadados por identificador'],
+  'codex_language': ['waveform', 'Pesquisar idiomas pendentes'],
+  'spotify_id_language': ['mapping', 'Resgate opcional de idioma']
+} %}
+<section class="panel section consultation-flow" aria-labelledby="consultation-flow-title">
+  <header class="consultation-flow-heading"><h2 id="consultation-flow-title">Como buscamos os dados</h2><span>{{ sources_info|length }} fontes</span></header>
+  <ol class="consultation-flow-steps" aria-label="Ordem das etapas"><li><span>1</span><div><strong>Importar</strong><small>Trazer as músicas do Spotify</small></div>{{ nav_icon('arrow-right') }}</li><li><span>2</span><div><strong>Enriquecer</strong><small>Buscar os dados que faltam</small></div>{{ nav_icon('arrow-right') }}</li><li><span>3</span><div><strong>Completar idiomas</strong><small>Resolver as pendências</small></div></li></ol>
+  <ul class="consultation-sources">{% for item in sources_info %}{% set info = descriptions.get(item.id, ['waveform', item.description]) %}
+    <li><button type="button" data-service-details="{{ item.id }}" title="{{ item.description }}" aria-label="Detalhes de {{ item.name }}: {{ info[1] }}"><span class="consultation-source-icon" aria-hidden="true">{{ nav_icon(info[0]) }}</span><span class="consultation-source-copy"><strong>{{ 'Índice Spotify ID' if item.id == 'spotify_id_language' else item.name }}</strong><small>{{ info[1] }}</small></span><span class="consultation-source-arrow" aria-hidden="true">›</span></button></li>
+  {% endfor %}</ul>
+  <p class="consultation-flow-note">Dados salvos são reutilizados. As fontes do enriquecimento rodam em paralelo; o ListenBrainz depende do MusicBrainz.</p>
+</section>

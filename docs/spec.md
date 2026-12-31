@@ -201,3 +201,5 @@ O popup de serviço organiza estado e última observação no topo, três indica
 Um card compacto acima do status resume o fluxo em três partes: importação Spotify; enriquecimento com as seis fontes em paralelo; serviços de resgate de idioma para pendências. Identifica o que cada fonte busca, a dependência do ListenBrainz e o caráter opcional do índice por Spotify ID.
 
 O card Fluxo das consultas usa o mesmo catálogo de fontes do card de status, com contagem real e cada integração em uma entrada própria, sem agrupar nomes ou omitir alternativas em notas. Mostra a etapa de cada fonte e o que ela busca, em três colunas no desktop e uma no celular. Genius API e scraping aparecem separados; o índice público fica explicitamente marcado como opcional.
+
+O card Como buscamos os dados usa uma faixa visual de três etapas e botões compactos para as 12 fontes, com ícone e função em uma linha curta. Todas permanecem visíveis. Cada botão abre o popup existente do serviço, sem duplicar explicações longas no fluxo.

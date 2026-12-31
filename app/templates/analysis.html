@@ -44,15 +44,7 @@
       </div>
     </details>
   </section>
-  <section class="panel section consultation-flow" aria-labelledby="consultation-flow-title">
-    <header class="consultation-flow-heading"><div><h2 id="consultation-flow-title">Fluxo das consultas</h2><p>Reutilizamos os dados salvos e buscamos apenas o que falta.</p></div><span>{{ sources_info|length }} fontes</span></header>
-    <ol class="consultation-flow-steps" aria-label="Ordem das etapas"><li><span>1</span> Importar biblioteca</li><li><span>2</span> Enriquecer músicas</li><li><span>3</span> Completar idiomas</li></ol>
-    <ul class="consultation-sources">{% for item in sources_info %}
-      {% set phase = 'Importação' if item.id == 'spotify' else 'Idiomas' if item.id in ['vagalume_language','wikidata','codex_language'] else 'Opcional' if item.id == 'spotify_id_language' else 'Enriquecimento' %}
-      <li><div><strong>{{ item.name }}</strong><span>{{ phase }}</span></div><p>{{ item.description }}</p></li>
-    {% endfor %}</ul>
-    <p class="consultation-flow-note">As fontes do enriquecimento trabalham em paralelo. O ListenBrainz aguarda a identificação da gravação no MusicBrainz. O índice por Spotify ID é opcional.</p>
-  </section>
+  {% include "_consultation_flow.html" %}
   <section class="panel section source-status-card" data-source-status-card aria-labelledby="source-status-title">
     <header class="source-status-heading"><div><h2 id="source-status-title">Status dos serviços</h2><p>Respostas observadas nas consultas recentes. A lista atualiza junto com a sessão.</p></div></header>
     <ul class="source-status-list">{% for item in sources_info %}<li data-source-status="{{ item.id }}" data-state="unknown"><span class="source-status-marker" data-source-status-marker aria-hidden="true">—</span><div><strong>{{ item.name }}</strong><span data-source-status-label>Sem consulta recente</span></div><time data-source-status-at></time><button type="button" class="secondary source-status-details" data-service-details="{{ item.id }}" aria-label="Detalhes de {{ item.name }}">Detalhes</button>
