@@ -416,3 +416,20 @@ body:has(.selection-confirmation[open]) { overflow: hidden; }
 .query-log-line[data-log-level='E'] .query-log-level { color: var(--danger); }
 .query-log-line[data-log-level='V'] .query-log-level { color: var(--muted); }
 .query-log-filter-info { margin: -.25rem 0 1rem; font-size: .75rem; line-height: 1.5; color: var(--muted); }
+
+.source-status-card { margin-top: 1.5rem; }
+.source-status-heading h2 { margin: 0 0 .4rem; font-size: 1.125rem; }
+.source-status-heading p, .source-status-help { color: var(--muted); font-size: .75rem; line-height: 1.5; }
+.source-status-heading p { margin: 0; }
+.source-status-list { list-style: none; padding: 0; margin: 1.25rem 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 1.5rem; }
+.source-status-list li { display: flex; align-items: center; gap: .7rem; padding: .9rem 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.source-status-marker { display: grid; place-items: center; width: 26px; height: 26px; flex: 0 0 26px; border-radius: 50%; color: var(--muted); background: var(--soft); font-size: .75rem; font-weight: 700; }
+.source-status-list li[data-state='working'] .source-status-marker { color: var(--accent-ink); background: color-mix(in srgb, var(--green) 14%, var(--surface)); }
+.source-status-list li[data-state='intermittent'] .source-status-marker { color: var(--warning); background: color-mix(in srgb, var(--warning) 14%, var(--surface)); }
+.source-status-list li[data-state='error'] .source-status-marker { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, var(--surface)); }
+.source-status-list li > div { min-width: 0; flex: 1; }
+.source-status-list strong { display: block; font-size: .8125rem; font-weight: 600; overflow-wrap: anywhere; }
+.source-status-list [data-source-status-label] { display: block; margin-top: .2rem; color: var(--muted); font-size: .75rem; }
+.source-status-list time { color: var(--muted); font-size: .7rem; font-variant-numeric: tabular-nums; }
+.source-status-help { margin: 0; }
+@media (max-width: 700px) { .source-status-list { grid-template-columns: 1fr; } }

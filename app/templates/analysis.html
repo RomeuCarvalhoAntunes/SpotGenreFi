@@ -20,7 +20,7 @@
     <details class="enrichment-logs" data-enrichment-logs><summary class="button secondary"><span class="logs-show">Ver logs</span><span class="logs-hide">Ocultar logs</span></summary>
       <div class="enrichment-log-content">
       <p class="form-help">Cada cor identifica um serviço. Os registros mostram consultas, esperas e falhas.</p>
-      <div class="query-log-toolbar"><label>Serviço<select data-log-service-filter aria-controls="query-log"><option value="all">Todos os serviços</option></select></label><label>Nível<select data-log-level-filter aria-controls="query-log"><option value="all">Todos os níveis</option><option value="S">S · Sucesso</option><option value="E">E · Erro</option><option value="V">V · Verbose</option></select></label><span data-log-visible-count role="status"></span></div>
+      <div class="query-log-toolbar"><label>Serviço<select data-log-service-filter aria-controls="query-log"><option value="all">Todos os serviços</option><option value="spotify">Spotify</option>{% for provider,label in provider_names.items() %}<option value="{{ provider }}">{{ label }}</option>{% endfor %}</select></label><label>Nível<select data-log-level-filter aria-controls="query-log"><option value="all">Todos os níveis</option><option value="S">S · Sucesso</option><option value="E">E · Erro</option><option value="V">V · Verbose</option></select></label><span data-log-visible-count role="status"></span></div>
       <p class="query-log-filter-info" data-log-filter-info></p>
       <div id="query-log" data-log-providers="{{ stats.execution.get('providers',{})|tojson|forceescape }}" data-log-catalog="{{ provider_names|tojson|forceescape }}" role="log" aria-label="Logs das consultas por serviço" aria-live="off">{% for event in stats.execution.get('events',[]) %}<div class="query-log-line" data-log-provider="{{ event.provider }}" data-log-state="{{ event.state }}" data-log-at="{{ event.at }}" data-log-title="{{ event.title }}" data-log-message="{{ event.message }}"><time>{{ event.at[11:19] }}</time><span class="query-log-provider">{{ provider_names.get(event.provider,event.provider) }}</span><span class="query-log-message">{{ event.title }} · {{ event.message }}</span></div>{% else %}<p class="query-log-empty">Nenhuma consulta registrada nesta sessão.</p>{% endfor %}</div>
     <div class="analysis-live" data-analysis-live {% if not busy %}hidden{% endif %}>
@@ -57,6 +57,11 @@
   </details>
       </div>
     </details>
+  </section>
+  <section class="panel section source-status-card" data-source-status-card aria-labelledby="source-status-title">
+    <header class="source-status-heading"><div><h2 id="source-status-title">Status dos serviços</h2><p>Respostas observadas nas consultas recentes. A lista atualiza junto com a sessão.</p></div></header>
+    <ul class="source-status-list">{% for item in sources_info %}<li data-source-status="{{ item.id }}" data-state="unknown"><span class="source-status-marker" data-source-status-marker aria-hidden="true">—</span><div><strong>{{ item.name }}</strong><span data-source-status-label>Sem consulta recente</span></div><time data-source-status-at></time></li>{% endfor %}</ul>
+    <p class="source-status-help">I: intermitente · verde: funcionando · vermelho: erro · cinza: sem consulta recente. Dados salvos reutilizados não comprovam disponibilidade atual.</p>
   </section>
 </div>
 {% endblock %}

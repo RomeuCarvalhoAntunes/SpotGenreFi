@@ -63,17 +63,21 @@ function updateServiceFilter(log, events, names, counters) {
   const services = new Map(Object.entries(catalog));
   events.forEach(event => { if (event.provider) services.set(event.provider, catalog[event.provider] || event.provider); });
   if (events.some(event => !event.provider)) services.set('system', 'Sistema');
-  const options = [new Option('Todos os serviços', 'all')];
-  for (const [title, entries] of [
-    ['Nesta sessão', [...services].filter(([key]) => key in counters)],
-    ['Outras etapas e ferramentas', [...services].filter(([key]) => !(key in counters))],
-  ]) {
-    if (!entries.length) continue;
-    const group = document.createElement('optgroup'); group.label = title;
-    entries.sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).forEach(([value, name]) => group.append(new Option(name, value)));
-    options.push(group);
+  const optionKey = JSON.stringify([[...services], Object.keys(counters).sort()]);
+  if (filter.dataset.optionsKey !== optionKey && document.activeElement !== filter) {
+    const options = [new Option('Todos os serviços', 'all')];
+    for (const [title, entries] of [
+      ['Nesta sessão', [...services].filter(([key]) => key in counters)],
+      ['Outras etapas e ferramentas', [...services].filter(([key]) => !(key in counters))],
+    ]) {
+      if (!entries.length) continue;
+      const group = document.createElement('optgroup'); group.label = title;
+      entries.sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).forEach(([value, name]) => group.append(new Option(name, value)));
+      options.push(group);
+    }
+    filter.replaceChildren(...options); filter.value = services.has(selected) || selected === 'all' ? selected : 'all';
+    filter.dataset.optionsKey = optionKey;
   }
-  filter.replaceChildren(...options); filter.value = services.has(selected) || selected === 'all' ? selected : 'all';
   log.providerCounters = counters;
   for (const control of [filter, document.querySelector('[data-log-level-filter]')].filter(Boolean)) {
     if (!control.dataset.connected) {

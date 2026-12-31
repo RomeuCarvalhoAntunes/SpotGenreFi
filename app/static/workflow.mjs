@@ -1,3 +1,4 @@
+import { updateSourceStatus } from './source-status.mjs';
 import { updateQueueEstimate } from './queue-estimate.mjs';
 import { renderQueryLog } from './query-log.mjs';
 const names = { title_language: 'Idioma do título · após erro', musicbrainz: 'MusicBrainz', listenbrainz: 'ListenBrainz', discogs: 'Discogs', lastfm: 'Last.fm', lrclib: 'LRCLIB', wikidata: 'Wikidata', wikidata_direct: 'Wikidata · identificadores', codex_language: 'Codex · pesquisa de idiomas', vagalume_language: 'Vagalume · scraping' };
@@ -57,6 +58,7 @@ setInterval(elapsed, 1000);
 document.addEventListener('genrefi:progress', (event) => {
   const { job, execution = {}, busy } = event.detail;
   const flow = event.detail.analysis_flow;
+  updateSourceStatus(document.querySelector('[data-source-status-card]'), event.detail.source_health, execution);
   if (estimateLabel && busy) updateQueueEstimate(estimateLabel, event.detail.queue_estimate, true);
   else if (estimateLabel && event.detail.queue_estimate) updateQueueEstimate(estimateLabel, event.detail.queue_estimate, false, job?.state);
   const language = event.detail.language_flow;
