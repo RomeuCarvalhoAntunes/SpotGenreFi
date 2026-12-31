@@ -211,3 +211,5 @@ As etapas posteriores ao enriquecimento compartilham cabeçalho, resumo compacto
 Cada etapa explica apenas sua responsabilidade. O card de enriquecimento descreve cache, filas paralelas e salvamento, sem antecipar o fluxo de Idiomas. O catálogo de fontes continua disponível, sem repetir a sequência da etapa seguinte.
 
 O scraping do Genius reutiliza um cliente HTTP com pool de conexões durante a execução. O cliente é fechado ao encerrar/parar a sessão e reiniciado com segurança na próxima, evitando uma nova conexão por música sem aumentar workers, limites ou tentativas. Essa otimização reduz sobrecarga de conexão; o ganho total depende da latência e dos intervalos impostos pela fonte.
+
+A legenda do status usa os mesmos símbolos e cores da lista, com uma definição curta para cada estado: resposta bem-sucedida, alternância entre respostas e falhas, falhas recentes ou ausência de observação. A nota identifica a janela de uma hora e esclarece que dados reutilizados não verificam disponibilidade atual.
