@@ -385,6 +385,11 @@ def create_app(settings=None):
             )
             with database.session() as session:
                 data["analysis_flow"] = analysis_flow(session, data)
+                from app.source_health import observed_health
+
+                data["source_health"] = observed_health(
+                    session, data.get("execution", {})
+                )
         from app.language_flow import language_flow
 
         data["language_flow"] = language_flow(
