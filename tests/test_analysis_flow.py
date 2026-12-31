@@ -146,9 +146,11 @@ def test_playlist_operation_is_not_presented_as_music_collection(tmp_path):
         assert not flow["session"]["visible"]
 
 
-def test_main_sources_and_saved_preferences_are_used_by_collection(tmp_path):
+def test_collection_uses_all_sources_despite_saved_preferences(tmp_path):
     app = create_app(Settings(tmp_path))
     service = app.state.service
+    with service.db.session() as session:
+        set_setting(session, "analysis_source_preferences", {"providers": ["lastfm"]})
     service.start("classify", selection={"uris": []}, collect_only=True)
     finish(service)
     assert set(service.execution["providers"]) == set(DEFAULT_ANALYSIS_PROVIDERS)
@@ -178,4 +180,4 @@ def test_main_sources_and_saved_preferences_are_used_by_collection(tmp_path):
         )
     service.start("classify", selection={"uris": []}, collect_only=True)
     finish(service)
-    assert set(service.execution["providers"]) == {"lastfm"}
+    assert set(service.execution["providers"]) == set(DEFAULT_ANALYSIS_PROVIDERS)

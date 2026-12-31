@@ -22,7 +22,6 @@ from app.cataloguing import (
 from app.providers import (
     PROVIDERS,
     LANGUAGE_PROVIDERS,
-    DEFAULT_ANALYSIS_PROVIDERS,
     provider_labels,
     resolve_providers,
 )
@@ -239,13 +238,8 @@ class Service:
             or not 0 <= title_fallback_limit <= 10000
         ):
             raise ValueError("Quantidade inválida para a regra do título.")
-        if collect_only and providers is None and not language_task:
-            with self.db.session() as session:
-                providers = get_setting(
-                    session,
-                    "analysis_source_preferences",
-                    {"providers": list(DEFAULT_ANALYSIS_PROVIDERS)},
-                ).get("providers", list(DEFAULT_ANALYSIS_PROVIDERS))
+        if collect_only and not language_task:
+            providers = PROVIDERS
         providers = (
             LANGUAGE_PROVIDERS
             if language_task in {"complete", "search"}

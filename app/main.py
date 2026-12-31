@@ -161,7 +161,6 @@ def create_app(settings=None):
     from app.providers import (
         provider_labels,
         PROVIDERS,
-        DEFAULT_ANALYSIS_PROVIDERS,
         resolve_providers,
     )
 
@@ -612,11 +611,6 @@ def create_app(settings=None):
                 else None
             )
             flow = analysis_flow(session, stats)
-            selected_providers = get_setting(
-                session,
-                "analysis_source_preferences",
-                {"providers": list(DEFAULT_ANALYSIS_PROVIDERS)},
-            ).get("providers", list(DEFAULT_ANALYSIS_PROVIDERS))
             from app.title_language import title_candidates
 
             wizard_selection = get_setting(session, "analysis_wizard_selection")
@@ -644,7 +638,6 @@ def create_app(settings=None):
             sources_info=sources_info,
             stats=stats,
             flow=flow,
-            selected_providers=selected_providers,
             language_flow=language_flow(
                 stats.get("execution", {}),
                 busy=stats.get("busy", False),
@@ -802,14 +795,8 @@ def create_app(settings=None):
                 kind = "import"
         elif scope not in {"all", "defaults"}:
             raise ValueError("Seleção de análise inválida.")
-        if collect_only and providers is not None and not selected_language_task:
-            providers = resolve_providers(providers)
-            with database.session() as session:
-                set_setting(
-                    session,
-                    "analysis_source_preferences",
-                    {"providers": list(providers)},
-                )
+        if collect_only and not selected_language_task:
+            providers = resolve_providers()
         service.start(
             kind,
             force=force,

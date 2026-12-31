@@ -3,25 +3,25 @@ const names = { title_language: 'Idioma do título · após erro', musicbrainz: 
 names.lastfm = document.documentElement.dataset.lastfmMode === 'web' ? 'Last.fm · scraping' : 'Last.fm · API';
 Object.assign(names, { genius_language: 'Genius · API · candidato', genius_web: 'Genius · scraping · conferir texto', primary_artist_language: 'Cantor principal · regra pessoal' });
 const states = { cached: 'Dados salvos', start: 'Iniciando', request: 'Consultando', response: 'Resposta recebida', waiting: 'Aguardando limite', retry: 'Nova tentativa', fallback: 'Consultando contexto', done: 'Concluída', error: 'Falha', paused: 'Pausada', query: 'Pesquisando', primary_search: 'Fontes principais', expanded_search: 'Pesquisa web', verifying: 'Conferindo fonte', extracting: 'Analisando letra', source_error: 'Fonte indisponível', unverified: 'Evidência insuficiente' };
+const initialLog = document.querySelector('#query-log');
+if (initialLog) renderQueryLog(initialLog, [...initialLog.querySelectorAll('[data-log-at]')].map(row => ({
+  at: row.dataset.logAt, provider: row.dataset.logProvider, state: row.dataset.logState,
+  title: row.dataset.logTitle, message: row.dataset.logMessage,
+})), names, states);
 let languageRunId = null;
 let importRunId = document.querySelector('[data-import-job]')?.dataset.importJob || null;
 const collectionForm = document.querySelector('[data-analysis-source-form]');
 function collectionChoices() {
   if (!collectionForm) return;
-  const selected = collectionForm.querySelectorAll('input[name="providers"]:checked').length;
   const busy = collectionForm.dataset.busy === '1';
   const stopping = busy && collectionForm.dataset.stopping === '1';
   const stopJob = collectionForm.dataset.stopJob;
-  const count = collectionForm.querySelector('[data-collection-source-count]');
-  if (count) count.textContent = `${selected} ${selected === 1 ? 'fonte selecionada' : 'fontes selecionadas'}`;
   const button = collectionForm.querySelector('[data-collection-run]');
   collectionForm.action = busy && stopJob ? `/jobs/${encodeURIComponent(stopJob)}/stop` : '/jobs/classify';
-  button.disabled = collectionForm.dataset.submitting === '1' || (busy ? !stopJob || stopping : !selected || collectionForm.dataset.hasTracks !== '1');
+  button.disabled = collectionForm.dataset.submitting === '1' || (busy ? !stopJob || stopping : collectionForm.dataset.hasTracks !== '1');
   button.textContent = busy ? stopping ? 'Parando…' : stopJob ? 'Parar enriquecimento' : 'Aguarde a execução atual' : 'Iniciar enriquecimento';
   button.classList.toggle('is-stop', busy && !!stopJob);
   button.setAttribute('aria-busy', String(stopping || collectionForm.dataset.submitting === '1'));
-  collectionForm.querySelectorAll('input[name="providers"], input[name="force"]').forEach(input => { input.disabled = busy; });
-  collectionForm.querySelector('[data-no-collection-sources]').hidden = !!selected || busy;
 }
 collectionForm?.addEventListener('change', collectionChoices);
 collectionForm?.addEventListener('submit', event => {

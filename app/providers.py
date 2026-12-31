@@ -38,7 +38,7 @@ PROVIDERS = tuple(
     }
 )
 LANGUAGE_PROVIDERS = ("musicbrainz", "wikidata", "lrclib")
-DEFAULT_ANALYSIS_PROVIDERS = ("musicbrainz", "lastfm", "lrclib")
+DEFAULT_ANALYSIS_PROVIDERS = PROVIDERS
 LISTENBRAINZ_BATCH_SIZE = 1000
 LISTENBRAINZ_BATCH_WAIT = 10
 LRCLIB_QUERY_VERSION = "lyrics-search-4"
@@ -79,10 +79,7 @@ def context_tags(payload):
 
 def resolve_providers(providers=None):
     """ListenBrainz precisa da identidade da gravação verificada no MusicBrainz."""
-    # Scraping Genius é uma fonte optativa na coleta, selecionável junto a Last.fm.
-    selected = set(
-        (p for p in PROVIDERS if p != "genius_web") if providers is None else providers
-    )
+    selected = set(PROVIDERS if providers is None else providers)
     if not selected or not selected <= set(PROVIDERS):
         raise ValueError("Selecione ao menos uma fonte de análise válida.")
     if "listenbrainz" in selected:
