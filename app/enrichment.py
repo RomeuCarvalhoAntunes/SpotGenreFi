@@ -330,11 +330,17 @@ class Enricher:
             finally:
                 self.lastfm_browser = None
 
+    def close_genius(self):
+        reader, self.genius_reader = self.genius_reader, None
+        close = getattr(reader, "close", None)
+        if close is not None:
+            close()
+
     def reset_sources(self):
         for event in self.provider_events.values():
             event.clear()
         self.musicbrainz_cache.clear()
-        self.genius_reader = None
+        self.close_genius()
         with self.discogs_lock:
             self.discogs_cache.clear()
             self.discogs_search_cache.clear()

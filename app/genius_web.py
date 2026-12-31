@@ -259,7 +259,25 @@ class GeniusReader(LanguageSourceVerifier):
     def __init__(self, source_stop, gate):
         super().__init__(source_stop, broad=True)
         self.gate = gate
+        self.http = None
         self.gates["https://genius.com"] = gate
+
+    def close(self):
+        if self.http is not None:
+            self.http.close()
+            self.http = None
+
+    def client(self):
+        # A fila Genius usa um worker. Reutilizar o pool evita renegociar uma
+        # conexão por música, sem aumentar concorrência ou frequência de acesso.
+        if self.http is None or self.http.is_closed:
+            self.http = httpx.Client(
+                timeout=15,
+                headers={"User-Agent": USER_AGENT, "Accept": "text/html"},
+                follow_redirects=False,
+                trust_env=False,
+            )
+        return self.http
 
     def allows(self, url):
         return allowed_page(url) or allowed_page(url, robots=True)
@@ -278,21 +296,16 @@ class GeniusReader(LanguageSourceVerifier):
                 "Genius retornou um endereço de música incompatível.",
             )
         try:
-            with httpx.Client(
-                timeout=15,
-                headers={"User-Agent": USER_AGENT, "Accept": "text/html"},
-                follow_redirects=False,
-                trust_env=False,
-            ) as client:
-                rules = self._rules_for(client, url, cancel)
-                if not rules.can_fetch(USER_AGENT, url):
-                    raise SourceError(
-                        "request_blocked",
-                        "Genius não permite a leitura desta página por scraping.",
-                    )
-                text, final_url = self._get(client, url, cancel, rules=rules)
-                payload = parse_page(track, text, final_url, metadata)
-                return payload, final_url
+            client = self.client()
+            rules = self._rules_for(client, url, cancel)
+            if not rules.can_fetch(USER_AGENT, url):
+                raise SourceError(
+                    "request_blocked",
+                    "Genius não permite a leitura desta página por scraping.",
+                )
+            text, final_url = self._get(client, url, cancel, rules=rules)
+            payload = parse_page(track, text, final_url, metadata)
+            return payload, final_url
         except SourceError:
             raise
         except httpx.HTTPError as exc:

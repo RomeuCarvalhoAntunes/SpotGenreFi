@@ -449,7 +449,10 @@ class Service:
                     finally:
                         self.edit_owner.reset(token)
             finally:
-                self.work_lock.release()
+                try:
+                    self.enricher.close_genius()
+                finally:
+                    self.work_lock.release()
 
     def progress(self, job_id, **values):
         if not job_id:
