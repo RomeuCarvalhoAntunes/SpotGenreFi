@@ -1,0 +1,100 @@
+/* Etapas posteriores à importação e ao enriquecimento. */
+.workflow-page { max-width: 1120px; margin: 0 auto; }
+.workflow-heading { margin: .75rem 0 1.75rem; }
+.workflow-heading .eyebrow { margin: 0 0 .4rem; font-size: .75rem; }
+.workflow-heading .lead { margin: .5rem 0 0; max-width: 70ch; font-size: .875rem; }
+.workflow-context { max-width: 1120px; margin: 0 auto 1rem; display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; color: var(--muted); font-size: .75rem; }
+.workflow-context details { position: relative; }
+.workflow-context summary { cursor: pointer; }
+.workflow-context-body { padding: 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); margin-top: .6rem; }
+.workflow-context-body ul { padding-left: 1rem; margin: 0 0 1rem; }
+.workflow-context-body nav { display: grid; gap: .5rem; margin-top: 1rem; }
+.workflow-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1rem; margin: 0 0 1.5rem; }
+.workflow-metric { display: flex; flex-direction: column; gap: .4rem; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.workflow-metric strong { font-size: 1.5rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.workflow-metric span { color: var(--muted); font-size: .75rem; }
+.workflow-metric.pending strong { color: var(--warning); }
+.workflow-page .panel + .panel, .workflow-page .section { margin-top: 1.5rem; }
+.workflow-page h2 { font-size: 1.125rem; margin: 0 0 .65rem; }
+.workflow-page h3 { font-size: .875rem; }
+.workflow-page p { line-height: 1.6; }
+.workflow-note { margin: .75rem 0 0; color: var(--muted); font-size: .8125rem; }
+.workflow-primary { background: var(--green); border-color: var(--green); color: #002244; }
+.workflow-primary:hover:not(:disabled) { background: var(--lime); border-color: var(--lime); color: #002244; }
+.workflow-page :is(button, .button) { min-height: 42px; border-radius: 9px; padding: .65rem .95rem; font-size: .8125rem; line-height: 1.25; }
+.workflow-page :is(input:not([type='checkbox']), select) { box-sizing: border-box; min-height: 42px; }
+.workflow-page .actions { flex-wrap: wrap; gap: .75rem; }
+.workflow-page .workflow-options { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.workflow-page .workflow-options > summary, .workflow-disclosure > summary { cursor: pointer; font-size: .8125rem; font-weight: 500; }
+.workflow-page details > summary + * { margin-top: 1rem; }
+.workflow-page .table-wrap { margin-top: 1rem; }
+.workflow-page table { font-size: .8125rem; }
+.workflow-page table .button { min-height: 36px; padding: .45rem .65rem; font-size: .75rem; }
+.workflow-page .workflow-search { display: flex; align-items: flex-end; gap: .75rem; flex-wrap: wrap; }
+.workflow-search > label { flex: 1; min-width: 200px; }
+.workflow-filter-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1rem; margin-top: 1rem; }
+.workflow-choice { display: flex; align-items: flex-start; gap: .75rem; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: 9px; cursor: pointer; font-weight: 400; }
+.workflow-choice:has(input:checked) { border-color: var(--green); background: color-mix(in srgb,var(--green) 6%,var(--surface)); }
+.workflow-choice:has(input:focus-visible) { outline: 2px solid var(--green); outline-offset: 3px; }
+.workflow-choice:has(input:checked)::after { content: '✓'; color: var(--accent-ink); margin-left: auto; }
+.workflow-choice strong { display: block; font-size: .8125rem; font-weight: 600; }
+.workflow-choice small { display: block; margin-top: .35rem; font-size: .75rem; color: var(--muted); line-height: 1.5; }
+.workflow-page .genre-management { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.workflow-page .genre-profile { display: flex; flex-direction: column; min-width: 0; padding: 1.1rem; }
+.workflow-page .genre-profile .section-heading { align-items: flex-start; gap: .5rem; }
+.workflow-page .genre-profile h2 { font-size: .9375rem; line-height: 1.4; }
+.workflow-page .genre-profile p { color: var(--muted); font-size: .75rem; }
+.workflow-page .profile-meta { margin-top: auto; padding-top: .5rem; font-size: .75rem; }
+.workflow-page .genre-profile.archived { opacity: .6; }
+.workflow-page .empty { padding: 2rem 1rem; }
+.workflow-page .workflow-section-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+.workflow-page .workflow-section-heading h2 { margin: 0; }
+.workflow-page .workflow-section-heading p { margin: .4rem 0 0; font-size: .8125rem; color: var(--muted); }
+.calibration-song { margin-top: .75rem; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.calibration-song > summary { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem; cursor: pointer; }
+.calibration-song > summary strong { font-size: .875rem; }
+.calibration-song > summary small { display: block; margin-top: .25rem; color: var(--muted); font-size: .75rem; }
+.calibration-song-body { padding: 0 1rem 1rem; }
+.workflow-page .calibration-fields { grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: 1rem; }
+.workflow-page .wizard-genre-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.workflow-page .wizard-genre-choice { position: relative; padding: 1rem; }
+.workflow-page .wizard-genre-choice:has(input:focus-visible) { outline: 2px solid var(--green); outline-offset: 3px; }
+.workflow-page .wizard-genre-choice:has(input:checked)::after { content: '✓'; color: var(--accent-ink); margin-left: auto; }
+.workflow-page .component-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.language-action-panel .language-run { margin: 1.5rem 0 0; padding: 1rem 0 0; border: 0; border-top: 1px solid var(--line); box-shadow: none; }
+.language-action-panel .language-run > .section-heading h2 { font-size: .9375rem; }
+.workflow-page .title-fallback-option { margin: 0; }
+.workflow-language-history .playlist-overview { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.workflow-page .workflow-table-heading { margin-top: 1.75rem; }
+@media (max-width: 700px) {
+  .workflow-context { flex-wrap: wrap; }
+  .workflow-metrics { gap: .5rem; }
+  .workflow-metric { padding: .8rem; }
+  .workflow-metric strong { font-size: 1.25rem; }
+  .workflow-page .genre-management, .workflow-filter-fields, .workflow-page .calibration-fields, .workflow-page .component-grid { grid-template-columns: 1fr; }
+  .workflow-page .workflow-section-heading { align-items: flex-start; }
+  .calibration-song > summary { flex-wrap: wrap; }
+}
+
+.workflow-stop { background: var(--danger); border-color: var(--danger); color: var(--bg); }
+.workflow-stop:hover:not(:disabled) { background: color-mix(in srgb,var(--danger) 85%,var(--ink)); border-color: var(--danger); color: var(--bg); }
+.workflow-page .editor .checkbox-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.workflow-page .editor .workflow-choice { padding: .75rem; font-size: .75rem; }
+.workflow-row-choice { display: grid; place-items: center; width: 36px; height: 36px; cursor: pointer; }
+.workflow-row-choice > span { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 50%; color: transparent; font-size: .75rem; }
+.workflow-row-choice:has(input:checked) > span { border-color: var(--green); background: var(--green); color: #002244; }
+.workflow-row-choice:has(input:focus-visible) { outline: 2px solid var(--green); outline-offset: 2px; }
+.workflow-page tr:has(input[name='uris']:checked) { background: color-mix(in srgb,var(--green) 6%,var(--surface)); }
+.workflow-page .calibration-song progress, .workflow-page .panel > progress { width: 100%; height: 6px; accent-color: var(--green); }
+.workflow-page .calibration-song-body form > .workflow-choice { margin-bottom: 1rem; }
+.workflow-page .workflow-note + form, .workflow-page form > .workflow-choice + button { margin-top: 1rem; }
+@media (max-width: 700px) { .workflow-page .editor .checkbox-grid { grid-template-columns: 1fr; } }
+
+.workflow-page .wizard-genre-choices, .workflow-page .genre-management { margin-top: 1.5rem; }
+.workflow-page .calibration-song > summary h3, .workflow-page .calibration-song > summary p { margin: 0; }
+.workflow-page .calibration-song > summary p { margin-top: .3rem; font-size: .75rem; color: var(--muted); }
+
+.calibration-song > summary::after { content: '+'; color: var(--muted); font-size: 1.1rem; }
+.calibration-song[open] > summary::after { content: '−'; }
+
+.workflow-search > label:has(select) { flex: 0 1 220px; }

@@ -1,38 +1,32 @@
 {% if workspace and not (wizard and (wizard.is_library or wizard.current[0] == 'automatic')) %}
 <div data-workspace-navigation>
-<header class="workspace-heading">
-  <p class="workspace-title">{{ workspace.label }}</p>
-  {% if workspace.tools %}
-  <details class="workspace-menu" data-workspace-menu>
-    <summary {% if workspace.tool_label %}class="current"{% endif %}>{{ workspace.tool_label or 'Ferramentas de apoio' }} <span aria-hidden="true">⌄</span></summary>
-    <nav class="workspace-menu-items" aria-label="Apoio à análise">
-      {% for key, href, label in workspace.tools %}<a href="{{ href }}" {% if workspace.active == key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
-    </nav>
-  </details>
-  {% endif %}
-</header>
 {% if wizard %}
-{% if wizard_context and wizard_context.selected and not wizard.is_library %}
-<div class="wizard-selection"><strong>{{ wizard_context.total }} músicas selecionadas</strong><span>{{ wizard_context.spotify }} do Spotify{% if wizard_context.local %} · {{ wizard_context.local }} arquivos locais{% endif %}</span><details><summary>Ver playlists da seleção</summary><ul>{% for name in wizard_context.names %}<li>{{ name }}</li>{% endfor %}</ul><a href="/library">Alterar seleção</a></details></div>
-{% endif %}
-
-<details class="wizard-map"><summary>Ver todas as etapas</summary><nav class="wizard-map-links" aria-label="Etapas da análise">{% for key,href,label in workspace.tabs %}<a href="{{ href }}" {% if key == wizard.current[0] %}aria-current="step"{% endif %}>{{ loop.index }}. {{ label }}</a>{% endfor %}</nav></details>
+<div class="workflow-context">
+<span>{% if wizard_context and wizard_context.selected %}{{ wizard_context.total }} músicas na análise{% if wizard_context.local %} · {{ wizard_context.local }} arquivos locais{% endif %}{% else %}Seleção ainda não definida{% endif %}</span>
+<details>
+<summary>Seleção e etapas</summary>
+<div class="workflow-context-body">{% if wizard_context and wizard_context.names %}<ul>{% for name in wizard_context.names %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}<a href="/analysis/select">Alterar seleção</a>
+<nav aria-label="Etapas da análise">{% for key,href,label in workspace.tabs %}<a href="{{ href }}" {% if key == wizard.current[0] %}aria-current="step"{% endif %}>{{ loop.index }}. {{ label }}</a>{% endfor %}</nav>
+</div>
+</details>
+</div>
 {% else %}
-<nav class="workspace-tabs {{ 'analysis-steps' if navigation_section == 'analysis' else 'playlist-tabs' }}" aria-label="{{ 'Etapas da análise' if navigation_section == 'analysis' else 'Organização das playlists' }}" data-workspace-tabs>
-  {% for key, href, label in workspace.tabs %}
-    <a href="{{ href }}" {% if workspace.active == key %}aria-current="page"{% elif workspace.step == key %}aria-current="step"{% endif %}>
-      {% if navigation_section == 'analysis' %}<span class="workspace-step" aria-hidden="true">{{ loop.index }}</span>{% endif %}{{ label }}
-    </a>
-  {% endfor %}
-</nav>
-{% endif %}
-{% if workspace.guide %}
-<aside class="stage-help" role="note" aria-label="Orientações desta etapa">
-  <details><summary>Ajuda desta etapa</summary><p>{{ workspace.guide.description }}</p>
-    <dl>{% for title, description in workspace.guide.parts %}<div><dt>{{ title }}</dt><dd>{{ description }}</dd></div>{% endfor %}</dl>
-    <a href="{{ workspace.guide.next[0] }}">{{ workspace.guide.next[1] }}</a>
-  </details>
-</aside>
+<header class="workspace-heading">
+<p class="workspace-title">{{ workspace.label }}</p>{% if workspace.tools %}<details class="workspace-menu" data-workspace-menu>
+<summary>{{ workspace.tool_label or 'Ferramentas de apoio' }}</summary>
+<nav class="workspace-menu-items" aria-label="Ferramentas">{% for key,href,label in workspace.tools %}<a href="{{ href }}" {% if workspace.active == key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+</details>{% endif %}</header>
+<nav class="workspace-tabs {{ 'analysis-steps' if navigation_section == 'analysis' else 'playlist-tabs' }}" aria-label="Seções" data-workspace-tabs>{% for key,href,label in workspace.tabs %}<a href="{{ href }}" {% if workspace.active == key %}aria-current="page"{% elif workspace.step == key %}aria-current="step"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+{% if workspace.guide %}<aside class="stage-help">
+<details>
+<summary>Ajuda desta seção</summary>
+<p>{{ workspace.guide.description }}</p>
+<dl>{% for title,description in workspace.guide.parts %}<div>
+<dt>{{ title }}</dt>
+<dd>{{ description }}</dd>
+</div>{% endfor %}</dl>
+</details>
+</aside>{% endif %}
 {% endif %}
 </div>
 {% endif %}

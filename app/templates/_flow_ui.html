@@ -1,0 +1,16 @@
+{% macro heading(title, description, wizard=none) -%}
+<header class="page-heading workflow-heading">
+<div>
+<p class="eyebrow">Análise{% if wizard %} · etapa {{ wizard.number }} de {{ wizard.total }}{% endif %}</p>
+<h1>{{ title }}</h1>
+<p class="lead">{{ description }}</p>
+</div>
+</header>
+{%- endmacro %}
+{% macro metric(value, label, tone='') -%}
+<div class="workflow-metric {{ tone }}">
+<strong>{{ value }}</strong>
+<span>{{ label }}</span>
+</div>
+{%- endmacro %}
+{% macro note(text) -%}<p class="workflow-note">{{ text }}</p>{%- endmacro %}

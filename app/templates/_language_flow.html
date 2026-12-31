@@ -7,8 +7,8 @@
     <p data-language-current-description>{{ language_flow.current.description if language_flow.current else '' }}</p>
   </div>
   <ul class="language-active" data-language-active>{% for task in language_flow.active %}<li><a href="/music-details?uri={{ task.uri|urlquote }}" data-modal-url="/music-details?uri={{ task.uri|urlquote }}">{{ task.title }}</a><span class="table-secondary">{{ task.artists }} · {{ provider_names.get(task.provider, task.provider) }} · {{ task.get('message','Iniciando consulta') }}</span></li>{% endfor %}</ul>
-  <ol class="language-steps">{% for stage in language_flow.stages %}<li data-language-step="{{ stage.key }}" data-state="{{ stage.state }}" {% if stage.state == 'running' %}aria-current="step"{% endif %}>
+  <details class="workflow-options"><summary>Ver etapas da busca</summary><ol class="language-steps">{% for stage in language_flow.stages %}<li data-language-step="{{ stage.key }}" data-state="{{ stage.state }}" {% if stage.state == 'running' %}aria-current="step"{% endif %}>
     <span class="language-step-number">{{ loop.index }}</span><div><strong>{{ stage.title }}</strong><span class="table-secondary" data-language-step-status>{{ stage.state_label }}{% if stage.state not in ['waiting','running'] %} · {{ stage.changed }} idiomas definidos{% endif %}</span><span class="table-secondary" data-language-step-reason>{{ stage.get('reason','') }}</span></div>
-  </li>{% endfor %}</ol>
+  </li>{% endfor %}</ol></details>
   <p class="form-help">Concluir todas as etapas não significa que todos os idiomas foram encontrados. Candidatos, regras pessoais e idiomas confirmados ficam separados nas evidências.</p>
 </section>

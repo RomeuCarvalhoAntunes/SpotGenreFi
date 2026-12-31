@@ -5,7 +5,7 @@
   {% if wizard.is_library %}
   <div class="analysis-bottom-actions"><div class="analysis-primary-action"><span id="selection-action-hint" class="sr-only" data-selection-action-hint>Escolha uma opção para continuar.</span><button type="button" class="analysis-next-button" data-selection-next data-idle data-blocked="1" aria-describedby="selection-action-hint" disabled {% if busy %}data-selection-busy="1"{% endif %}><span data-selection-next-label>Próximo</span>{{ nav_icon("arrow-right") }}</button></div></div>
   {% else %}
-  <div class="analysis-bottom-actions">{% if wizard.previous %}<a class="button secondary" href="{{ wizard.previous[1] }}">Voltar</a>{% endif %}<a class="button analysis-next-button" href="{{ wizard.next[1] }}" data-wizard-next {% if busy %}aria-disabled="true"{% endif %}><span>Próximo · {{ wizard.next[2] }}</span>{{ nav_icon("arrow-right") }}</a></div>
+  <div class="analysis-bottom-actions">{% if wizard.previous %}<a class="button secondary" href="{{ wizard.previous[1] }}">Voltar</a>{% endif %}<a class="button analysis-next-button" href="{{ wizard.next[1] }}" data-wizard-next aria-label="Próximo: {{ wizard.next[2] }}" {% if busy %}aria-disabled="true"{% endif %}><span>Próximo</span>{{ nav_icon("arrow-right") }}</a></div>
   {% endif %}
 </nav>
 {% endif %}

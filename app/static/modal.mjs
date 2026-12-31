@@ -116,6 +116,7 @@ body?.addEventListener('submit', async (event) => {
     const response = await fetchSite(action, { method: 'POST', body: payload, headers: { Accept: 'text/html' } });
     await checkResponse(response, 'text/html');
     current = response.url; install(await response.text());
+    document.dispatchEvent(new CustomEvent('genrefi:record-updated', { detail: { path: action.pathname } }));
   } catch (error) {
     const message = createError(errorMessage(error, { submitting: true })); body.querySelector('[data-request-error]')?.remove(); message.dataset.requestError = '1'; body.prepend(message);
   } finally { delete form.dataset.submitting; if (submitter) submitter.disabled = false; }
