@@ -382,3 +382,13 @@ body:has(.selection-confirmation[open]) { overflow: hidden; }
 }
 
 .query-log-line[data-log-provider='spotify'] { --log-color: color-mix(in srgb, #4ba563 80%, var(--ink)); }
+
+/* Início, parada, progresso e logs compartilham o mesmo card. */
+.enrichment-card .enrichment-selection { margin-bottom: 1rem; }
+.enrichment-card .enrichment-start { margin-top: 1rem; }
+.enrichment-card [data-collection-run] { min-width: 205px; }
+.enrichment-page [data-collection-run].is-stop { background: var(--danger); border-color: var(--danger); color: var(--bg); }
+.enrichment-page [data-collection-run].is-stop:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 85%, var(--ink)); border-color: var(--danger); color: var(--bg); }
+.enrichment-card .enrichment-logs { margin-top: 1rem; }
+.enrichment-card .enrichment-advanced { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.enrichment-card .analysis-options { margin-top: 1.25rem; }

@@ -5,14 +5,28 @@
 <div class="enrichment-page" data-analysis-home data-import-job="{{ stats.job.id if stats.job and stats.job.kind == 'import' and stats.job.state == 'running' else '' }}">
   <header class="page-heading analysis-heading"><div><p class="eyebrow">Análise · enriquecimento</p><h1>Enriquecer músicas</h1><p class="lead">Complete tags, idiomas e datas da sua seleção.</p></div></header>
 
-  <section class="panel section analysis-session enrichment-monitor" id="session-panel" data-running="{{ '1' if busy else '0' }}" {% if not flow.session.visible %}hidden{% endif %} aria-labelledby="enrichment-progress-title">
-    <header class="enrichment-progress-heading"><h2 id="enrichment-progress-title" data-analysis-session-title>{{ 'Em andamento' if busy else 'Última importação' if stats.job and stats.job.kind == 'import' else 'Última sessão' }}</h2><span class="badge" id="job-state" role="status">{{ statuses.get(stats.job.state, stats.job.state) if stats.job else 'Aguardando' }}</span>
-      <form method="post" id="stop-job-form" action="/jobs/{{ stats.job.id if stats.job else 'none' }}/stop" {% if not busy %}hidden{% endif %}><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary" id="stop-job-button" {% if not busy or stats.execution.stop_requested %}disabled{% endif %}>{{ 'Parando…' if stats.execution.stop_requested else 'Parar sessão' }}</button></form>
-    </header>
-    <div class="enrichment-progress"><progress id="job-progress" {% if not (busy and stats.job and not stats.job.total) %}value="{{ stats.job.processed if stats.job else 0 }}"{% endif %} max="{{ stats.job.total if stats.job and stats.job.total else 1 }}" aria-label="Progresso da sessão"></progress><span id="job-count">{{ (stats.job.processed|string + ' de ' + stats.job.total|string) if stats.job and stats.job.total else 'Preparando' }}</span></div>
-    <p id="job-message" class="enrichment-progress-message">{{ stats.job.message if stats.job else 'Aguardando início.' }}</p>
-    <p class="analysis-quota form-help" data-analysis-quota {% if not flow.session.quota_paused %}hidden{% endif %}>A última pesquisa pausou pela cota do ChatGPT. As etapas concluídas estão salvas. Você pode revisar os dados e retomar a pesquisa na tela de idiomas quando a cota estiver disponível.</p>
-    <form method="post" action="/jobs/classify" data-analysis-resume {% if not flow.session.can_resume %}hidden{% endif %}><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="collect_only" value="1"><button class="secondary" name="scope" value="resume" data-idle data-blocked="{{ '0' if flow.session.can_resume else '1' }}" {% if not flow.session.can_resume %}disabled{% endif %}>Retomar sessão</button></form>
+  <section class="panel section analysis-session analysis-collection enrichment-card" id="session-panel" data-running="{{ '1' if busy else '0' }}" aria-labelledby="collection-title">
+    <div class="enrichment-selection"><span class="selection-confirm-icon" aria-hidden="true">{{ nav_icon('music') }}</span><div><h2 id="collection-title">{{ wizard_count }} músicas selecionadas</h2><p>Os dados já encontrados serão reutilizados.</p></div><span class="badge" id="job-state" role="status">{{ statuses.get(stats.job.state, stats.job.state) if stats.job and flow.session.visible else 'Pronto para iniciar' }}</span></div>
+    <div class="enrichment-progress"><progress id="job-progress" {% if not (busy and stats.job and not stats.job.total) %}value="{{ stats.job.processed if stats.job and flow.session.visible else 0 }}"{% endif %} max="{{ stats.job.total if stats.job and stats.job.total and flow.session.visible else 1 }}" aria-label="Progresso da sessão"></progress><span id="job-count">{{ (stats.job.processed|string + ' de ' + stats.job.total|string) if stats.job and stats.job.total and flow.session.visible else 'Aguardando início' }}</span></div>
+    <p id="job-message" class="enrichment-progress-message">{{ stats.job.message if stats.job and flow.session.visible else 'Inicie para buscar os dados pendentes da seleção.' }}</p>
+    {% if not wizard_selected or not wizard_count %}<p class="notice-text">Selecione playlists ou curtidas na etapa anterior para começar.</p>{% endif %}
+    <form id="enrichment-action-form" method="post" action="{{ '/jobs/' ~ stats.job.id ~ '/stop' if busy and flow.session.visible and stats.job else '/jobs/classify' }}" data-analysis-source-form data-has-tracks="{{ '1' if wizard_count else '0' }}" data-wizard-count="{{ wizard_count }}" data-busy="{{ '1' if busy else '0' }}" data-stop-job="{{ stats.job.id if busy and flow.session.visible and stats.job and stats.job.state == 'running' else '' }}" data-stopping="{{ '1' if stats.execution.stop_requested else '0' }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="collect_only" value="1"><input type="hidden" name="providers_present" value="1"><input type="hidden" name="scope" value="wizard">
+      <div class="actions enrichment-start"><button type="submit" data-collection-run class="{{ 'is-stop' if busy else '' }}" {% if (busy and (not flow.session.visible or stats.execution.stop_requested)) or (not busy and not wizard_count) %}disabled{% endif %}>{{ 'Parando…' if busy and stats.execution.stop_requested else 'Parar enriquecimento' if busy else 'Iniciar enriquecimento' }}</button><a href="/library">Alterar seleção</a></div>
+      <details class="analysis-options"><summary>Fontes e opções <span class="enrichment-source-count" data-collection-source-count>{{ selected_providers|length }} fontes selecionadas</span></summary>
+        <p class="form-help">Last.fm, LRCLIB e MusicBrainz são as fontes principais. Genius, ListenBrainz e Discogs ficam disponíveis como complemento. Sua escolha é mantida para as próximas coletas.</p>
+        <fieldset><legend>Fontes desta coleta</legend><div class="analysis-source-options">{% for provider,label in analysis_providers.items() %}<label class="analysis-source-choice"><input class="sr-only" type="checkbox" name="providers" value="{{ provider }}" {% if provider in selected_providers %}checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div></fieldset>
+        <p class="form-help" data-no-collection-sources hidden>Selecione pelo menos uma fonte para iniciar a coleta.</p>
+        <details class="section"><summary>Todos os serviços do fluxo e seus tempos</summary><p class="form-help">Mediana de até 200 resultados encontrados com requisição registrada por fonte. Sem novas consultas. São tempos históricos por tarefa, não uma promessa: lotes, esperas e tentativas tornam as fontes diferentes.</p><div class="table-wrap"><table><thead><tr><th>Serviço</th><th>Uso</th><th>O que busca</th><th>Tempo típico</th><th>Histórico</th></tr></thead><tbody>{% for item in sources_info %}<tr><td>{{ item.name }}</td><td>{{ item.stage }}</td><td>{{ item.description }}</td><td>{{ (item.seconds|string + ' s') if item.seconds is not none else 'Sem medição' }}</td><td>{{ item.pace }}{% if item.samples %} · {{ item.samples }} registros{% endif %}</td></tr>{% endfor %}</tbody></table></div><p class="form-help">Regras pelo título e pelo cantor não são serviços externos. A pesquisa com ChatGPT pode consultar outras páginas para os casos restantes.</p></details>
+        <details class="enrichment-source-notes"><summary>Como as fontes são consultadas</summary>
+        <p class="form-help">O ListenBrainz usa a identidade verificada no MusicBrainz. Tags de álbum e artista apoiam a revisão; os gêneros continuam pertencendo às faixas.</p>
+        {% if lastfm_mode == 'web' %}<p class="form-help">Last.fm por scraping de páginas públicas, com limite de três falhas por música e respeito aos intervalos do site.</p>{% endif %}
+        <p class="form-help">Genius por scraping: analisa o texto disponível e guarda tags da obra como contexto. Pode rodar junto com o Last.fm em uma fila independente. Letras não são armazenadas; resultados concluídos são reutilizados.</p>
+        </details>
+        <label class="analysis-source-choice"><input class="sr-only" type="checkbox" name="force" value="1"><span>Refazer consultas concluídas</span></label><p class="form-help">Ative apenas para atualizar dados que já foram encontrados.</p>
+      </details>
+    </form>
+    <p class="analysis-quota form-help" data-analysis-quota {% if not flow.session.quota_paused %}hidden{% endif %}>Pesquisa pausada pela cota do ChatGPT. Os dados concluídos estão salvos; retome a busca na etapa de idiomas quando a cota estiver disponível.</p>
     <details class="enrichment-logs" data-enrichment-logs><summary class="button secondary"><span class="logs-show">Ver logs</span><span class="logs-hide">Ocultar logs</span></summary>
       <div class="enrichment-log-content">
       <p class="form-help">Cada cor identifica um serviço. Os registros mostram consultas, esperas e falhas.</p>
@@ -36,37 +50,13 @@
     <a id="analysis-report-link" href="/analysis/report/{{ stats.job.id if stats.job else 'none' }}" data-modal-url="/analysis/report/{{ stats.job.id if stats.job else 'none' }}" {% if not report_ready %}hidden{% endif %}>Ver resumo da sessão</a>
       </div></div>
     </details>
-  </section>
-
-  <section class="panel section analysis-collection" aria-labelledby="collection-title">
-    <div class="enrichment-selection"><span class="selection-confirm-icon" aria-hidden="true">{{ nav_icon('music') }}</span><div><h2 id="collection-title">{{ wizard_count }} músicas selecionadas</h2><p>Os dados já encontrados serão reutilizados.</p></div><a href="/library" class="button secondary">Alterar seleção</a></div>
-    {% if not wizard_selected or not wizard_count %}<p class="notice-text">Selecione playlists ou curtidas na etapa anterior para começar.</p>{% endif %}
-    <form method="post" action="/jobs/classify" data-analysis-source-form data-has-tracks="{{ '1' if wizard_count else '0' }}" data-wizard-count="{{ wizard_count }}">
-      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="collect_only" value="1"><input type="hidden" name="providers_present" value="1">
-      <div class="actions enrichment-start"><button name="scope" value="wizard" data-collection-run data-idle data-blocked="{{ '0' if wizard_count else '1' }}" {% if busy or not wizard_count %}disabled{% endif %}>Iniciar enriquecimento</button></div>
-      <p class="form-help enrichment-next-hint">Ao terminar, avance para conferir os idiomas.</p>
-      <details class="analysis-options"><summary>Fontes e opções <span class="enrichment-source-count" data-collection-source-count>{{ selected_providers|length }} fontes selecionadas</span></summary>
-        <p class="form-help">Last.fm, LRCLIB e MusicBrainz são as fontes principais. Genius, ListenBrainz e Discogs ficam disponíveis como complemento. Sua escolha é mantida para as próximas coletas.</p>
-        <fieldset><legend>Fontes desta coleta</legend><div class="analysis-source-options">{% for provider,label in analysis_providers.items() %}<label class="analysis-source-choice"><input class="sr-only" type="checkbox" name="providers" value="{{ provider }}" {% if provider in selected_providers %}checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div></fieldset>
-        <p class="form-help" data-no-collection-sources hidden>Selecione pelo menos uma fonte para iniciar a coleta.</p>
-        <details class="section"><summary>Todos os serviços do fluxo e seus tempos</summary><p class="form-help">Mediana de até 200 resultados encontrados com requisição registrada por fonte. Sem novas consultas. São tempos históricos por tarefa, não uma promessa: lotes, esperas e tentativas tornam as fontes diferentes.</p><div class="table-wrap"><table><thead><tr><th>Serviço</th><th>Uso</th><th>O que busca</th><th>Tempo típico</th><th>Histórico</th></tr></thead><tbody>{% for item in sources_info %}<tr><td>{{ item.name }}</td><td>{{ item.stage }}</td><td>{{ item.description }}</td><td>{{ (item.seconds|string + ' s') if item.seconds is not none else 'Sem medição' }}</td><td>{{ item.pace }}{% if item.samples %} · {{ item.samples }} registros{% endif %}</td></tr>{% endfor %}</tbody></table></div><p class="form-help">Regras pelo título e pelo cantor não são serviços externos. A pesquisa com ChatGPT pode consultar outras páginas para os casos restantes.</p></details>
-        <details class="enrichment-source-notes"><summary>Como as fontes são consultadas</summary>
-        <p class="form-help">O ListenBrainz usa a identidade verificada no MusicBrainz. Tags de álbum e artista apoiam a revisão; os gêneros continuam pertencendo às faixas.</p>
-        {% if lastfm_mode == 'web' %}<p class="form-help">Last.fm por scraping de páginas públicas, com limite de três falhas por música e respeito aos intervalos do site.</p>{% endif %}
-        <p class="form-help">Genius por scraping: analisa o texto disponível e guarda tags da obra como contexto. Pode rodar junto com o Last.fm em uma fila independente. Letras não são armazenadas; resultados concluídos são reutilizados.</p>
-        </details>
-        <label class="analysis-source-choice"><input class="sr-only" type="checkbox" name="force" value="1"><span>Refazer consultas concluídas</span></label><p class="form-help">Ative apenas para atualizar dados que já foram encontrados.</p>
-      </details>
-    </form>
-  </section>
-
-
-  <details class="panel section analysis-diagnostics"><summary>Ferramentas avançadas</summary>
+  <details class="analysis-diagnostics enrichment-advanced"><summary>Ferramentas avançadas</summary>
     <nav class="enrichment-tools" aria-label="Ferramentas de enriquecimento"><a href="/enrichment">Dados das músicas</a><a href="/tag-mappings">Tags do Last.fm</a><a href="/analysis/confirmations">Confirmações</a></nav>
     <h2 class="enrichment-diagnostics-title">Diagnóstico dos serviços</h2>
     <p class="form-help">Verifique uma faixa real nas fontes selecionadas. O diagnóstico registra as respostas e preserva as decisões e evidências.</p>
     <form method="post" action="/jobs/diagnose"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="providers_present" value="1"><div class="analysis-source-options">{% for item in provider_health %}<label class="analysis-source-choice"><input class="sr-only" type="checkbox" name="providers" value="{{ item.provider }}" checked><span>{{ item.name }}</span></label>{% endfor %}</div><button class="secondary" data-idle data-blocked="{{ '0' if stats.total else '1' }}" {% if busy or not stats.total %}disabled{% endif %}>Verificar fontes</button></form>
     <div class="table-wrap section"><table><thead><tr><th>Fonte</th><th>Última resposta</th><th>HTTP</th><th>Tempo</th></tr></thead><tbody>{% for item in provider_health %}<tr><td>{{ item.name }}</td><td>{{ item.label }}</td><td>{{ item.attempt.http_status if item.attempt and item.attempt.http_status else '—' }}</td><td>{{ (item.attempt.duration_ms / 1000)|round(1) if item.attempt else '—' }} s</td></tr>{% endfor %}</tbody></table></div>
   </details>
+  </section>
 </div>
 {% endblock %}

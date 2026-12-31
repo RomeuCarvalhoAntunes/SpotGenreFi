@@ -9,15 +9,28 @@ const collectionForm = document.querySelector('[data-analysis-source-form]');
 function collectionChoices() {
   if (!collectionForm) return;
   const selected = collectionForm.querySelectorAll('input[name="providers"]:checked').length;
-  const blocked = !selected || collectionForm.dataset.hasTracks !== '1';
+  const busy = collectionForm.dataset.busy === '1';
+  const stopping = busy && collectionForm.dataset.stopping === '1';
+  const stopJob = collectionForm.dataset.stopJob;
   const count = collectionForm.querySelector('[data-collection-source-count]');
   if (count) count.textContent = `${selected} ${selected === 1 ? 'fonte selecionada' : 'fontes selecionadas'}`;
   const button = collectionForm.querySelector('[data-collection-run]');
-  button.dataset.blocked = blocked ? '1' : '0';
-  button.disabled = blocked || document.querySelector('#session-panel')?.dataset.running === '1';
-  collectionForm.querySelector('[data-no-collection-sources]').hidden = !!selected;
+  collectionForm.action = busy && stopJob ? `/jobs/${encodeURIComponent(stopJob)}/stop` : '/jobs/classify';
+  button.disabled = collectionForm.dataset.submitting === '1' || (busy ? !stopJob || stopping : !selected || collectionForm.dataset.hasTracks !== '1');
+  button.textContent = busy ? stopping ? 'Parando…' : stopJob ? 'Parar enriquecimento' : 'Aguarde a execução atual' : 'Iniciar enriquecimento';
+  button.classList.toggle('is-stop', busy && !!stopJob);
+  button.setAttribute('aria-busy', String(stopping || collectionForm.dataset.submitting === '1'));
+  collectionForm.querySelectorAll('input[name="providers"], input[name="force"]').forEach(input => { input.disabled = busy; });
+  collectionForm.querySelector('[data-no-collection-sources]').hidden = !!selected || busy;
 }
 collectionForm?.addEventListener('change', collectionChoices);
+collectionForm?.addEventListener('submit', event => {
+  const button = collectionForm.querySelector('[data-collection-run]');
+  if (button.disabled) { event.preventDefault(); return; }
+  collectionForm.dataset.submitting = '1'; button.disabled = true;
+  button.textContent = collectionForm.dataset.busy === '1' ? 'Parando…' : 'Iniciando…';
+});
+window.addEventListener('pageshow', () => { if (collectionForm) { delete collectionForm.dataset.submitting; collectionChoices(); } });
 collectionChoices();
 const allFiltered = document.querySelector('[data-select-filtered]');
 allFiltered?.addEventListener('change', () => {
@@ -85,13 +98,19 @@ document.addEventListener('genrefi:progress', (event) => {
     const nextTitle = document.querySelector('[data-analysis-next-title]'); if (nextTitle) nextTitle.textContent = flow.next.title;
     const nextDescription = document.querySelector('[data-analysis-next-description]'); if (nextDescription) nextDescription.textContent = flow.next.description;
     const nextLink = document.querySelector('[data-analysis-next-link]'); if (nextLink) { nextLink.textContent = flow.next.label; nextLink.href = flow.next.href; }
-    const session = document.querySelector('#session-panel'); if (session) { session.hidden = !flow.session.visible; session.dataset.running = busy ? '1' : '0'; }
+    const session = document.querySelector('#session-panel'); if (session) { if (!session.classList.contains('enrichment-card')) session.hidden = !flow.session.visible; session.dataset.running = busy ? '1' : '0'; }
     const sessionTitle = document.querySelector('[data-analysis-session-title]'); if (sessionTitle) sessionTitle.textContent = busy ? 'Em andamento' : job?.kind === 'import' ? 'Última importação' : 'Última sessão';
     const quota = document.querySelector('[data-analysis-quota]'); if (quota) quota.hidden = !flow.session.quota_paused;
     const results = document.querySelector('[data-analysis-results]'); if (results) results.href = flow.session.language_task ? '/languages' : '/enrichment';
     const resume = document.querySelector('[data-analysis-resume]'); if (resume) { resume.hidden = !flow.session.can_resume; resume.querySelector('button').dataset.blocked = flow.session.can_resume ? '0' : '1'; }
     const live = document.querySelector('[data-analysis-live]'); if (live) live.hidden = !busy;
-    if (collectionForm) { collectionForm.dataset.hasTracks = Number(collectionForm.dataset.wizardCount) > 0 ? '1' : '0'; collectionChoices(); }
+    if (collectionForm) {
+      collectionForm.dataset.hasTracks = Number(collectionForm.dataset.wizardCount) > 0 ? '1' : '0';
+      collectionForm.dataset.busy = busy ? '1' : '0';
+      collectionForm.dataset.stopJob = busy && flow.session.visible && job?.state === 'running' ? job.id : '';
+      collectionForm.dataset.stopping = execution.stop_requested ? '1' : '0';
+      collectionChoices();
+    }
   }
   const titleResult = document.querySelector('[data-title-fallback-result]');
   if (titleResult) {
