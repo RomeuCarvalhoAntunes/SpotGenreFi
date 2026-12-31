@@ -8,9 +8,9 @@
   'lrclib': ['music', 'Idioma e músicas instrumentais'],
   'genius_language': ['mapping', 'Identificação da faixa'],
   'genius_web': ['tags', 'Idioma da letra e tags'],
-  'vagalume_language': ['music', 'Etapa de idiomas: letra'],
-  'wikidata': ['table', 'Etapa de idiomas: metadados'],
-  'codex_language': ['waveform', 'Etapa de idiomas: pesquisa'],
+  'vagalume_language': ['music', 'Idioma pela letra'],
+  'wikidata': ['table', 'Metadados por identificadores'],
+  'codex_language': ['waveform', 'Pesquisa de idiomas'],
   'spotify_id_language': ['mapping', 'Resgate opcional de idioma']
 } %}
 <section class="panel section consultation-flow" aria-labelledby="consultation-flow-title">
@@ -22,5 +22,5 @@
     <li><span class="consultation-source-icon" aria-hidden="true">{{ nav_icon(info[0]) }}</span><span class="consultation-source-copy"><strong>{{ 'Índice Spotify ID' if item.id == 'spotify_id_language' else item.name }}</strong><small>{{ info[1] }}</small></span></li>
   {% endfor %}</ul>
   <p class="consultation-flow-note">O ListenBrainz usa a identidade verificada no MusicBrainz. Uma falha é registrada sem bloquear as outras fontes; dados concluídos permanecem salvos.</p>
-  <div class="consultation-language-flow"><strong>Depois, na etapa Idiomas</strong><p>Se o idioma continuar pendente, a busca avança em sequência e para quando encontrar evidência suficiente:</p><ol aria-label="Sequência das fontes para idiomas pendentes"><li>Dados salvos</li><li>LRCLIB</li><li>Genius</li><li>Vagalume</li><li>MusicBrainz / Wikidata</li><li>ChatGPT</li></ol><p>Regras pessoais documentadas entram no final; a inferência pelo título só é aplicada quando habilitada. O índice por Spotify ID é uma alternativa opcional, fora dessa sequência.</p></div>
+
 </section>

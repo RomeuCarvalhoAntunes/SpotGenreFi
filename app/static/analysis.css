@@ -503,9 +503,3 @@ body:has(.service-detail-dialog[open]) { overflow: hidden; }
 .consultation-flow-context { margin: .85rem 0 0; font-size: .75rem; line-height: 1.6; color: var(--muted); }
 .consultation-flow-context strong { color: var(--ink); font-weight: 500; }
 .consultation-queue-rule { margin: -.25rem 0 1rem; color: var(--muted); font-size: .75rem; line-height: 1.6; }
-.consultation-language-flow { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
-.consultation-language-flow > strong { font-size: .8125rem; font-weight: 600; }
-.consultation-language-flow p { margin: .4rem 0 0; color: var(--muted); font-size: .75rem; line-height: 1.6; }
-.consultation-language-flow ol { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; padding: 0; margin: .75rem 0; list-style: none; }
-.consultation-language-flow li { display: flex; align-items: center; gap: .6rem; font-size: .7rem; color: var(--ink); }
-.consultation-language-flow li:not(:last-child)::after { content: '→'; color: var(--muted); }
