@@ -36,10 +36,18 @@ function observationReason(id, value, counter) {
 function updateServiceDetails(row, dialog) {
   const value = row.serviceStatus || { state: 'unknown', samples: 0 };
   const counter = row.serviceCounter;
+  dialog.dataset.state = value.state;
+  dialog.querySelector('[data-service-detail-marker]').textContent = states[value.state]?.marker || '—';
   dialog.querySelector('[data-service-detail-state]').textContent = states[value.state]?.label || states.unknown.label;
   dialog.querySelector('[data-service-detail-reason]').textContent = observationReason(row.dataset.sourceStatus, value, counter);
-  dialog.querySelector('[data-service-detail-counts]').textContent = counter ? `Nesta sessão: ${counter.done || 0} músicas processadas · ${counter.cached || 0} dados reutilizados · ${counter.errors || 0} falhas.` : 'Sem contador próprio de consultas nesta sessão.';
-  dialog.querySelector('[data-service-detail-at]').textContent = value.last_at ? `Última observação: ${clock.format(new Date(value.last_at))}` : '';
+  for (const key of ['done', 'cached', 'errors']) {
+    const item = dialog.querySelector(`[data-service-detail-${key}]`);
+    item.textContent = counter ? new Intl.NumberFormat('pt-BR').format(counter[key] || 0) : '—';
+    item.dataset.hasErrors = key === 'errors' && counter?.errors > 0 ? '1' : '0';
+  }
+  const note = dialog.querySelector('[data-service-detail-counts]');
+  note.hidden = !!counter; note.textContent = 'Esta integração não possui um contador próprio nesta sessão.';
+  dialog.querySelector('[data-service-detail-at]').textContent = value.last_at ? `Última resposta observada às ${clock.format(new Date(value.last_at))}` : 'Sem resposta observada na janela recente';
 }
 
 let detailsOrigin = null;
@@ -61,6 +69,18 @@ document.addEventListener('click', event => {
     serviceDialog.showModal(); serviceDialog.querySelector('.service-detail-body').scrollTop = 0;
   }
   if (event.target.closest('[data-service-detail-close]')) serviceDialog?.close();
+  if (event.target.closest('[data-service-detail-logs]') && serviceDialog) {
+    const id = serviceDialog.dataset.source;
+    serviceDialog.close();
+    const logs = document.querySelector('[data-enrichment-logs]');
+    const filter = document.querySelector('[data-log-service-filter]');
+    if (logs && filter) {
+      logs.open = true; filter.value = id;
+      const level = document.querySelector('[data-log-level-filter]'); if (level) level.value = 'all';
+      filter.dispatchEvent(new Event('change', { bubbles: true }));
+      requestAnimationFrame(() => { filter.focus({ preventScroll: true }); logs.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+    }
+  }
 });
 
 export function updateSourceStatus(card, health, execution = {}) {
