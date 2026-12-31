@@ -18,11 +18,24 @@ function friendlyMessage(event) {
   return text;
 }
 
-function filterLogs(log, filter) {
-  const selected = filter?.value || 'all';
+const LEVELS = {
+  S: { label: 'Sucesso', help: 'Consulta concluída ou dados salvos reutilizados. Não significa necessariamente que houve correspondência.' },
+  E: { label: 'Erro', help: 'A consulta registrou uma falha.' },
+  V: { label: 'Verbose', help: 'Andamento, espera e detalhes da consulta.' },
+};
+
+function eventLevel(event) {
+  if (['error', 'source_error'].includes(event.state)) return 'E';
+  if (['done', 'cached'].includes(event.state)) return 'S';
+  return 'V';
+}
+
+function filterLogs(log) {
+  const selected = document.querySelector('[data-log-service-filter]')?.value || 'all';
+  const level = document.querySelector('[data-log-level-filter]')?.value || 'all';
   let count = 0;
   log.querySelectorAll('.query-log-line').forEach(row => {
-    row.hidden = selected !== 'all' && row.dataset.logProvider !== selected;
+    row.hidden = (selected !== 'all' && row.dataset.logProvider !== selected) || (level !== 'all' && row.dataset.logLevel !== level);
     if (!row.hidden) count++;
   });
   const label = document.querySelector('[data-log-visible-count]');
@@ -30,41 +43,66 @@ function filterLogs(log, filter) {
   const empty = log.querySelector('.query-log-empty');
   if (empty) {
     empty.hidden = count > 0;
-    empty.textContent = selected === 'all' ? 'As consultas aparecerão aqui quando o enriquecimento começar.' : 'Nenhum registro deste serviço na lista atual.';
+    empty.textContent = log.querySelector('.query-log-line') ? 'Nenhum registro com estes filtros na janela dos últimos 200 eventos.' : 'As consultas aparecerão aqui quando o enriquecimento começar.';
+  }
+  const info = document.querySelector('[data-log-filter-info]');
+  if (info) {
+    const counter = log.providerCounters?.[selected];
+    if (selected === 'all') info.textContent = 'Últimos 200 eventos. S: sucesso · E: erro · V: andamento e detalhes.';
+    else if (counter) info.textContent = `Nesta sessão: ${counter.done || 0} músicas processadas · ${counter.cached || 0} com dados salvos reutilizados · ${counter.errors || 0} falhas. O histórico recente pode não conter os eventos anteriores desta fonte.`;
+    else if ([...log.querySelectorAll('.query-log-line')].some(row => row.dataset.logProvider === selected)) info.textContent = 'Este serviço tem eventos recentes nesta sessão, sem um contador próprio por música.';
+    else info.textContent = 'Esta fonte não tem uma fila própria nesta sessão. Pode ser usada em outra etapa ou como apoio de outra fonte; isso não significa que houve uma consulta agora.';
   }
 }
 
-function updateServiceFilter(log, events, names) {
+function updateServiceFilter(log, events, names, counters) {
   const filter = document.querySelector('[data-log-service-filter]');
   if (!filter) return;
   const selected = filter.value || 'all';
-  const services = new Map(events.map(event => [event.provider || 'system', names[event.provider] || event.provider || 'Sistema']));
-  // O histórico é limitado: manter o filtro mesmo se seus eventos saírem da lista.
-  if (selected !== 'all' && !services.has(selected)) services.set(selected, filter.selectedOptions[0]?.textContent || selected);
-  const options = [new Option('Todos os serviços', 'all'), ...[...services].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).map(([value, name]) => new Option(name, value))];
-  filter.replaceChildren(...options); filter.value = selected;
-  if (!filter.dataset.connected) {
-    filter.addEventListener('change', () => filterLogs(log, filter));
-    filter.dataset.connected = '1';
+  const catalog = { spotify: 'Spotify', ...JSON.parse(log.dataset.logCatalog || '{}'), ...names };
+  const services = new Map(Object.entries(catalog));
+  events.forEach(event => { if (event.provider) services.set(event.provider, catalog[event.provider] || event.provider); });
+  if (events.some(event => !event.provider)) services.set('system', 'Sistema');
+  const options = [new Option('Todos os serviços', 'all')];
+  for (const [title, entries] of [
+    ['Nesta sessão', [...services].filter(([key]) => key in counters)],
+    ['Outras etapas e ferramentas', [...services].filter(([key]) => !(key in counters))],
+  ]) {
+    if (!entries.length) continue;
+    const group = document.createElement('optgroup'); group.label = title;
+    entries.sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).forEach(([value, name]) => group.append(new Option(name, value)));
+    options.push(group);
   }
-  filterLogs(log, filter);
+  filter.replaceChildren(...options); filter.value = services.has(selected) || selected === 'all' ? selected : 'all';
+  log.providerCounters = counters;
+  for (const control of [filter, document.querySelector('[data-log-level-filter]')].filter(Boolean)) {
+    if (!control.dataset.connected) {
+      control.addEventListener('change', () => filterLogs(log)); control.dataset.connected = '1';
+    }
+  }
+  filterLogs(log);
 }
 
-export function renderQueryLog(log, events, names, states) {
+export function renderQueryLog(log, events, names, states, counters = {}) {
   if (!log) return;
-  const key = JSON.stringify(events);
+  const key = JSON.stringify([events, counters]);
   if (log.dataset.events === key) return;
   const nearBottom = log.scrollHeight - log.clientHeight - log.scrollTop < 60;
   const fragment = document.createDocumentFragment();
   for (const event of events) {
     const row = document.createElement('div'); row.className = 'query-log-line';
     row.dataset.logProvider = event.provider || 'system'; row.dataset.logState = event.state || '';
+    const level = eventLevel(event); row.dataset.logLevel = level;
     const time = document.createElement('time');
     const timestamp = new Date(event.at);
     time.textContent = Number.isNaN(timestamp.getTime()) ? '—' : clock.format(timestamp);
     if (!Number.isNaN(timestamp.getTime())) time.dateTime = timestamp.toISOString();
     const provider = document.createElement('span'); provider.className = 'query-log-provider';
-    provider.textContent = names[event.provider] || event.provider || 'Sistema';
+    const providerName = document.createElement('span'); providerName.textContent = names[event.provider] || event.provider || 'Sistema';
+    const badge = document.createElement('span'); badge.className = 'query-log-level'; badge.textContent = level;
+    badge.title = `${level} · ${LEVELS[level].label}: ${LEVELS[level].help}`;
+    badge.setAttribute('aria-label', `${level} · ${LEVELS[level].label}`);
+    provider.append(providerName, badge);
     const content = document.createElement('div'); content.className = 'query-log-message';
     const heading = document.createElement('div'); heading.className = 'query-log-heading';
     const title = document.createElement('strong'); title.textContent = event.title || 'Consulta do serviço';
@@ -90,6 +128,6 @@ export function renderQueryLog(log, events, names, states) {
     if (expanded.has(row.dataset.eventKey)) row.querySelector('details')?.setAttribute('open', '');
   });
   log.replaceChildren(fragment); log.dataset.events = key;
-  updateServiceFilter(log, events, names);
+  updateServiceFilter(log, events, names, counters);
   if (nearBottom) log.scrollTop = log.scrollHeight;
 }

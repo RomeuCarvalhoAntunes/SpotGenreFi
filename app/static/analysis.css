@@ -409,3 +409,10 @@ body:has(.selection-confirmation[open]) { overflow: hidden; }
 .query-log-toolbar select { box-sizing: border-box; height: 42px; font-size: .8125rem; color: var(--ink); }
 .query-log-toolbar > span { padding-bottom: .65rem; font-size: .75rem; color: var(--muted); }
 @media (max-width: 480px) { .query-log-toolbar label { flex: 1; min-width: 0; } }
+
+.query-log-provider { display: flex; align-items: baseline; flex-wrap: wrap; gap: .4rem; }
+.query-log-level { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 .25rem; border: 1px solid currentColor; border-radius: 5px; font: 650 .65rem/1 ui-monospace, monospace; }
+.query-log-line[data-log-level='S'] .query-log-level { color: var(--accent-ink); }
+.query-log-line[data-log-level='E'] .query-log-level { color: var(--danger); }
+.query-log-line[data-log-level='V'] .query-log-level { color: var(--muted); }
+.query-log-filter-info { margin: -.25rem 0 1rem; font-size: .75rem; line-height: 1.5; color: var(--muted); }
