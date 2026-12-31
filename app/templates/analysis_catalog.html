@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% from "_flow_ui.html" import heading %}
+{% from "_album_thumb.html" import album_thumb %}
+{% block title %}{{ 'Classificar músicas' if catalog_mode == 'classification' else 'Revisar classificações' }}{% endblock %}
+{% block content %}<div class="workflow-page" data-review-page>
+{{ heading('Classificar músicas' if catalog_mode == 'classification' else 'Revisar classificações', 'Aplique seus critérios aos dados salvos. Os casos incertos seguem para revisão.' if catalog_mode == 'classification' else 'Confira as evidências das músicas que ainda precisam de uma decisão.', wizard) }}
+{% if not wizard_context or not wizard_context.selected %}<section class="panel"><h2>Escolha as músicas primeiro</h2><p class="workflow-note">A classificação e a revisão usam a seleção da análise.</p><a class="button workflow-primary" href="/analysis/select">Escolher músicas</a></section>{% else %}
+{% if catalog_mode == 'classification' %}
+<section class="panel">
+<div class="workflow-section-heading">
+<div>
+<h2>{{ total }} músicas neste filtro</h2>
+<p>A classificação usa gêneros, tags e idiomas já salvos. Não inicia consultas externas.</p>
+</div>
+</div>
+<form method="post" action="/catalog/classify-cached">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="return_to" value="{{ catalog_path }}">
+<input type="hidden" name="filters" value="{{ catalog_filters|tojson|forceescape }}">
+<button class="workflow-primary" data-review data-blocked="{{ '0' if total else '1' }}" {% if not review_available or not total %}disabled{% endif %}>Classificar músicas</button>
+</form>
+<p class="workflow-note">Decisões já fixadas e confirmações manuais são preservadas.</p>
+{% if cataloguing_last_run %}<details class="workflow-options">
+<summary>Última classificação</summary>
+<p class="workflow-note">{{ cataloguing_last_run.evaluated }} músicas avaliadas · {{ cataloguing_last_run.fixed }} decisões fixadas ou preservadas · {{ cataloguing_last_run.changed }} atualizadas.</p>
+</details>{% endif %}
+<details class="workflow-options">
+<summary>Reaplicar critérios às decisões automáticas</summary>
+<p class="workflow-note">Use após mudar os critérios. Substitui decisões automáticas deste filtro pelos dados atuais e preserva confirmações manuais.</p>
+<form method="post" action="/catalog/classify-cached">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="return_to" value="{{ catalog_path }}">
+<input type="hidden" name="filters" value="{{ catalog_filters|tojson|forceescape }}">
+<button class="secondary" name="refresh" value="1" data-review data-blocked="{{ '0' if total else '1' }}" {% if not review_available or not total %}disabled{% endif %}>Reclassificar com os critérios atuais</button>
+</form>
+</details>
+</section>
+{% else %}<section class="panel">
+<h2>{{ total }} músicas neste filtro</h2>
+<p class="workflow-note">Abra Revisar para conferir as fontes e confirmar gênero, idioma ou data. Cada confirmação fica preservada nas próximas execuções.</p>
+</section>{% endif %}
+<section class="panel section">
+<div class="workflow-section-heading">
+<h2>{{ 'Resultado da classificação' if catalog_mode == 'classification' else 'Músicas para conferir' }}</h2>
+<span class="badge muted">{{ total }} músicas</span>
+</div>
+<form method="get">
+<div class="workflow-search">
+<label>Buscar música<input type="search" name="q" value="{{ q }}" placeholder="Nome, artista ou álbum">
+</label>
+<button class="secondary">Buscar</button>
+</div>
+<details class="workflow-options" {% if selected_genre or selected_language or selected_source or selected_review_reason %}open{% endif %}>
+<summary>Filtrar resultados</summary>
+<div class="workflow-filter-fields">
+<label>Gênero<select name="genre">
+<option value="">Todos</option>{% for item in genres %}<option value="{{ item.id }}" {% if selected_genre == item.id %}selected{% endif %}>{{ item.name }}</option>{% endfor %}</select>
+</label>
+<label>Idioma<select name="language">
+<option value="">Todos</option>{% for code,label in languages.items() %}<option value="{{ code }}" {% if selected_language == code %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+</label>
+<label>Estado<select name="status">
+<option value="">Todos</option>
+<option value="ready" {% if selected_status == 'ready' %}selected{% endif %}>Catalogadas</option>
+<option value="review" {% if selected_status == 'review' %}selected{% endif %}>Precisam de revisão</option>{% for key,label in statuses.items() %}<option value="{{ key }}" {% if selected_status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+</label>
+<label>Origem<select name="source">
+<option value="">Todas</option>{% for item in sources %}<option value="{{ item.id }}" {% if selected_source == item.id %}selected{% endif %}>{{ item.name }}</option>{% endfor %}</select>
+</label>
+<label>Motivo da revisão<select name="review_reason">
+<option value="">Todos</option>{% for key,label in review_reasons.items() %}<option value="{{ key }}" {% if selected_review_reason == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+</label>
+</div>
+<div class="actions section">
+<button class="secondary">Aplicar filtros</button>
+<a href="{{ catalog_path }}">Restaurar filtro inicial</a>
+</div>
+</details>
+</form>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Música</th>
+<th>Classificação</th>
+<th>Idioma</th>
+<th>Estado</th>
+<th>
+<span class="sr-only">Detalhes</span>
+</th>
+</tr>
+</thead>
+<tbody>{% for track in tracks %}<tr>
+<td>
+<div class="track-with-cover">{{ album_thumb(covers.get(track.uri,''),track.title) }}<div>
+<a href="/music-details?uri={{ track.uri|urlquote }}" data-modal-url="/music-details?uri={{ track.uri|urlquote }}">{{ track.title }}</a>
+<span class="table-secondary">{{ track.artist_names }}</span>{% if track.local %}<span class="table-secondary">Arquivo local · adição manual</span>{% elif not track.playable %}<span class="table-secondary">Indisponível no Spotify</span>{% endif %}</div>
+</div>
+</td>
+<td>{% if track.genre_id in genre_map %}{{ genre_map[track.genre_id].name }}{% elif track.suggestions %}{% for key in track.suggestions[:2] if key in genre_map %}{{ genre_map[key].name }}{{ ' · ' if not loop.last }}{% endfor %}{% else %}<span class="muted">Sem classificação</span>{% endif %}</td>
+<td>{{ languages.get(track.language,track.language) }}</td>
+<td>{% if track.genre_id in genre_map and genre_map[track.genre_id].archived %}<span class="badge suggested">Gênero arquivado</span>{% elif track.status == 'automatic' and track.classification_revision != taxonomy_revision %}<span class="badge suggested">Critérios alterados</span>{% else %}<span class="badge {{ track.status }}">{{ statuses.get(track.status,track.status) }}</span>{% if track.status in ['pending','suggested'] %}<span class="table-secondary">{{ review_reasons[review_category(track)] }}</span>{% endif %}{% endif %}</td>
+<td>
+<a class="button secondary" href="/track/{{ track.uri|urlquote }}" data-modal-url="/track/{{ track.uri|urlquote }}">{{ 'Revisar' if catalog_mode == 'review' else 'Conferir' }}</a>
+</td>
+</tr>{% else %}<tr>
+<td colspan="5" class="empty">{{ 'Nenhuma música precisa de revisão neste filtro.' if catalog_mode == 'review' else 'Nenhuma música encontrada. Confira os filtros ou a seleção da análise.' }}</td>
+</tr>{% endfor %}</tbody>
+</table>
+</div>
+<div class="pagination">
+<span>Página {{ page }} · até 100 músicas por página</span>
+<div>{% if page > 1 %}<a href="?q={{ q|urlquote }}&amp;status={{ selected_status|urlquote }}&amp;genre={{ selected_genre|urlquote }}&amp;language={{ selected_language|urlquote }}&amp;source={{ selected_source|urlquote }}&amp;review_reason={{ selected_review_reason|urlquote }}&amp;page={{ page - 1 }}">Anterior</a>{% endif %}{% if page * 100 < total %}<a href="?q={{ q|urlquote }}&amp;status={{ selected_status|urlquote }}&amp;genre={{ selected_genre|urlquote }}&amp;language={{ selected_language|urlquote }}&amp;source={{ selected_source|urlquote }}&amp;review_reason={{ selected_review_reason|urlquote }}&amp;page={{ page + 1 }}">Próxima</a>{% endif %}</div>
+</div>
+<details class="workflow-options">
+<summary>Conferir dados completos</summary>
+<a class="button secondary" href="/enrichment">Ver dados enriquecidos</a>
+</details>
+</section>
+{% endif %}
+</div>{% endblock %}

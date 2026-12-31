@@ -223,6 +223,7 @@ def create_app(settings=None):
                     "genre.html",
                     "calibration.html",
                     "tracks.html",
+                    "analysis_catalog.html",
                     "wizard_playlists.html",
                 }
                 if (
@@ -840,10 +841,12 @@ def create_app(settings=None):
         )
 
     @app.post("/jobs/{job_id}/stop")
-    def stop_job(job_id: str):
+    async def stop_job(request: Request, job_id: str):
+        form = await request.form()
+        target = "/languages" if form.get("return_to") == "/languages" else "/analysis"
         service.request_stop(job_id)
         return redirect(
-            "/analysis",
+            target,
             "Parada solicitada. As consultas já enviadas serão concluídas com segurança.",
         )
 
@@ -930,7 +933,11 @@ def create_app(settings=None):
             cataloguing_last_run = get_setting(session, "cataloguing_last_run", {})
         return render(
             request,
-            "tracks.html",
+            (
+                "analysis_catalog.html"
+                if catalog_mode in {"classification", "review"}
+                else "tracks.html"
+            ),
             catalog_mode=catalog_mode,
             catalog_path=request.url.path,
             catalog_title={

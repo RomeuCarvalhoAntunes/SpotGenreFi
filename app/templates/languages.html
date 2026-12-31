@@ -1,66 +1,42 @@
 {% extends "base.html" %}
+{% from "_flow_ui.html" import heading, metric %}
 {% from "_album_thumb.html" import album_thumb %}
-{% block title %}Idiomas das músicas
-{% endblock %}
-{% block content %}
-<div data-language-page>
-<div class="page-heading">
-  <div><p class="eyebrow">Complete o enriquecimento</p><h1>Identificar idiomas</h1>
-    <p class="lead">Busque somente as pendências e acompanhe as fontes em uma única execução.</p>
-  </div><a class="button secondary" href="/analysis">Voltar ao enriquecimento</a>
+{% block title %}Idiomas{% endblock %}
+{% block content %}<div class="workflow-page" data-language-page>
+{{ heading('Idiomas', 'Complete os idiomas pendentes e confira os casos sem evidência suficiente.', wizard) }}
+{% if not wizard_context or not wizard_context.selected %}<section class="panel"><h2>Escolha as músicas primeiro</h2><p class="workflow-note">Selecione playlists ou curtidas para definir os idiomas desta análise.</p><a class="button workflow-primary" href="/analysis/select">Escolher músicas</a></section>{% else %}
+{% if library_total and not counts.unresolved %}<p class="notice success">Os idiomas desta seleção estão registrados. Você pode avançar para Gêneros.</p>{% endif %}
+<div class="workflow-metrics">{{ metric(identified, 'Com idioma registrado') }}{{ metric(counts.unresolved, 'Pendentes', 'pending') }}{{ metric(local_total, 'Arquivos locais · tratados depois') }}</div>
+<section class="panel language-action-panel">
+<h2>Buscar idiomas pendentes</h2>
+<p class="workflow-note">A busca reaproveita as evidências e consulta as fontes em sequência. As confirmações existentes são preservadas.</p>
+<form method="post" action="{{ '/jobs/' ~ stats.job.id ~ '/stop' if busy and stats.job and stats.execution.get('language_task') == 'search' else '/languages/run' }}" data-language-action data-busy="{{ '1' if busy else '0' }}" data-pending="{{ counts.unresolved }}" data-stop-job="{{ stats.job.id if busy and stats.job and stats.execution.get('language_task') == 'search' else '' }}" data-stopping="{{ '1' if stats.execution.get('stop_requested') else '0' }}">
+<input type="hidden" name="return_to" value="/languages">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="actions section">
+<button class="workflow-primary" data-language-submit {% if busy or not counts.unresolved %}disabled{% endif %}>Buscar idiomas</button>
 </div>
-<p><strong>{{ identified }} de {{ library_total }}</strong> músicas selecionadas do Spotify com idioma registrado{% if library_total %} · {{ (identified / library_total * 100)|round(1) }}%{% endif %}.</p>
-<details class="section language-provenance"><summary>Origem dos idiomas já registrados</summary>
-{% if local_total %}<p class="form-help">{{ local_total }} arquivos locais ficam para a última etapa; {{ counts.manual_local }} ainda sem idioma. Eles estão separados dos totais e das buscas desta página.</p>{% endif %}
-<p class="form-help">As origens e regras usadas aparecem nas evidências de cada faixa. Idiomas automáticos e regras pessoais continuam separados das suas confirmações.</p>
-<section class="playlist-overview" aria-label="Resultados de idioma">
-  <div><strong>{{ summary.states.get('automatic',0) }}</strong><span>Identificados automaticamente</span></div>
-  <div><strong>{{ summary.states.get('personal',0) }}</strong><span>Regras pessoais</span></div>
-  <div><strong>{{ summary.states.get('manual',0) }}</strong><span>Confirmados por você</span></div>
-  <div><strong>{{ counts.unresolved }}</strong><span>Pendentes · {{ summary.states.get('conflict',0) }} com divergências</span></div>
-</section>
-{% if summary.states.get('preserved') %}<p class="form-help">{{ summary.states.preserved }} resultados anteriores preservados; as evidências disponíveis podem ser conferidas na ficha de cada música.</p>{% endif %}
-</details>
+<details class="workflow-options">
+<summary>Opção final: idioma pelo título</summary>{% include "_title_fallback_option.html" %}</details>
+</form>
 {% include "_language_flow.html" %}
-<section class="panel section" id="language-search-flow">
-  <h2>Buscar idiomas · fluxo completo</h2>
-  <p>O LRCLIB é consultado primeiro. O Genius localiza e confere o texto das pendências; as alternativas entram só quando necessário. Resultados concluídos são reutilizados.</p>
-  <details class="language-plan"><summary>Como cada etapa funciona</summary><ol>{% for key,title,description in stage_definitions %}<li><strong>{{ title }}</strong><p class="form-help">{{ description }}</p></li>{% endfor %}</ol></details>
-
-  <form method="post" action="/languages/run">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    {% include "_title_fallback_option.html" %}
-    <p class="form-help">Letras ficam em memória. Idiomas conhecidos e confirmações são preservados.</p>
-    <button data-idle data-blocked="{{ '0' if counts.unresolved else '1' }}" {% if busy or not counts.unresolved %}disabled{% endif %}>Buscar idiomas de {{ counts.unresolved }} músicas pendentes</button>
-    <a class="button secondary" href="/analysis#session-panel">Detalhar consultas ou parar a sessão</a>
-  </form>
-</section>
-<details class="panel section" id="automatic-language-tools">
-  <summary>Fontes, resultados e ferramentas avançadas</summary>
-<details class="panel section" id="language-source-coverage">
-  <summary>Cobertura histórica de cada fonte isolada</summary>
-  <p class="form-help">Avaliação dos dados já salvos, sem novas consultas. Conta idiomas informados por cada fonte separadamente, sem usar decisões manuais, títulos ou o resultado de outras fontes. Inclui resultados de versões anteriores dos detectores; não é medição de precisão. Fontes consultadas só nas pendências não tiveram a mesma amostra das fontes consultadas na biblioteca completa.</p>
-  <div class="table-wrap"><table><thead><tr><th>Fonte</th><th>Consultadas</th><th>Com idioma</th><th>Cobertura do catálogo</th></tr></thead><tbody>{% for row in source_coverage.sources %}<tr><td>{{ row.name }}</td><td>{{ row.consulted }} / {{ row.total }}</td><td>{{ row.identified }}</td><td>{{ row.coverage }}%</td></tr>{% endfor %}</tbody></table></div>
+<details class="workflow-options">
+<summary>Como a busca funciona</summary>
+<ol class="language-plan">{% for key,title,description in stage_definitions %}<li>
+<strong>{{ title }}</strong>
+<p class="workflow-note">{{ description }}</p>
+</li>{% endfor %}</ol>
+<p class="workflow-note">Uma etapa concluída pode terminar sem idioma encontrado. Letras são usadas apenas em memória.</p>
 </details>
-
-  {% if source_benchmark %}<section class="section language-benchmark"><h2>Comparação real de {{ source_benchmark.sample_size }} músicas</h2><p>{{ source_benchmark.lrclib }} com idioma no histórico LRCLIB · {{ source_benchmark.genius }} retornos na API Genius · {{ source_benchmark.additional_genius }} candidatas adicionais pelo Genius.</p><p class="form-help">{{ source_benchmark.divergences }} divergências entre fontes. LRCLIB histórico versus API consultada em {{ source_benchmark.date }}; cobertura não comprova precisão. Por isso o Genius complementa o LRCLIB e seu metadado isolado aguarda conferência.</p></section>{% endif %}
-  <p class="form-help">Genius: {{ 'token configurado' if genius_configured else 'opcional, configure GENIUS_ACCESS_TOKEN no .env' }}. A busca automática usa a API para conferir título e artista principal. O idioma explícito da API fica como candidato. A página é lida por scraping na mesma etapa para conferir o idioma pelo texto; sem evidência suficiente, a música segue pendente. Encontrar uma página sem texto suficiente mantém a pendência, mesmo quando existe metadado de idioma. O Genius é consultado antes das regras pessoais e do título; resultados concluídos são reutilizados.</p>
-  <p class="form-help">Use primeiro as fontes diretas gratuitas. A pesquisa com ChatGPT usa a cota da conta conectada e confere as fontes antes de preencher um idioma.</p>
-<section class="panel section">
-  <h2>Pesquisar idiomas com ChatGPT</h2>
-  <p class="form-help">Sua regra: título da música e artista principal correspondentes permitem analisar a letra. Participações e rótulos de versão podem variar; essas correspondências ficam indicadas como regra pessoal na ficha.</p>
-  <p>Primeiro, confira as letras originais diretamente no Vagalume. A identidade da faixa e o idioma são verificados pelo mesmo método, sem usar LLM. O ChatGPT pode pesquisar o que continuar pendente.</p>
-  <form method="post" action="/languages/lookup-web" class="actions">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button class="secondary" data-idle data-blocked="{{ '0' if counts.web else '1' }}" {% if busy or not counts.web %}disabled{% endif %}>Buscar {{ counts.web }} fontes diretas · sem usar cota</button>
-  </form>
-  <p>Os motores principais são consultados primeiro. Quando não encontram uma fonte suficiente, o Codex faz uma pesquisa web ampliada e localiza páginas públicas com a letra original.</p>
-  <p class="form-help">A ferramenta de navegação tenta o Google quando acessível e pode usar a busca hospedada do Codex. Não exige uma chave de API do Google. A aplicação analisa o texto encontrado; resultados de busca ou idioma da interface não definem o idioma da música.</p>
-  <div id="codex-connection" aria-live="polite">
+<details class="workflow-options" id="automatic-language-tools">
+<summary>Conta ChatGPT e pesquisa complementar</summary>  <div id="codex-connection" aria-live="polite">
     <p data-codex-status>Verificando conexão com ChatGPT…</p>
-    <p data-codex-error class="form-help" role="status"></p>
+    <p data-codex-error class="form-help" role="status">
+</p>
     <div data-codex-login hidden>
-      <p>Abra a página oficial e informe o código: <strong data-codex-code></strong></p>
+      <p>Abra a página oficial e informe o código: <strong data-codex-code>
+</strong>
+</p>
       <a href="https://auth.openai.com/codex/device" target="_blank" rel="noopener noreferrer" class="button secondary">Autorizar no ChatGPT</a>
       <p class="form-help">Se solicitado, habilite a autorização por código nas configurações de segurança da sua conta ChatGPT.</p>
     </div>
@@ -72,77 +48,37 @@
       <input type="hidden" name="csrf" value="{{ csrf }}">
       {% include "_title_fallback_option.html" %}
       <div class="actions">
-        <label>Modelo <select name="model" data-codex-model required></select></label>
-        <label>Raciocínio <select name="effort" data-codex-effort required></select></label>
-        <label>Faixas <select name="limit"><option value="10">Até 10 pendentes</option><option value="50">Até 50 pendentes</option><option value="all">Todas as pendentes da etapa escolhida</option></select></label>
+        <label>Modelo <select name="model" data-codex-model required>
+</select>
+</label>
+        <label>Raciocínio <select name="effort" data-codex-effort required>
+</select>
+</label>
+        <label>Faixas <select name="limit">
+<option value="10">Até 10 pendentes</option>
+<option value="50">Até 50 pendentes</option>
+<option value="all">Todas as pendentes da etapa escolhida</option>
+</select>
+</label>
         <button data-idle data-codex-run data-blocked="{{ '0' if counts.llm else '1' }}" {% if busy or not counts.llm %}disabled{% endif %}>Pesquisar idiomas pendentes</button>
         <button class="secondary" formaction="/languages/codex/rescue" data-idle data-codex-run data-blocked="{{ '0' if counts.unresolved else '1' }}" {% if busy or not counts.unresolved %}disabled{% endif %}>Resolver pendências difíceis</button>
       </div>
     </form>
   </div>
-  <p class="form-help">Resolver pendências difíceis revisa a predominância nas letras já identificadas e procura fontes alternativas, reutilizando os resultados salvos. A opção do título continua sendo uma regra pessoal; usa a cota do ChatGPT quando conectado. Letras são usadas apenas em memória.</p>
-  <p class="form-help">{{ counts.llm }} faixas elegíveis para pesquisa. Buscas antigas nos motores principais são reaproveitadas; a nova etapa ampliada verifica as pendências. Idiomas já registrados permanecem preservados. Usa a cota da sua conta; a aplicação não compra créditos nem contrata API. Pode parar e retomar cada etapa. Letras não são armazenadas.</p>
+</details>
 </section>
-<section class="panel section">
-  <h2>Resolver idiomas pendentes</h2>
-  <p>Busca o idioma declarado no Wikidata pelo Spotify ID, ISRC e identificadores já verificados da faixa. Não faz novas consultas ao MusicBrainz nem utiliza áudio ou letras.</p>
-  <form method="post" action="/languages/lookup-identifiers" class="actions">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button data-idle data-blocked="{{ '1' if not counts.direct else '0' }}" {% if busy or not counts.direct %}disabled{% endif %}>Buscar {{ counts.direct }} idiomas por identificadores</button>
-    <a href="/analysis" class="button secondary">Acompanhar consultas</a>
-  </form>
-  <p class="form-help">Pode parar e retomar. Consultas concluídas não vencem nem são repetidas. Pendências sem evidência continuam visíveis, mesmo após concluir todas as buscas.</p>
-</section>
-
-<details class="panel section">
-  <summary>Opções adicionais de consulta</summary>
-  <h2>Retomar outras fontes pendentes</h2>
-  <form method="post" action="/languages/run">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button class="secondary" data-idle data-blocked="{{ '1' if not counts.complete else '0' }}" {% if busy or not counts.complete %}disabled{% endif %}>Resolver {{ counts.complete }} idiomas pendentes</button>
-  </form>
-  <h2>Usar os dados já salvos</h2>
-  <p>Combina os idiomas informados pelas fontes, tags diretas da faixa e gravações idênticas já verificadas.</p>
-  <p class="form-help">Sua regra: “brazilian/brasil” e variações diretas definem português brasileiro quando não há outro idioma confiável. Informações do artista ou álbum, isoladamente, não definem o idioma. Decisões manuais são preservadas.</p>
-  <form method="post" action="/languages/resolve">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button data-review {% if not review_available %}disabled{% endif %}>Definir idiomas com dados salvos</button>
-  </form>
-  <h2>Consultar apenas os metadados que faltam</h2>
-  <p>Busca o idioma declarado na obra vinculada à gravação MusicBrainz já identificada, sem obter áudio nem texto da letra.</p>
-  <form method="post" action="/languages/query-metadata" class="actions">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button name="limit" value="all" data-idle data-blocked="{{ '1' if not counts.metadata else '0' }}" {% if busy or not counts.metadata %}disabled{% endif %}>Consultar {{ counts.metadata }} metadados pendentes</button>
-    <button class="secondary" name="limit" value="50" data-idle data-blocked="{{ '1' if not counts.metadata else '0' }}" {% if busy or not counts.metadata %}disabled{% endif %}>Consultar até 50</button>
-  </form>
-  <p class="form-help">Resultados concluídos ficam salvos. Traduções e metadados sem idioma predominante seguro continuam em revisão.</p>
-</details>
-<details class="panel section">
-  <summary>Opções adicionais · análise de letra no LRCLIB</summary>
-  <p>Etapa opcional para reavaliar análises antigas ou procurar outra evidência. Letras ficam somente na memória e não são necessárias quando os metadados já definem o idioma.</p>
-  <form method="post" action="/languages/reprocess" class="actions">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button name="limit" value="50" data-idle data-blocked="{{ '1' if not counts.reprocess else '0' }}" {% if busy or not counts.reprocess %}disabled{% endif %}>Reprocessar até 50 pendentes</button>
-    <button class="secondary" name="limit" value="all" data-idle data-blocked="{{ '1' if not counts.reprocess else '0' }}" {% if busy or not counts.reprocess %}disabled{% endif %}>Reprocessar todas as {{ counts.reprocess }} pendentes</button>
-  </form>
-  <form method="post" action="/languages/search-missing" class="actions section">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button class="secondary" name="limit" value="all" data-idle data-blocked="{{ '1' if not counts.search_missing else '0' }}" {% if busy or not counts.search_missing %}disabled{% endif %}>Buscar {{ counts.search_missing }} letras pendentes</button>
-  </form>
-  <p class="form-help">Versão de análise {{ analysis_version }}. As versões impedem repetir trabalho já concluído.</p>
-</details>
-
-</details>
 <section class="section">
-  <h2>Conferir as dúvidas restantes</h2>
+  <h2>Revisar pendências</h2>
   <p class="form-help">Abra as evidências ou confirme o idioma das selecionadas. Essa ação altera somente o idioma.</p>
   <form method="post" action="/tracks/language">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="return_to" value="/languages">
     <input type="hidden" name="filters" value='{"language":"unresolved"}'>
     <div class="bulk-actions">
-      <label class="check"><input type="checkbox" id="select-all">Selecionar página</label>
-      <label class="check"><input type="checkbox" name="all_filtered" value="1" data-select-filtered>Selecionar todas as {{ counts.unresolved }} pendentes</label>
+      <label class="workflow-choice">
+<input class="sr-only" type="checkbox" id="select-all">Selecionar página</label>
+      <label class="workflow-choice">
+<input class="sr-only" type="checkbox" name="all_filtered" value="1" data-select-filtered>Selecionar todas as {{ counts.unresolved }} pendentes</label>
       <select name="language" aria-label="Idioma das músicas selecionadas" required>
         <option value="">Escolha o idioma</option>
         {% for code,label in languages.items() if code not in ['und','mul','pt'] %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
@@ -150,37 +86,143 @@
       <button class="secondary" data-review data-blocked="{{ '1' if not counts.unresolved else '0' }}" {% if not review_available or not counts.unresolved %}disabled{% endif %}>Confirmar idioma das selecionadas</button>
     </div>
     <div class="table-wrap">
-      <table><thead><tr><th>Selecionar</th><th>Música</th><th>Idioma atual</th><th>Motivo da pendência</th><th>Dados disponíveis</th></tr></thead>
+      <table>
+<thead>
+<tr>
+<th>Selecionar</th>
+<th>Música</th>
+<th>Idioma atual</th>
+<th>Motivo da pendência</th>
+<th>Dados disponíveis</th>
+</tr>
+</thead>
         <tbody>{% for track in tracks %}
-          <tr><td><input type="checkbox" name="uris" value="{{ track.uri }}" aria-label="Selecionar {{ track.title }}" {% if track.status == 'confirmed' %}disabled{% endif %}></td>
-            <td><div class="track-with-cover">{{ album_thumb(covers.get(track.uri,''),track.title) }}<div>{{ track.title }}<span class="table-secondary">{{ track.artist_names }}</span></div></div></td>
+          <tr>
+<td>
+<label class="workflow-row-choice">
+<input class="sr-only" type="checkbox" name="uris" value="{{ track.uri }}" aria-label="Selecionar {{ track.title }}" {% if track.status == 'confirmed' %}disabled{% endif %}>
+<span aria-hidden="true">✓</span>
+</label>
+</td>
+            <td>
+<div class="track-with-cover">{{ album_thumb(covers.get(track.uri,''),track.title) }}<div>{{ track.title }}<span class="table-secondary">{{ track.artist_names }}</span>
+</div>
+</div>
+</td>
             <td>{{ languages.get(track.language,track.language) }}</td>
             <td>{{ reason_labels.get(pending_reasons.get(track.uri), 'Conferir evidências') }}{% if decisions.get(track.uri) %}<span class="table-secondary">{{ decisions[track.uri].origin }}</span>{% endif %}</td>
-            <td><a href="/enrichment/details?uri={{ track.uri|urlquote }}" data-modal-url="/enrichment/details?uri={{ track.uri|urlquote }}">Conferir fontes</a></td>
+            <td>
+<a href="/enrichment/details?uri={{ track.uri|urlquote }}" data-modal-url="/enrichment/details?uri={{ track.uri|urlquote }}">Conferir fontes</a>
+</td>
           </tr>
-        {% else %}<tr><td colspan="5" class="empty">Nenhuma música com idioma indefinido nesta seleção.</td></tr>{% endfor %}</tbody>
+        {% else %}<tr>
+<td colspan="5" class="empty">Nenhuma música com idioma indefinido nesta seleção.</td>
+</tr>{% endfor %}</tbody>
       </table>
     </div>
   </form>
-  <div class="pagination"><span>Página {{ page }} · 50 músicas por página</span><div>{% if page > 1 %}<a href="?page={{ page - 1 }}">Anterior</a>{% endif %}{% if page * 50 < counts.unresolved %}<a href="?page={{ page + 1 }}">Próxima</a>{% endif %}</div></div>
+  <div class="pagination">
+<span>Página {{ page }} · 50 músicas por página</span>
+<div>{% if page > 1 %}<a href="?page={{ page - 1 }}">Anterior</a>{% endif %}{% if page * 50 < counts.unresolved %}<a href="?page={{ page + 1 }}">Próxima</a>{% endif %}</div>
+</div>
 </section>
+
+<details class="panel section workflow-language-history">
+<summary>Resultados e origem dos dados</summary>
+<details class="section language-provenance">
+<summary>Origem dos idiomas já registrados</summary>
+{% if local_total %}<p class="form-help">{{ local_total }} arquivos locais ficam para a última etapa; {{ counts.manual_local }} ainda sem idioma. Eles estão separados dos totais e das buscas desta página.</p>{% endif %}
+<p class="form-help">As origens e regras usadas aparecem nas evidências de cada faixa. Idiomas automáticos e regras pessoais continuam separados das suas confirmações.</p>
+<section class="playlist-overview" aria-label="Resultados de idioma">
+  <div>
+<strong>{{ summary.states.get('automatic',0) }}</strong>
+<span>Identificados automaticamente</span>
+</div>
+  <div>
+<strong>{{ summary.states.get('personal',0) }}</strong>
+<span>Regras pessoais</span>
+</div>
+  <div>
+<strong>{{ summary.states.get('manual',0) }}</strong>
+<span>Confirmados por você</span>
+</div>
+
+</section>
+{% if summary.states.get('preserved') %}<p class="form-help">{{ summary.states.preserved }} resultados anteriores preservados; as evidências disponíveis podem ser conferidas na ficha de cada música.</p>{% endif %}
+</details>
+<details class="panel section" id="language-source-coverage">
+  <summary>Cobertura histórica de cada fonte isolada</summary>
+  <p class="form-help">Avaliação dos dados já salvos, sem novas consultas. Conta idiomas informados por cada fonte separadamente, sem usar decisões manuais, títulos ou o resultado de outras fontes. Inclui resultados de versões anteriores dos detectores; não é medição de precisão. Fontes consultadas só nas pendências não tiveram a mesma amostra das fontes consultadas na biblioteca completa.</p>
+  <div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Fonte</th>
+<th>Consultadas</th>
+<th>Com idioma</th>
+<th>Cobertura do catálogo</th>
+</tr>
+</thead>
+<tbody>{% for row in source_coverage.sources %}<tr>
+<td>{{ row.name }}</td>
+<td>{{ row.consulted }} / {{ row.total }}</td>
+<td>{{ row.identified }}</td>
+<td>{{ row.coverage }}%</td>
+</tr>{% endfor %}</tbody>
+</table>
+</div>
+</details>
 
 {% if workflow_report %}
 <details class="panel section">
   <summary>Resultado da última execução · {{ workflow_report.changed }} idiomas atualizados</summary>
   {% if workflow_report.title_fallback %}<p>{{ workflow_report.title_fallback.applied }} idiomas inferidos pelo texto do título · {{ workflow_report.title_fallback.get("applied_after_error", 0) }} após erro · regra pessoal, sem confirmação pela letra.</p>{% endif %}
-  {% if workflow_report.stages %}<div class="table-wrap"><table><thead><tr><th>Etapa</th><th>Situação</th><th>Idiomas definidos</th><th>Pendentes após a etapa</th></tr></thead><tbody>{% for stage in workflow_report.stages %}<tr><td>{{ stage.label }}</td><td>{{ {'done':'Concluída','skipped':'Sem pendências','disabled':'Não selecionada','unconfigured':'Não configurada','paused':'Pausada','running':'Executando'}.get(stage.state,stage.state) }}{% if stage.reason %}<span class="table-secondary">{{ stage.reason }}</span>{% endif %}</td><td>{{ stage.changed }}</td><td>{{ stage.after }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+  {% if workflow_report.stages %}<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Etapa</th>
+<th>Situação</th>
+<th>Idiomas definidos</th>
+<th>Pendentes após a etapa</th>
+</tr>
+</thead>
+<tbody>{% for stage in workflow_report.stages %}<tr>
+<td>{{ stage.label }}</td>
+<td>{{ {'done':'Concluída','skipped':'Sem pendências','disabled':'Não selecionada','unconfigured':'Não configurada','paused':'Pausada','running':'Executando'}.get(stage.state,stage.state) }}{% if stage.reason %}<span class="table-secondary">{{ stage.reason }}</span>{% endif %}</td>
+<td>{{ stage.changed }}</td>
+<td>{{ stage.after }}</td>
+</tr>{% endfor %}</tbody>
+</table>
+</div>{% endif %}
   <p>{{ workflow_report.selected }} músicas selecionadas · {{ workflow_report.failed_tracks }} com falhas · {{ 'execução concluída' if workflow_report.finished else 'execução interrompida ou em andamento' }}.</p>
   <p>{{ 'Gêneros, datas e confirmações manuais preservados.' if workflow_report.protected_fields_preserved else 'Verifique os campos protegidos.' }}</p>
-  <div class="table-wrap"><table><thead><tr><th>Fonte</th><th>Requisições</th><th>Resultados</th></tr></thead><tbody>{% for provider,result in workflow_report.providers.items() %}<tr><td>{{ provider_names.get(provider,provider) }}</td><td>{{ result.requests }}</td><td>{% for outcome,count in result.outcomes.items() %}{{ count }} {{ outcome }}{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>{% endfor %}</tbody></table></div>
+  <div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Fonte</th>
+<th>Requisições</th>
+<th>Resultados</th>
+</tr>
+</thead>
+<tbody>{% for provider,result in workflow_report.providers.items() %}<tr>
+<td>{{ provider_names.get(provider,provider) }}</td>
+<td>{{ result.requests }}</td>
+<td>{% for outcome,count in result.outcomes.items() %}{{ count }} {{ outcome }}{% if not loop.last %} · {% endif %}{% endfor %}</td>
+</tr>{% endfor %}</tbody>
+</table>
+</div>
 </details>
 {% endif %}
 {% if counts.unresolved %}
 <details class="panel section">
   <summary>Por que ainda faltam idiomas?</summary>
-  <ul>{% for key,label in reason_labels.items() if reason_counts.get(key) %}<li><strong>{{ reason_counts[key] }}</strong> · {{ label }}</li>{% endfor %}</ul>
+  <ul>{% for key,label in reason_labels.items() if reason_counts.get(key) %}<li>
+<strong>{{ reason_counts[key] }}</strong> · {{ label }}</li>{% endfor %}</ul>
   <p class="form-help">Ausência de letra não indica instrumental. Texto insuficiente ou sem predominância segura permanece pendente.</p>
 </details>
 {% endif %}
-</div>
-{% endblock %}
+</details>
+{% endif %}
+</div>{% endblock %}
