@@ -8,7 +8,7 @@ const states = { cached: 'Dados salvos', start: 'Iniciando', request: 'Consultan
 const initialLog = document.querySelector('#query-log');
 if (initialLog) renderQueryLog(initialLog, [...initialLog.querySelectorAll('[data-log-at]')].map(row => ({
   at: row.dataset.logAt, provider: row.dataset.logProvider, state: row.dataset.logState,
-  title: row.dataset.logTitle, message: row.dataset.logMessage,
+  title: row.dataset.logTitle, message: row.dataset.logMessage, http_status: row.dataset.logHttp,
 })), names, states, JSON.parse(initialLog.dataset.logProviders || '{}'));
 let languageRunId = null;
 let importRunId = document.querySelector('[data-import-job]')?.dataset.importJob || null;

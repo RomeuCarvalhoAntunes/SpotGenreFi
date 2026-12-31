@@ -268,7 +268,12 @@ class Analyzer:
 
     def source_error(self, provider, error, report):
         service = self.service
-        report("error", str(error))
+        message = (
+            f"HTTP {error.http_status} · {error}"
+            if error.http_status is not None
+            else str(error)
+        )
+        report("error", message)
         if error.outcome in {"authorization", "access_blocked", "configuration"}:
             service.stop_source(
                 self.job_id, provider, reason=str(error), outcome=error.outcome

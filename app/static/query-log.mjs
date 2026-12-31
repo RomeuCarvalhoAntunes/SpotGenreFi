@@ -1,6 +1,13 @@
 // Registros reais renderizados como texto, sem inserir HTML dos serviços.
 const clock = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
+function httpStatus(event) {
+  const recorded = Number(event.http_status);
+  if (Number.isInteger(recorded) && recorded >= 100 && recorded <= 599) return recorded;
+  const match = String(event.message || '').match(/\bHTTP(?:\/\d(?:\.\d)?)?[\s:]+([1-5]\d{2})\b/i);
+  return match ? Number(match[1]) : null;
+}
+
 function friendlyMessage(event) {
   const text = String(event.message || '');
   if (/HTTP\s*403|403 Forbidden/i.test(text)) return 'O serviço recusou o acesso a esta consulta (HTTP 403).';
@@ -107,6 +114,13 @@ export function renderQueryLog(log, events, names, states, counters = {}) {
     badge.title = `${level} · ${LEVELS[level].label}: ${LEVELS[level].help}`;
     badge.setAttribute('aria-label', `${level} · ${LEVELS[level].label}`);
     provider.append(providerName, badge);
+    if (level === 'E') {
+      const code = httpStatus(event);
+      const status = document.createElement('span'); status.className = 'query-log-http';
+      status.textContent = code ? `HTTP ${code}` : 'Sem código HTTP';
+      status.title = code ? 'Código HTTP registrado nesta falha.' : 'Este registro não possui um código HTTP informado; nenhum código foi presumido.';
+      provider.append(status);
+    }
     const content = document.createElement('div'); content.className = 'query-log-message';
     const heading = document.createElement('div'); heading.className = 'query-log-heading';
     const title = document.createElement('strong'); title.textContent = event.title || 'Consulta do serviço';

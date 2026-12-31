@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
+import re
 import threading
 import time
 from copy import deepcopy
@@ -500,6 +501,11 @@ class Service:
                 "provider": provider,
                 "state": state,
                 "message": message,
+                "http_status": (
+                    int(match[1])
+                    if (match := re.search(r"\bHTTP\s+([1-5]\d{2})\b", message, re.I))
+                    else None
+                ),
             }
             self.execution["events"] = (self.execution.get("events", []) + [event])[
                 -200:
@@ -518,6 +524,11 @@ class Service:
                 "provider": provider,
                 "state": state,
                 "message": message,
+                "http_status": (
+                    int(match[1])
+                    if (match := re.search(r"\bHTTP\s+([1-5]\d{2})\b", message, re.I))
+                    else None
+                ),
             }
             self.execution["events"] = (self.execution.get("events", []) + [event])[
                 -200:
