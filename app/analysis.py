@@ -11,7 +11,7 @@ from app.evidence import SourceError, fresh
 from app.models import Evidence, Origin, Track, utcnow
 from app.spotify import RateLimited
 from app.track_data import recording_key
-from app.providers import resolve_providers
+from app.providers import resolve_providers, analysis_workers
 from app.analysis_queue import AnalysisQueue
 from app.language_tasks import language_task
 
@@ -307,7 +307,27 @@ class Analyzer:
                 or self.diagnostic
                 or self.pending_sources(track, saved.get(track.uri, {}), self.providers)
             ]
+        from app.queue_estimate import build_estimate
+        from collections import Counter
+
+        estimate = None
+        if service.execution.get("collect_only") and not language_task(
+            service.execution
+        ):
+            counts = Counter()
+            for track in tracks:
+                if not track.local and track.uri.startswith("spotify:track:"):
+                    counts.update(
+                        self.providers
+                        if self.force or self.diagnostic
+                        else self.pending_sources(
+                            track, saved.get(track.uri, {}), self.providers
+                        )
+                    )
+            with self.db.session() as session:
+                estimate = build_estimate(session, service.enricher.settings, counts)
         with service.progress_lock:
+            service.execution["queue_estimate"] = estimate
             service.execution["workload"] = {
                 "selected": selected_count,
                 "pending": len(tracks),
@@ -339,14 +359,7 @@ class Analyzer:
             from app.enrichment import language_detector
 
             language_detector()
-        workers = {
-            "musicbrainz": 1,
-            "listenbrainz": 1,
-            "discogs": settings.discogs_workers,
-            "lastfm": 1 if settings.lastfm_mode == "web" else settings.lastfm_workers,
-            "lrclib": settings.lrclib_workers,
-            "genius_web": 1,
-        }
+        workers = analysis_workers(settings)
         pools = {
             provider: ThreadPoolExecutor(
                 max_workers=workers[provider], thread_name_prefix=provider

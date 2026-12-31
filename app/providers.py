@@ -94,3 +94,15 @@ def recording_tags(payload):
     return [
         tag for tag in payload.get("tags", []) if isinstance(tag, str) and tag.strip()
     ]
+
+
+def analysis_workers(settings):
+    """Concorrência compartilhada pela fila real e pela estimativa."""
+    return {
+        "musicbrainz": 1,
+        "listenbrainz": 1,
+        "discogs": settings.discogs_workers,
+        "lastfm": 1 if settings.lastfm_mode == "web" else settings.lastfm_workers,
+        "lrclib": settings.lrclib_workers,
+        "genius_web": 1,
+    }

@@ -377,6 +377,12 @@ def create_app(settings=None):
         data = service.dashboard()
         data["dashboard"] = dashboard_view(data)
         if analysis:
+            from app.queue_estimate import estimate_range
+
+            data["queue_estimate"] = estimate_range(
+                data.get("execution", {}).get("queue_estimate"),
+                data.get("execution", {}),
+            )
             with database.session() as session:
                 data["analysis_flow"] = analysis_flow(session, data)
         from app.language_flow import language_flow
@@ -630,12 +636,29 @@ def create_app(settings=None):
                 else 0
             )
             sources_info = source_catalog(session)
+            from app.queue_estimate import estimate_range, selection_estimate
+
+            queue_estimate = (
+                estimate_range(
+                    stats.get("execution", {}).get("queue_estimate"),
+                    stats.get("execution", {}),
+                )
+                if stats.get("busy")
+                else (
+                    estimate_range(
+                        selection_estimate(session, settings, wizard_selection)
+                    )
+                    if wizard_selection is not None
+                    else None
+                )
+            )
         return render(
             request,
             "analysis.html",
             wizard_count=wizard_count,
             wizard_selected=wizard_selection is not None,
             sources_info=sources_info,
+            queue_estimate=queue_estimate,
             stats=stats,
             flow=flow,
             language_flow=language_flow(
